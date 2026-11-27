@@ -82,16 +82,13 @@ export function computeFraming(points, { yaw, elevation, aspect, minWidth, maxWi
 
 export function createCameraRig() {
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, K.distance * 3);
-  let elevation = THREE.MathUtils.degToRad(K.elevationDeg);
+  const elevation = THREE.MathUtils.degToRad(K.elevationDeg);
   const yaw = THREE.MathUtils.degToRad(K.yawDeg);
   const { toward } = axes(yaw);
   const offset = new THREE.Vector3(toward.x, 0, toward.z)
     .multiplyScalar(Math.cos(elevation))
     .add(new THREE.Vector3(0, Math.sin(elevation), 0))
     .multiplyScalar(K.distance);
-  // Screen up is away from the camera along the ground. (The same as world up
-  // for a tilted view, but still defined looking straight down.)
-  camera.up.set(-toward.x, 0, -toward.z);
 
   // Aim at ball-centre height so a framed ball sits at screen centre.
   const target = new THREE.Vector3(0, CONFIG.ball.diameter / 2, 0);
@@ -148,29 +145,10 @@ export function createCameraRig() {
     camera,
     /** Yaw in radians, for ground-plane visuals that must stay screen-aligned. */
     yaw,
-    /** Unit ground direction toward the camera (defined even looking straight down). */
-    groundToward: { ...toward },
     /** Unit vector from the scene toward the camera. */
     toCamera: offset.clone().normalize(),
     get viewWidth() {
       return viewWidth;
-    },
-    /** The camera's angle above the ground, in degrees. */
-    get elevationDeg() {
-      return THREE.MathUtils.radToDeg(elevation);
-    },
-    /**
-     * Tilt to `deg` above the ground (the chase tilt), keeping the yaw: the
-     * camera swings down toward the bottom of the screen, looking up it.
-     */
-    setElevation(deg) {
-      elevation = THREE.MathUtils.degToRad(deg);
-      offset
-        .set(toward.x, 0, toward.z)
-        .multiplyScalar(Math.cos(elevation))
-        .add(new THREE.Vector3(0, Math.sin(elevation), 0))
-        .multiplyScalar(K.distance);
-      place();
     },
     /** True once the camera has (nearly) reached its current framing. */
     get settled() {

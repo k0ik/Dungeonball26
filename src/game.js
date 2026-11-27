@@ -1636,7 +1636,7 @@ export function createGame(container, levels, startIndex = 0) {
     // no kill cam at all: slow motion on the usual view, unframed, just
     // reads as a glitch. (It keeps looking: a spot may open up as you close in.)
     if (!C.killCutJump) return;
-    const toward = rig.groundToward;
+    const toward = { x: rig.toCamera.x, z: rig.toCamera.z };
     const spot = chooseVantage(level, world.balls, hero, { x: p.x, z: p.z }, { x: hero.vx, z: hero.vz }, toward);
     if (!spot) return;
     state.killCut = { target: p.target, x: p.x, z: p.z, at: world.time + p.t, hold: null, cam: spot };
@@ -2136,16 +2136,6 @@ export function createGame(container, levels, startIndex = 0) {
       }
       if (state.returnBoost > 0) state.returnBoost = rig.settled ? 0 : state.returnBoost - dt;
     }
-    // The chase tilt (a view preset's chaseElevationDeg): during your shot the
-    // camera eases down toward it, looking up the screen; after, back up.
-    if (CONFIG.camera.chaseElevationDeg != null) {
-      const C = CONFIG.camera;
-      const chasing = state.phase === 'shot' && !state.killCut;
-      const goal = chasing ? C.chaseElevationDeg : C.elevationDeg;
-      const f = 1 - Math.exp(-(chasing ? C.chaseTiltRate : C.chaseReturnRate) * realDt);
-      const deg = rig.elevationDeg + (goal - rig.elevationDeg) * f;
-      if (Math.abs(deg - rig.elevationDeg) > 0.01) rig.setElevation(Math.abs(goal - deg) < 0.05 ? goal : deg);
-    }
     rig.updateShake(realDt);
     lighting.update(realDt, hero, world.balls, world.statics, level.exits, level.lavas ?? []);
     // The kill cam's jump cut renders from its own camera; the HP bars and
@@ -2173,7 +2163,7 @@ export function createGame(container, levels, startIndex = 0) {
 
     if (!debug.hidden) {
       debug.textContent = [
-        `${level.name}  ${fps.toFixed(0)} fps  view ${CONFIG.camera.elevationDeg}°/${CONFIG.camera.yawDeg}°${CONFIG.camera.chaseElevationDeg != null ? ' + tilt' : ''}`,
+        `${level.name}  ${fps.toFixed(0)} fps`,
         `phase  ${state.aiming ? 'aiming' : state.phase}${state.moves.length ? ` (${state.moves.length} moving)` : ''}`,
         `hero   ${hero.x.toFixed(2)}, ${hero.z.toFixed(2)}  hp ${hero.hp}/${hero.maxHp}  lives ${state.lives}`,
         `speed  ${speedOf(hero).toFixed(2)} tiles/s`,

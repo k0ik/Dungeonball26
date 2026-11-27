@@ -1,6 +1,6 @@
 # Dungeonball
 
-A portrait-phone billiards + dungeon-crawler roguelike, with trait cards picked between levels. You are a ball; drag back and release to launch yourself pool-style through dungeon rooms, ricocheting off walls, barrels and enemies to reach the exit.
+A desktop billiards + dungeon-crawler roguelike, to ship on Steam (Windows, macOS, Linux; full-screen or windowed, mouse, keyboard and controller), with artifacts found in chests. It is no longer a phone game: don't design for touch or portrait screens (the levels themselves stay portrait-shaped). The browser build is the development and test target. You are a ball; drag back and release to launch yourself pool-style through dungeon rooms, ricocheting off walls, barrels and enemies to reach the exit.
 
 Full design spec: **[docs/design.md](docs/design.md)** — read it before implementing any gameplay system. It covers the turn structure, physics parameters, combat formulas, object behavior, level format, camera, audio, and the milestone build order (M0–M8). Treat it as the source of truth for game rules; this file only covers project-level conventions.
 

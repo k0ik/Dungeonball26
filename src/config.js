@@ -514,6 +514,7 @@ export const CONFIG = {
     killCutRadius: 4, // tiles from the impact
     killCutHeight: 4.2, // tiles up (walls are 0.55): looking down steeply, so the floor fills a tall phone screen
     killCutSpread: 45, // degrees either side of the usual camera's direction (faces are drawn facing it)
+    killCutLineSlack: 0.1, // spots stay on the usual camera's side of the line of action (ball to impact), unless the usual camera looks within ~6° of along it
     killCutSpots: 13, // spots tried on that arc
     killCutClear: 1.8, // tiles a spot keeps from every ball (on the ground), so none looms in front of the lens
     killCutFov: 55, // degrees across the screen (the narrow way, on a phone)

@@ -6,8 +6,11 @@
 // walls, and stand clear of every ball; of those, the best views your
 // ball's path side-on (so it crosses the frame rather than coming straight
 // at the lens), with your ball and the impact close together in view, from
-// over open floor, near the usual camera's side. Returns null when no spot
-// works (the kill cam then stays on the usual camera).
+// over open floor, near the usual camera's side. It never crosses the line
+// of action (your ball to the impact): only spots on the usual camera's side
+// of that line count, so the cut keeps left and right where they were (the
+// 180° rule). Returns null when no spot works (the kill cam then stays on
+// the usual camera).
 
 import { CONFIG } from './config.js';
 import { tileAt } from './level.js';
@@ -41,11 +44,22 @@ export function chooseVantage(level, balls, hero, impact, heading, toward) {
   const spread = (C.killCutSpread * Math.PI) / 180;
   const fov = (C.killCutFov * Math.PI) / 180;
   const hl = Math.hypot(heading.x, heading.z) || 1;
+  // The line of action: your ball to the impact (or its heading, if they're
+  // on top of each other). The usual camera's side of it is `toward`'s.
+  let lx = impact.x - hero.x;
+  let lz = impact.z - hero.z;
+  if (Math.hypot(lx, lz) < 1e-6) [lx, lz] = [heading.x, heading.z];
+  const ll = Math.hypot(lx, lz) || 1;
+  const sideOf = (x, z) => (lx * z - lz * x) / ll; // + or -: which side of the line (x, z) points to
+  const usualSide = sideOf(toward.x, toward.z);
+  // Looking almost straight along the line, both sides look alike: no rule then.
+  const keepSide = Math.abs(usualSide) > C.killCutLineSlack;
   let best = null;
   for (let i = 0; i < C.killCutSpots; i++) {
     const off = -spread + (2 * spread * i) / (C.killCutSpots - 1);
     const p = { x: impact.x + Math.cos(base + off) * C.killCutRadius, z: impact.z + Math.sin(base + off) * C.killCutRadius, y: C.killCutHeight };
     if (p.x < 0.5 || p.z < 0.5 || p.x > level.width - 0.5 || p.z > level.height - 0.5) continue;
+    if (keepSide && sideOf(p.x - impact.x, p.z - impact.z) * usualSide < 0) continue; // across the line of action
     if (!seesOver(level, p, p.y, hero) || !seesOver(level, p, p.y, impact)) continue;
     if (balls.some((b) => Math.hypot(b.x - p.x, b.z - p.z) < C.killCutClear)) continue;
     // Side-on: the path across the line of sight, not along it.

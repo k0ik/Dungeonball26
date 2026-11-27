@@ -56,13 +56,35 @@ test('preview shows one bounce, then stops at the next contact', () => {
   assert.equal(p.points.length, 3);
 });
 
-test('an enemy in the way bends the preview like a wall', () => {
+test('an enemy in the way ends the preview at the contact, with a split for both balls', () => {
   const start = { x: 1.5, z: 1.5, radius: hero.radius };
   const clear = previewPath(hall, start, 1, 0, 8);
-  const blocked = previewPath(hall, start, 1, 0, 8, [{ x: 5, z: 1.5, radius: hero.radius }]);
-  assert.equal(clear.bends, 0);
-  assert.equal(blocked.bends, 1);
-  assert.ok(blocked.points[1].x < 5 - hero.radius, 'bends at the enemy, not past it');
+  const blocked = previewPath(hall, start, 1, 0, 8, [{ x: 5, z: 1.5, radius: hero.radius, kind: 'enemy', hp: 5, maxHp: 5, level: 1 }]);
+  assert.equal(clear.end.kind, 'stop');
+  assert.equal(blocked.end.kind, 'ball');
+  assert.equal(blocked.points.length, 2, 'start and the contact');
+  assert.ok(blocked.points[1].x < 5 - hero.radius, 'ends at the enemy, not past it');
+  assert.ok(blocked.end.arrival > 0 && blocked.end.arrival <= 8);
+  // Head-on with an equal weight: the enemy rolls on, the hero nearly stops.
+  const { hero: h, other: o } = blocked.split;
+  assert.ok(o.speed > h.speed * 5, `enemy ${o.speed} vs hero ${h.speed}`);
+  assert.ok(o.points.at(-1).x > 5, 'the enemy line runs on down the hall');
+});
+
+test('the split follows weight: a heavy enemy sends you back', () => {
+  const start = { x: 1.5, z: 1.5, radius: hero.radius };
+  const brute = previewPath(hall, start, 1, 0, 8, [{ x: 5, z: 1.5, radius: hero.radius, kind: 'enemy', hp: 9, maxHp: 9, level: 1, mass: 3 }]);
+  const { hero: h, other: o } = brute.split;
+  assert.ok(h.points.at(-1).x < h.points[0].x, 'the hero comes back the way it came');
+  assert.ok(o.speed < 8 / 2, 'the Brute barely moves');
+});
+
+test('a killing blow leaves no enemy line', () => {
+  const start = { x: 1.5, z: 1.5, radius: hero.radius };
+  const p = previewPath(hall, start, 1, 0, 8, [{ x: 5, z: 1.5, radius: hero.radius, kind: 'enemy', hp: 1, maxHp: 1, level: 1 }]);
+  assert.equal(p.end.kind, 'ball');
+  assert.equal(p.split.other, null);
+  assert.ok(p.split.hero.points.length >= 2);
 });
 
 import { createStaticCircle } from '../src/physics.js';

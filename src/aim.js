@@ -40,12 +40,25 @@ export function canGrab(hero, pointer) {
  * and barrels and chests (with their cracks), and the real combat and object
  * rules run on the copies, so a killing blow ricochets, a barrel on its
  * second crack breaks and gets out of the way, and a red barrel goes off,
- * exactly as in the real shot. It keeps up to `previewBounces` bounces and
- * ends at the next contact. `hero` supplies position, ATK, HP and friction;
+ * exactly as in the real shot. `hero` supplies position, ATK, HP and friction;
  * `kick` and `barrelHits` carry card effects (Bouncy Britches, Cooper's Hammer: the hero's barrel hits);
  * `ice` (the board's puddles) and `move` (the shot's move number) make the
  * path speed up over ice, with Ice balls icing the floor as they go.
- * Returns { points: [start, ...bends, end], bends: count, stopped }.
+ *
+ * The path (design doc: Aiming rework): one wall bounce (walls, barrels,
+ * chests, doors; a barrel with its kick), then the second wall ends it, as do
+ * the ball stopping, a pit, and the first contact with a ball that can move
+ * (an enemy, a Bomb, the Gold ball). That contact also gives the split: the
+ * same collision played on, so each ball's line follows what the game does
+ * (weight, a Rubber's spring, ice), each ending where that ball stops or at
+ * its first wall, object or ball, with no bounce. A ball the hit killed gets
+ * no line.
+ *
+ * Returns { points: [start, bend?, end], bends, stopped, fell, end, split }:
+ * `end` is { x, z, kind: 'stop' | 'wall' | 'ball' | 'fall', arrival } with
+ * the ghost's speed as it got there; `split` (after a ball contact) is
+ * { hero: line, other: line | null }, a line being { points, speed, fell }
+ * with the speed just after the hit.
  */
 export function previewPath(level, hero, dirX, dirZ, speed, others = [], statics = [], { kick = 0, barrelHits, ice, move = 0 } = {}) {
   const world = createWorld(level);
@@ -71,33 +84,80 @@ export function previewPath(level, hero, dirX, dirZ, speed, others = [], statics
   const kicked = new Map(); // bumper kicks given this shot: ball -> (bumper -> count)
   const puddles = ice ? copyIce(ice) : createIce();
   meltIce(puddles, move);
-  const touchesGhost = (ev) => ev.ball === ghost || ev.a === ghost || ev.b === ghost;
+  const speedOf = (b) => Math.hypot(b.vx, b.vz);
+  const involves = (ev, b) => ev.ball === b || ev.a === b || ev.b === b;
 
-  const points = [{ x: hero.x, z: hero.z }];
-  let bends = 0;
-  const maxSteps = Math.ceil(A.previewMaxTime / CONFIG.physics.step);
-  // Stop once the ghost rests; knocked obstacles may still be rolling.
-  for (let i = 0; i < maxSteps && (ghost.vx !== 0 || ghost.vz !== 0); i++) {
+  // One step of the real rules. Returns this step's events (before they're cleared).
+  function step() {
     stepWorld(world);
     stepIce(world, level, puddles, move);
-    // Into a pit or lava: the path ends there, marked as a fall.
-    if (world.events.some((ev) => ev.type === 'fall' && ev.ball === ghost)) {
-      points.push({ x: ghost.x, z: ghost.z });
-      return { points, bends, stopped: true, fell: true };
-    }
-    world.balls = world.balls.filter((b) => !b.fallen); // others that fell in are gone
+    const events = world.events.slice();
+    world.balls = world.balls.filter((b) => !b.fallen); // balls that fell in are gone
     world.events = world.events.filter((ev) => ev.type !== 'fall');
-    const hit = world.events.some(touchesGhost);
     combat.resolve(world, ghost);
     resolveObjects(world, ghost, () => 0.5, { heroBarrelHits: barrelHits });
     applyRubberRebound(world, ghost, RUBBER.rebound, RUBBER.maxRebound); // Rubber enemies
     applyBumperKicks(world, kicked, CONFIG.aim.maxLaunchSpeed, kick ? { ball: ghost, kick, perBumper: CONFIG.cards.elasticityKicksPerBumper } : null); // barrels; the Elasticity card
     world.events.length = 0;
+    return events;
+  }
+
+  const points = [{ x: hero.x, z: hero.z }];
+  let bends = 0;
+  const maxSteps = Math.ceil(A.previewMaxTime / CONFIG.physics.step);
+  const done = (kind, arrival, extra = {}) => {
+    points.push({ x: ghost.x, z: ghost.z });
+    return { points, bends, stopped: kind === 'stop', fell: kind === 'fall', end: { x: ghost.x, z: ghost.z, kind, arrival }, split: null, ...extra };
+  };
+  for (let i = 0; i < maxSteps; i++) {
+    if (ghost.vx === 0 && ghost.vz === 0) return done('stop', 0);
+    const before = speedOf(ghost);
+    const events = step();
+    const mine = events.filter((ev) => involves(ev, ghost));
+    // Into a pit or lava: the path ends there, marked as a fall.
+    if (mine.some((ev) => ev.type === 'fall')) return done('fall', before);
+    const hit = mine.find((ev) => ev.type === 'ball');
     if (hit) {
+      const other = hit.a === ghost ? hit.b : hit.a;
+      const v = hit.before ? Math.hypot(hit.a === ghost ? hit.before.avx : hit.before.bvx, hit.a === ghost ? hit.before.avz : hit.before.bvz) : before;
+      const result = done('ball', v); // where it met the ball, before the split plays on
+      result.split = playSplit(other);
+      return result;
+    }
+    if (mine.length) {
+      // A wall or fixed object: the first is the bounce, the second ends it.
+      if (bends >= A.previewBounces) return done('wall', before);
+      bends++;
       points.push({ x: ghost.x, z: ghost.z });
-      if (++bends > A.previewBounces) return { points, bends: bends - 1, stopped: false };
     }
   }
-  points.push({ x: ghost.x, z: ghost.z });
-  return { points, bends, stopped: true };
+  return done('stop', speedOf(ghost));
+
+  // After the ghost's first ball contact: play the collision on, following
+  // the ghost and the ball it hit until each stops or meets anything.
+  function playSplit(other) {
+    const alive = (b) => world.balls.includes(b) && !(b.kind === 'enemy' && b.hp <= 0);
+    const line = (b) => ({ ball: b, points: [{ x: b.x, z: b.z }], speed: speedOf(b), fell: false, done: false });
+    const lines = [line(ghost)];
+    if (alive(other)) lines.push(line(other));
+    const finish = (l) => {
+      l.points.push({ x: l.ball.x, z: l.ball.z });
+      l.done = true;
+    };
+    for (let i = 0; i < maxSteps && lines.some((l) => !l.done); i++) {
+      for (const l of lines) if (!l.done && l.ball.vx === 0 && l.ball.vz === 0) finish(l);
+      if (lines.every((l) => l.done)) break;
+      const events = step();
+      for (const l of lines) {
+        if (l.done) continue;
+        if (i % 6 === 5) l.points.push({ x: l.ball.x, z: l.ball.z }); // samples, so a line bends over divots and ice
+        const mine = events.filter((ev) => involves(ev, l.ball));
+        if (mine.some((ev) => ev.type === 'fall')) l.fell = true;
+        if (mine.length || !world.balls.includes(l.ball)) finish(l);
+      }
+    }
+    for (const l of lines) if (!l.done) finish(l);
+    const out = (l) => l && { points: l.points, speed: l.speed, fell: l.fell };
+    return { hero: out(lines[0]), other: out(lines[1]) ?? null };
+  }
 }

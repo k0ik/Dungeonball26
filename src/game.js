@@ -27,7 +27,7 @@ import { setFaceView } from './render/faces.js';
 import { createCombat, createEnemy } from './combat.js';
 import { canSee, lungeClear } from './sight.js';
 import { lungeVelocity, patrolMove, pickPatrollers, walkDistances, seekerMove } from './turns.js';
-import { shotFromDrag, canGrab, previewPath } from './aim.js';
+import { shotFromDrag, previewPath } from './aim.js';
 import { buildLevelView } from './render/levelView.js';
 import { setSeeThrough } from './render/materials.js';
 import { createBallView } from './render/ballView.js';
@@ -340,7 +340,6 @@ export function createGame(container, levels, startIndex = 0) {
   const ndc = new THREE.Vector2();
   const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   // Grab test uses the ball's centre height so pressing on the visible ball works.
-  const grabPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -hero.radius);
   const canvas = renderer.domElement;
   const tmp = new THREE.Vector3();
 
@@ -348,7 +347,8 @@ export function createGame(container, levels, startIndex = 0) {
   // against a frozen copy of the view from when you pressed (in effect, in
   // screen pixels), so the zoom never feeds back into the shot's power.
   let aimCamera = null;
-  const aimPx = { x: 0, y: 0, heroX: 0, heroY: 0, unitsPerPx: 0 }; // the drag on screen, for shot power
+  const aimPx = { x: 0, y: 0, pressX: 0, pressY: 0, unitsPerPx: 0 }; // the drag on screen, for shot power
+  const press = new THREE.Vector3(); // where the drag started, on the ground
 
   function pointerOn(plane, e, out, camera = rig.camera) {
     const rect = canvas.getBoundingClientRect();
@@ -357,10 +357,11 @@ export function createGame(container, levels, startIndex = 0) {
     return raycaster.ray.intersectPlane(plane, out);
   }
 
-  // On your turn, a drag that doesn't start on your ball pans the map, so
-  // you can look around (keys, doors, the exit). The view then holds still
-  // until you shoot or tap the ball's edge marker; to shoot you still drag
-  // from the ball itself.
+  // On your turn (design doc: Aiming rework), a left-button drag from
+  // anywhere aims: the shot goes opposite the drag. A right-button drag pans
+  // the map, so you can look around (keys, doors, the exit); the view then
+  // holds still until you shoot or click the ball's edge marker. Esc cancels
+  // an aim.
   const pan = { pointerId: null, grab: new THREE.Vector3(), moved: false };
   function stopPanning() {
     if (!state.panned) return;
@@ -371,8 +372,8 @@ export function createGame(container, levels, startIndex = 0) {
 
   canvas.addEventListener('pointerdown', (e) => {
     sfx.unlock();
-    if (state.phase !== 'aim' || state.aiming || pan.pointerId !== null || e.button > 0) return;
-    if (!pointerOn(grabPlane, e, tmp) || !canGrab(hero, { x: tmp.x, z: tmp.z })) {
+    if (state.phase !== 'aim' || state.aiming || pan.pointerId !== null || (e.button !== 0 && e.button !== 2)) return;
+    if (e.button === 2) {
       if (!pointerOn(groundPlane, e, pan.grab)) return;
       pan.pointerId = e.pointerId;
       pan.moved = false;
@@ -389,12 +390,12 @@ export function createGame(container, levels, startIndex = 0) {
     aimCamera.updateMatrixWorld();
     rig.beginAim(hero);
     pointerOn(groundPlane, e, state.pointer, aimCamera);
-    // Power is measured on screen (see aimShot): where the ball is, and how
-    // many tiles a pixel spans across the view, as the drag starts.
+    press.copy(state.pointer);
+    // Power is measured on screen (see aimShot): from where you pressed, and
+    // at a fixed number of tiles per pixel.
     const rect = canvas.getBoundingClientRect();
-    tmp.set(hero.x, hero.radius, hero.z).project(aimCamera);
-    aimPx.heroX = ((tmp.x + 1) / 2) * rect.width;
-    aimPx.heroY = ((1 - tmp.y) / 2) * rect.height;
+    aimPx.pressX = e.clientX - rect.left;
+    aimPx.pressY = e.clientY - rect.top;
     // Measured at the resting scale (a view restFill of a ball wide), not
     // the zoom you press at, so a drag's power feels the same at any zoom.
     aimPx.unitsPerPx = restWidth() / rect.width;
@@ -423,9 +424,19 @@ export function createGame(container, levels, startIndex = 0) {
   const restWidth = () => CONFIG.ball.diameter / CONFIG.camera.restFill;
 
   function aimShot() {
-    const px = Math.hypot(aimPx.x - aimPx.heroX, aimPx.y - aimPx.heroY);
-    return shotFromDrag(hero, { x: state.pointer.x, z: state.pointer.z }, px * aimPx.unitsPerPx);
+    const px = Math.hypot(aimPx.x - aimPx.pressX, aimPx.y - aimPx.pressY);
+    // The drag, moved to start at the hero: the shot goes the opposite way.
+    return shotFromDrag(hero, { x: hero.x + state.pointer.x - press.x, z: hero.z + state.pointer.z - press.z }, px * aimPx.unitsPerPx);
   }
+
+  /** Drop the aim in progress without firing (Esc). */
+  function cancelAim() {
+    if (!state.aiming) return;
+    state.aiming = false;
+    aimView.hide();
+    if (canvas.hasPointerCapture?.(state.pointerId)) canvas.releasePointerCapture(state.pointerId);
+  }
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault()); // the right button pans
 
   function endAim(e, fire) {
     if (e.pointerId === pan.pointerId) {
@@ -1746,7 +1757,8 @@ export function createGame(container, levels, startIndex = 0) {
     if (document.body.classList.contains('editing')) return; // the level editor has the keyboard
     if (e.key === 'd' || e.key === '`') debug.hidden = !debug.hidden;
     if (e.key === 'p') perfView.hidden = !perfView.hidden;
-    if (e.key === 'r' && state.phase === 'aim') respawn();
+    if (e.key === 'Escape') cancelAim();
+    if (e.key === 'r' && state.phase === 'aim' && !state.aiming) respawn();
     if (e.key === 'n') skipLevel();
   });
 
@@ -1953,6 +1965,7 @@ export function createGame(container, levels, startIndex = 0) {
     }
 
     let seePath = null;
+    let fitPoints = null;
     if (state.aiming) {
       const shot = aimShot();
       state.shownShot = shot; // what release will fire
@@ -1963,9 +1976,12 @@ export function createGame(container, levels, startIndex = 0) {
             ice,
             move: (state.move ?? 0) + 1,
           });
-      aimView.show(hero, shot, preview, rig.viewWidth / restWidth());
+      aimView.show(hero, shot, preview, { from: press, to: state.pointer }, rig.viewWidth / restWidth());
       state.shownPreview = preview; // debugging: the path the preview showed
-      seePath = preview?.points ?? null;
+      // Walls turn see-through along the hero's whole line (on through the
+      // split); the camera fits all of it, the other ball's line too.
+      seePath = preview ? [...preview.points, ...(preview.split?.hero?.points ?? [])] : null;
+      fitPoints = seePath && [...seePath, ...(preview.split?.other?.points ?? [])];
     } else if (state.phase === 'aim') {
       aimView.showTurn(hero, dt);
     } else {
@@ -2082,7 +2098,7 @@ export function createGame(container, levels, startIndex = 0) {
       const from = rig.aimStartWidth;
       // Out with shot power, and always far enough to show the whole path.
       const byPower = from + (Math.max(from, CONFIG.camera.aimMaxWidth) - from) * fill;
-      rig.aimZoom(hero, Math.max(byPower, seePath ? rig.aimFitWidth(hero, seePath) : 0), realDt);
+      rig.aimZoom(hero, Math.max(byPower, fitPoints ? rig.aimFitWidth(hero, fitPoints) : 0), realDt);
     } else if (state.panned && state.phase !== 'aim') {
       state.panned = false; // you shot (or the turn moved on): follow the play again
     } else if (state.panned) {

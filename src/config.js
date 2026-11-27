@@ -54,24 +54,39 @@ export const CONFIG = {
     maxLaunchSpeed: 10.35, // was 9; raised 15% to speed play up
     grabRadius: 1.0, // how close to the hero a press must land to start aiming
     // The preview runs the real physics ahead of time, so it ends where the
-    // shot would stop. It shows at most this many bounces, then ends at the next contact.
+    // shot would stop: one wall bounce, then the second wall ends it, as does
+    // the first ball it meets (with a split for both balls; design doc:
+    // Aiming rework).
     previewBounces: 1,
     previewMaxTime: 10, // seconds of simulated travel, a safety cap (full power stops in ~8.3 s on open floor)
-    // Dash pattern encodes power: soft shots are short, sparse dots; hard
-    // shots are long dashes packed close together. Lengths in tiles.
-    dashMin: 0.06,
-    dashMax: 0.42,
-    gapMin: 0.12, // gap at full power
-    gapMax: 0.3, // gap at the weakest shot
-    dashWidth: 0.09,
-    // Cancel marker, shown only while aiming: a thin circle at the cancel
-    // radius with a small "x" on the ground just below the ball on screen,
-    // inside the circle. Both brighten while the pointer is inside the cancel zone.
+    lineWidth: 0.07, // the preview's solid line, and the drag stroke
+    // Cancel circle, centred where you pressed: dashed, with a faint "x" just
+    // above its centre on screen. Both brighten while the pointer is inside.
     ringWidth: 0.035,
+    cancelDashes: 20,
+    cancelDashFill: 0.55, // share of each dash slot that's drawn
     cancelXHalfLength: 0.11, // each arm reaches this far from the x's centre
     cancelXWidth: 0.035,
-    cancelOpacity: 0.25,
-    cancelActiveOpacity: 0.7,
+    cancelXAbove: 0.3, // the x's centre, above the circle's centre on screen, as a share of the radius
+    cancelOpacity: 0.3,
+    cancelActiveOpacity: 0.75,
+    strokeOpacity: 0.6, // the drag stroke, from the press point to the pointer
+    // Power ring round the hero, filling clockwise from 12 o'clock with power.
+    powerRingGap: 0.25, // tiles off the ball's edge
+    powerRingWidth: 0.06,
+    powerRingTrackOpacity: 0.15, // the unfilled part
+    // Ghost ring where the preview ends: the ball's size, with a disc that
+    // grows with the speed it arrives at (as a share of full launch speed):
+    // none below discFrom, a small dot at about a third, nearly full by 0.8.
+    ghostDiscFrom: 0.2,
+    ghostDiscFull: 0.82, // share of full speed at which the disc reaches ghostDiscMax
+    ghostDiscMin: 0.15, // the disc's radius (share of the ring's) just above discFrom
+    ghostDiscMax: 0.9,
+    ghostOpacity: 0.95, // at a ball
+    ghostDimOpacity: 0.45, // at a wall or where the ball stops
+    // The split after a ball contact: evenly spaced dots that fade to nothing.
+    splitDotSpacing: 0.22, // about a third of a ball's width
+    splitDotRadius: 0.035,
     // "Your turn" ring: a dashed green ring at the cancel radius (as in the
     // mockup) shown whenever you can shoot, until you start dragging.
     turnRingDashes: 14,

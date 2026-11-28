@@ -25,7 +25,7 @@ import { predictKill } from './killPredict.js';
 import { chooseVantage } from './killCutVantage.js';
 import { setFaceView } from './render/faces.js';
 import { createCombat, createEnemy } from './combat.js';
-import { canSee, lungeClear, sightReach } from './sight.js';
+import { canSee, lungeClear } from './sight.js';
 import { lungeVelocity, patrolMove, pickPatrollers, walkDistances, seekerMove } from './turns.js';
 import { shotFromDrag, previewPath } from './aim.js';
 import { buildLevelView } from './render/levelView.js';
@@ -36,7 +36,6 @@ import { createTurnRing } from './render/turnRing.js';
 import { createOverlay } from './render/overlay.js';
 import { createHud } from './render/hud.js';
 import { createAimView } from './render/aimView.js';
-import { createSightView } from './render/sightView.js';
 import { createCameraRig } from './render/cameraRig.js';
 import { createViewCam } from './render/viewCam.js';
 import { createAudio } from './audio.js';
@@ -91,10 +90,6 @@ export function createGame(container, levels, startIndex = 0) {
 
   const aimView = createAimView(rig.yaw);
   scene.add(aimView.object);
-  // On your turn: where each enemy would spot your ball (recomputed only when something moved).
-  const sightView = createSightView();
-  scene.add(sightView.object);
-  let sightKey = '';
   // Red dashed rings under the enemies about to move, so you know where to look.
   const actorRings = new Map(); // enemy -> ring
 
@@ -146,27 +141,6 @@ export function createGame(container, levels, startIndex = 0) {
   const enemies = () => world.balls.filter((b) => b.kind === 'enemy');
   /** Tool balls (Bomb, Gold ball) share the enemies' list but have no will. */
   const isTool = (b) => b.type === 'bomb' || b.type === 'gold';
-
-  /**
-   * On your turn, the sight areas: round every enemy that can see (not tool
-   * balls, not a calm Jekyll), where your ball would be spotted. Worked out
-   * again only when an enemy, barrel or chest has moved or gone, or your
-   * sight scale (the Assassin's Cloak) has changed.
-   */
-  function updateSightAreas() {
-    if (!CONFIG.render.sightArea || state.phase !== 'aim' || hero.inert) {
-      sightView.hide();
-      sightKey = '';
-      return;
-    }
-    const watchers = enemies().filter((e) => !isTool(e) && (e.type !== 'jekyll' || e.enraged));
-    const key = [hero.sightScale ?? 1, ...watchers.map((e) => `${e.x.toFixed(2)},${e.z.toFixed(2)}`), ...world.balls.filter((b) => b.kind !== 'hero').map((b) => `${b.x.toFixed(2)},${b.z.toFixed(2)}${b.phased ? 'p' : ''}`), world.statics.length].join('|');
-    if (key === sightKey) return;
-    sightKey = key;
-    const range = CONFIG.enemy.sightRange * (hero.sightScale ?? 1);
-    const others = world.balls.filter((b) => b !== hero);
-    sightView.show(watchers.map((e) => ({ x: e.x, z: e.z, reach: sightReach(level, e, others, world.statics, hero.radius, range, CONFIG.render.sightAreaRays) })));
-  }
 
   /** Draw an enemy (and its HP bar); it must already be in world.balls. */
   function addEnemyView(enemy) {
@@ -2083,8 +2057,6 @@ export function createGame(container, levels, startIndex = 0) {
         enemyViews.delete(enemy);
       }
     }
-
-    updateSightAreas();
 
     // "!" over every enemy that can see you right now, even mid-shot. An
     // enemy that has already hit you this enemy move is spent: it calms down

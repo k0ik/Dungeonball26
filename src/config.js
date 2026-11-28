@@ -628,14 +628,6 @@ export const CONFIG = {
     // The mockup's walls stand a bit taller than the ball; kept lower here so a
     // ball just behind a wall stays visible. Raise toward 0.8 for the mockup look.
     wallHeight: 0.55,
-    // Sight areas (design doc: Sight areas): on your turn, a translucent red
-    // area on the floor round each enemy that can see, where your ball would
-    // be spotted: a disc of its sight range, cut short by whatever blocks its
-    // view (walls, barrels, other balls), so you can aim to stop outside it.
-    sightArea: true,
-    sightAreaColor: 0xff2a4a,
-    sightAreaOpacity: 0.16,
-    sightAreaRays: 96, // directions per enemy
     heroFinish: 'ivory', // your ball: 'ivory' (a cue ball) or 'silver' (the old chrome)
     // Basic enemies wear a simple helmet: a grey cap (the top of a sphere a
     // little bigger than the ball) with a darker rim, rocked back away from

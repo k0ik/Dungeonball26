@@ -458,6 +458,7 @@ export function faceRoller(pivot, r, startX, startZ) {
   const right = new THREE.Vector3();
   const up = new THREE.Vector3();
   const dir = new THREE.Vector3();
+  const restDir = new THREE.Vector3();
   return (ball, look, dt) => {
     // Toward the active camera, from this ball (see setFaceView).
     let toCam = faceView.dir ?? UP;
@@ -465,16 +466,24 @@ export function faceRoller(pivot, r, startX, startZ) {
       pivot.getWorldPosition(tmpPos);
       toCam = tmpDir.subVectors(faceView.from, tmpPos).normalize();
     }
+    // At rest the face looks out across the room, toward the camera's side
+    // but lower than the camera itself (look.restElevationDeg): pointed
+    // straight at a high camera, every face stared up at the sky.
+    const hl = Math.hypot(toCam.x, toCam.z);
+    if (hl > 0.2) {
+      const e = THREE.MathUtils.degToRad(L.restElevationDeg);
+      restDir.set((toCam.x / hl) * Math.cos(e), Math.sin(e), (toCam.z / hl) * Math.cos(e));
+    } else restDir.copy(toCam); // a camera looking straight down (a kill cut): face it
     // Front and upright, tilted toward the look.
-    m.lookAt(toCam, origin, UP);
+    m.lookAt(restDir, origin, UP);
     goal.setFromRotationMatrix(m);
     if (look) {
-      forward.copy(toCam).negate();
+      forward.copy(restDir).negate();
       right.crossVectors(forward, UP).normalize();
       up.crossVectors(right, forward).normalize();
       if (look.sx != null) dir.copy(right).multiplyScalar(look.sx).addScaledVector(up, look.sy);
       else dir.set(look.x, 0, look.z);
-      axis.crossVectors(toCam, dir);
+      axis.crossVectors(restDir, dir);
       if (axis.lengthSq() > 1e-9 && look.amount > 0) {
         tilt.setFromAxisAngle(axis.normalize(), THREE.MathUtils.degToRad(L.tilt) * Math.min(1, look.amount));
         goal.premultiply(tilt);

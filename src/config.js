@@ -578,6 +578,7 @@ export const CONFIG = {
     // Faces are painted on their balls and roll with them (faces.js faceRoller).
     capAngle: 75, // degrees: the face's cap reaches this far round the ball from its middle
     tilt: 26, // degrees the face turns toward a full look
+    restElevationDeg: 38, // at rest a face looks out at this angle above level, toward the camera's side (the camera is at camera.elevationDeg, 58)
     restSpeed: 0.05, // tiles/s: slower than this a ball is at rest (its face rolls freely until then)
     restBeat: 0.35, // seconds at rest, with the face where it fell, before it turns round to the front
     frontRate: 9, // 1/s: how quickly it then comes round (and follows the look)
@@ -663,7 +664,7 @@ export const CONFIG = {
     goblin: {
       hatColor: 0x6e4526, // brown felt
       hatSeat: 0.72, // the brim's distance out from the ball's centre, in radii
-      hatForward: -1.0, // radians: tipped back, so it sits above the face as the camera sees it
+      hatForward: -1.0, // radians: tipped back, onto the back of the head: seen from the high camera, a hat square over the face (which looks out at look.restElevationDeg) would hide its eyes under the brim
       hatFlop: 0.6, // how far the tip flops over, as a share of the cone's height
       hatLean: 0.06, // radians of lean per tile/s of speed (back from the motion)
       hatSpring: 90, // the lean's spring...

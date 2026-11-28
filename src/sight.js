@@ -69,3 +69,45 @@ export function lungeClear(level, enemy, hero) {
   }
   return true;
 }
+
+/**
+ * Where `enemy` would see your ball, as a reach per direction (design doc:
+ * sight area): `rays` directions evenly round it, each the distance out to
+ * which a ball of `heroRadius` would be seen, by the same rules as canSee
+ * (range, the hero-width sweep against walls, blocked by other balls,
+ * barrels and chests). Along a ray, once sight is blocked it stays blocked,
+ * so each reach is where it first is. Returns an array of distances.
+ */
+export function sightReach(level, enemy, balls, statics, heroRadius, range, rays) {
+  const r = heroRadius - 1e-3;
+  const out = [];
+  for (let i = 0; i < rays; i++) {
+    const a = (i / rays) * Math.PI * 2;
+    const ux = Math.cos(a);
+    const uz = Math.sin(a);
+    let reach = range;
+    // Balls and statics: blocked from where the ray's end first comes within
+    // reach of one (the sweep's circle touching it).
+    const block = (bx, bz, br) => {
+      const ex = bx - enemy.x;
+      const ez = bz - enemy.z;
+      const along = ex * ux + ez * uz;
+      const R = br + heroRadius;
+      const perp2 = ex * ex + ez * ez - along * along;
+      if (along <= 0 || perp2 >= R * R) return;
+      reach = Math.min(reach, Math.max(0, along - Math.sqrt(R * R - perp2)));
+    };
+    for (const b of balls) if (b !== enemy && !b.phased && b.kind !== 'hero') block(b.x, b.z, b.radius);
+    for (const s of statics) block(s.x, s.z, staticRadius(s));
+    // Walls: march out until the sweep would touch one (it sees over half-walls).
+    for (let d = SWEEP_STEP; d < reach; d += SWEEP_STEP) {
+      if (overlapsSolid(level, enemy.x + ux * d, enemy.z + uz * d, r, true)) {
+        reach = d - SWEEP_STEP;
+        break;
+      }
+    }
+    out.push(Math.max(0, reach));
+  }
+  return out;
+}
+

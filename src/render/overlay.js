@@ -59,6 +59,20 @@ export function createOverlay(container, camera) {
     return { left: ((v.x + 1) / 2) * layer.clientWidth, top: ((1 - v.y) / 2) * layer.clientHeight };
   }
 
+  /**
+   * The screen point `tiles` above the top of `ball`'s outline, measured on
+   * screen at the ball's own scale, so HP bars and "!" clear the ball at any
+   * camera angle (a height in the world lifts a label less the more steeply
+   * the camera looks down).
+   */
+  function aboveBall(ball, tiles) {
+    const c = toScreen(ball.x, ball.radius, ball.z);
+    side.setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(ball.radius);
+    const e = toScreen(ball.x + side.x, ball.radius + side.y, ball.z + side.z);
+    const radiusPx = Math.hypot(e.left - c.left, e.top - c.top);
+    return { left: c.left, top: c.top - radiusPx * (1 + tiles / ball.radius) };
+  }
+
   function placeAt(el, left, top) {
     el.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px) translate(-50%, -100%)`;
   }
@@ -197,7 +211,8 @@ export function createOverlay(container, camera) {
         // No bar over your skull (knocked out).
         if (bar.el.hidden !== !!ball.inert) bar.el.hidden = !!ball.inert;
         if (ball.inert) continue;
-        place(bar.el, ball.x, ball.radius * 2 + BAR_HEIGHT, ball.z);
+        const at = aboveBall(ball, BAR_HEIGHT);
+        placeAt(bar.el, at.left, at.top);
         if (bar.shownMax !== ball.maxHp) {
           // Max HP can change (the Chicken Heart artifact): one notch per HP.
           bar.shownMax = ball.maxHp;
@@ -227,7 +242,7 @@ export function createOverlay(container, camera) {
       }
       for (const [ball, a] of alerts) {
         if (!a.on) continue;
-        const p = toScreen(ball.x, ball.radius * 2 + ALERT_HEIGHT, ball.z);
+        const p = aboveBall(ball, ALERT_HEIGHT);
         // Off screen: pin to the nearest edge so the watcher is never a surprise.
         const left = Math.min(w - EDGE_MARGIN, Math.max(EDGE_MARGIN, p.left));
         const top = Math.min(h - EDGE_MARGIN, Math.max(TOP_RESERVED + EDGE_MARGIN, p.top));

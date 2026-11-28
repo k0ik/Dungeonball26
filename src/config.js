@@ -534,8 +534,9 @@ export const CONFIG = {
     killCutClear: 1.8, // tiles a spot keeps from every ball (on the ground), so none looms in front of the lens
     killCutFov: 55, // degrees across the screen (the narrow way, on a phone)
     // Chase cam (design doc: Chase cam during your shot): on release the view
-    // swoops from the usual 3/4 view down behind your ball, follows it, and
-    // swoops back once the shot is over. Off under reduce motion; C toggles it.
+    // swoops from the usual 3/4 view down to your ball, follows it from the
+    // south (chasing it up the table, leading it down), and swoops back once
+    // the shot is over. Off under reduce motion; C toggles it.
     chase: true,
     chaseBack: 2.6, // tiles behind your ball
     chaseHeight: 2.0, // tiles up (walls are 0.55)
@@ -544,6 +545,7 @@ export const CONFIG = {
     chaseSwoopSeconds: 0.7, // into the chase, after release
     chaseReturnSeconds: 0.6, // back to the usual view, once the shot is over
     chaseTurnRate: 140, // degrees per second, at most: bounces swing it round, never snap it
+    chaseMaxAngle: 70, // degrees: it stays south of the ball (the usual camera's side), never swinging further round than this
     chaseTurnEase: 4, // 1/s: how quickly the heading eases toward the ball's
     chaseMinSpeed: 0.5, // tiles/s: slower than this, the heading holds still
     chaseFar: 60, // tiles out, where the swoop starts: far enough to look like the usual flat view

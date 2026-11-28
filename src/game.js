@@ -463,7 +463,7 @@ export function createGame(container, levels, startIndex = 0) {
     if (shot.cancel || shot.speed <= CONFIG.physics.stopThreshold) return;
     hero.vx = shot.dirX * shot.speed;
     hero.vz = shot.dirZ * shot.speed;
-    chase.launch(hero);
+    chase.launch(hero, rig);
     state.phase = 'shot';
     state.shots++;
     state.contacts = [{ x: hero.x, z: hero.z }]; // debugging: where the real shot touched things

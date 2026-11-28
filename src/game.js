@@ -1025,9 +1025,9 @@ export function createGame(container, levels, startIndex = 0) {
    */
   function openPeddler(next) {
     state.phase = 'shop';
-    const heal = (it) => Math.ceil(it.heal * hero.maxHp);
+    const heal = (it) => it.heal * (hero.potionScale ?? 1); // Doctor's Orders doubles these as it does potions
     const text = (it) =>
-      it.heal ? `+${heal(it)} HP (${Math.round(it.heal * 100)}% of max)` : it.id === 'sword' ? `+${CONFIG.loot.swordAtk} ATK for your next shot.` : it.text;
+      it.heal ? `+${heal(it)} HP` : it.id === 'sword' ? `+${CONFIG.loot.swordAtk} ATK for your next shot.` : it.text;
     const useless = (it) => (it.heal ? hero.hp >= hero.maxHp : it.id === 'shield' ? hero.shield : it.id === 'sword' ? !!hero.sword : false);
     const model = () => ({
       gold: state.gold,

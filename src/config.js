@@ -272,7 +272,7 @@ export const CONFIG = {
     goldMin: 1,
     goldMax: 5,
     potionHeal: 1,
-    superPotionHeal: 5,
+    superPotionHeal: 3, // a full heal at the hero's 3 max HP
     swordAtk: 3, // added to ATK while you hold a sword (it lasts one round: your next shot)
     killGoldPerLevel: 1, // a kill pays gold worth the enemy's level (a fountain, credited at once)
     // When an enemy hits you, you lose this share of your gold (rounded up)...
@@ -362,12 +362,11 @@ export const CONFIG = {
 
 
   // The peddler (design doc: "Planned: the economy"): a supply shop between
-  // levels (artifacts come only from chests). heal is a share of your max HP,
-  // rounded up.
+  // levels (artifacts come only from chests). heal is HP, as the potions.
   peddler: {
     items: [
-      { id: 'smallHealth', name: 'Small health', icon: '🧪', price: 50, heal: 0.35 },
-      { id: 'largeHealth', name: 'Large health', icon: '⚗️', price: 125, heal: 0.8 },
+      { id: 'smallHealth', name: 'Small health', icon: '🧪', price: 50, heal: 1 }, // HP, as a health potion
+      { id: 'largeHealth', name: 'Large health', icon: '⚗️', price: 125, heal: 3 }, // HP, as a super health potion
       { id: 'shield', name: 'Shield', icon: '🛡️', price: 90, text: 'Blocks the next hit.' },
       { id: 'sword', name: 'Sword', icon: '🗡️', price: 90, text: '+3 ATK for your next shot.' },
       { id: 'oneUp', name: '1-up', icon: '❤️', price: 400, text: 'An extra life.' },
@@ -427,7 +426,7 @@ export const CONFIG = {
     skullJiggleDamping: 12, // high: small, quick wobbles
     deathFadeSeconds: 0.4, // darken / lighten time, inside the 3 s
     runCompleteSeconds: 4, // the "Run Complete!" screen after the last level, before a new run
-    maxHp: 10,
+    maxHp: 3, // (it was 10, and 5 before that)
     atk: 1,
     lives: 3,
   },

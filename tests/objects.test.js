@@ -164,10 +164,11 @@ test('pickup rules: potions wait at full HP, shields do not stack', () => {
   const hero = { hp: 10, maxHp: 10, atk: 1, shield: false, sword: 0 };
   const run = { gold: 0, lives: 3 };
   assert.equal(canCollect({ kind: 'potion' }, hero), false);
-  hero.hp = 4;
-  assert.equal(collect({ kind: 'superPotion' }, hero, run), '+5 HP');
+  const big = CONFIG.loot.superPotionHeal;
+  hero.hp = 10 - big - 1;
+  assert.equal(collect({ kind: 'superPotion' }, hero, run), `+${big} HP`);
   assert.equal(hero.hp, 9);
-  assert.equal(collect({ kind: 'superPotion' }, hero, run), '+5 HP');
+  assert.equal(collect({ kind: 'superPotion' }, hero, run), `+${big} HP`);
   assert.equal(hero.hp, 10, 'capped at max');
   assert.equal(collect({ kind: 'shield' }, hero, run), 'Shield');
   assert.equal(canCollect({ kind: 'shield' }, hero), false, 'no stacking');

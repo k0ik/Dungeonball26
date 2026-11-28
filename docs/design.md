@@ -103,7 +103,7 @@ D_{\text{enemy}} = \text{ATK} \qquad D_{\text{hero}} = 1 \qquad \text{HP}_{\text
 
 | Stat | Start value | Notes |
 | --- | --- | --- |
-| Hero max HP | 10 | A health potion heals 1 and a super health potion 5, capped at max |
+| Hero max HP | 3 | A health potion heals 1 and a super health potion 3 (a full heal), capped at max. (It was 10, and 5 before that.) |
 | Hero ATK | 1 | A sword adds 3 (ATK 4) to every hit of the first shot in which you hit an enemy |
 | Shield | None held | A held shield cancels the next enemy hit or red-barrel blast on you and is used up by it (replaces DEF, now that every hit costs 1 HP) |
 | Enemy level L | 1 to 3 in the MVP | Read from the enemy's HP bar: one notch per HP, and the bar grows longer for tougher enemies |
@@ -227,8 +227,8 @@ Agreed direction, not built yet. The aim is emergent, improvised play rather tha
 
   | Item | Price | Effect |
   |---|---|---|
-  | 🧪 Small health | 50 | Heals 35% of your max HP, rounded up (4 of 10) |
-  | ⚗️ Large health | 125 | Heals 80% of your max HP, rounded up (8 of 10) |
+  | 🧪 Small health | 50 | Heals 1 HP, as a health potion |
+  | ⚗️ Large health | 125 | Heals 3 HP (a full heal), as a super health potion |
   | 🛡️ Shield | 90 | A shield, as if picked up |
   | 🗡️ Sword | 90 | A sword (+3 ATK for your next shot that hits), as if picked up |
   | ❤️ 1-up | 400 | An extra life |
@@ -291,12 +291,12 @@ A barrel may be empty; otherwise what it drops is left on the floor where the ba
 | --- | --- | --- |
 | Empty | 43% | Nothing (barrels no longer hold gold: its 30% went to the gear and potions, doubling them) |
 | Health potion | 24% | +1 HP, capped at max |
-| Super health potion | 8% | +5 HP, capped at max |
+| Super health potion | 8% | +3 HP, capped at max (a full heal) |
 | Shield | 14% | You now hold a shield: it cancels the next enemy hit or red-barrel blast on you, then is used up. Shields don't stack |
 | Sword | 8% | +3 ATK (ATK 4). It's spent by the first shot of yours that hits an enemy: every hit in that shot gets the +3, and it breaks as that shot comes to rest ("Sword broke!"). Shots that hit no enemy don't touch it |
 | 1-up | 3% | +1 life |
 
-There is no inventory. Each pickup floats above the hero, for example "+1 HP", "+5 HP", "+3", "Shield", "Sword" or "1-up". Like every floating value (damage numbers, "Combo!", labels), it's set large (about twice the HUD text size), rises for about half a second and then holds still for another half second before fading, so it can be read. Anything about you (gold, including a chest's, health, gear, "Blocked!", damage you take) floats above your ball and rides along with it; labels about an enemy stay where they were earned. (A config switch, `render.heroLabelsFollowBall`, leaves your labels in place instead, if that reads better.) Floating values are always kept inside the visible screen. While you hold gear, its icon sits beside your ball: the sword to the right, the shield to the left. Barrels crack from any ball, so knocking an enemy into one breaks it too; only the hero opens chests.
+There is no inventory. Each pickup floats above the hero, for example "+1 HP", "+3 HP", "+3", "Shield", "Sword" or "1-up". Like every floating value (damage numbers, "Combo!", labels), it's set large (about twice the HUD text size), rises for about half a second and then holds still for another half second before fading, so it can be read. Anything about you (gold, including a chest's, health, gear, "Blocked!", damage you take) floats above your ball and rides along with it; labels about an enemy stay where they were earned. (A config switch, `render.heroLabelsFollowBall`, leaves your labels in place instead, if that reads better.) Floating values are always kept inside the visible screen. While you hold gear, its icon sits beside your ball: the sword to the right, the shield to the left. Barrels crack from any ball, so knocking an enemy into one breaks it too; only the hero opens chests.
 
 A red barrel is a hazard, not a reward: it can hurt an enemy that bumps it as easily as it can hurt you, so it's worth luring enemies into one.
 

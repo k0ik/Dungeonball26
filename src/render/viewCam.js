@@ -24,7 +24,7 @@ export function createViewCam() {
   const ballY = CONFIG.ball.diameter / 2;
   const ease = (t) => t * t * (3 - 2 * t);
   // Across the screen is the narrow way: the vertical angle follows from the shape.
-  const vertical = (acrossDeg) => 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(acrossDeg) / 2) / Math.min(1, aspect));
+  const vertical = (across) => 2 * Math.atan(Math.tan(across / 2) / Math.min(1, aspect));
 
   return {
     camera,
@@ -51,14 +51,21 @@ export function createViewCam() {
       blend = chasing ? Math.min(1, blend + dt / K.chaseSwoopSeconds) : Math.max(0, blend - dt / K.chaseReturnSeconds);
       const e = ease(blend);
       // The high view: on the rig's look point, far enough back along its
-      // direction that the rig's width fills the screen across, shake included.
-      const d = rig.viewWidth / 2 / Math.tan(THREE.MathUtils.degToRad(K.viewFov) / 2);
+      // direction that the rig's width fills the screen across, shake
+      // included. Never closer than viewMinDistance: a close-up (your skull)
+      // narrows the lens instead, so nearby barrels and balls don't loom
+      // between the camera and what it's framing.
+      const d = Math.max(K.viewMinDistance, rig.viewWidth / 2 / Math.tan(THREE.MathUtils.degToRad(K.viewFov) / 2));
+      const across = 2 * Math.atan(rig.viewWidth / 2 / d);
       const s = Math.hypot(rig.toCamera.x, rig.toCamera.z) || 1;
       const sx = rig.toCamera.x / s; // south, on the ground
       const sz = rig.toCamera.z / s;
       highLook.copy(rig.camera.position).addScaledVector(rig.toCamera, -K.distance);
-      highLook.x -= sx * K.viewLead; // a little up the table, so the ball sits low
-      highLook.z -= sz * K.viewLead;
+      // A little up the table, so the ball sits low; in proportion to the
+      // zoom, so a close-up (your skull, a close call) stays centred on it.
+      const lead = K.viewLead * (rig.viewWidth / K.baseViewWidth);
+      highLook.x -= sx * lead;
+      highLook.z -= sz * lead;
       highPos.copy(highLook).addScaledVector(rig.toCamera, d);
       // Pushed in: straight south of the ball, looking up the table past it.
       chasePos.set(ball.x + sx * K.chaseBack, ballY + K.chaseHeight, ball.z + sz * K.chaseBack);
@@ -68,7 +75,7 @@ export function createViewCam() {
       camera.up.set(0, 1, 0);
       camera.lookAt(look);
       camera.aspect = aspect;
-      camera.fov = THREE.MathUtils.radToDeg(THREE.MathUtils.lerp(vertical(K.viewFov), vertical(K.chaseFov), e));
+      camera.fov = THREE.MathUtils.radToDeg(THREE.MathUtils.lerp(vertical(across), vertical(THREE.MathUtils.degToRad(K.chaseFov)), e));
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
     },

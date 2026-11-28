@@ -542,7 +542,8 @@ export const CONFIG = {
     // doc: Chase cam). The push-in is off for now: the high view stays all
     // the while (C turns it on to compare; never under reduce motion).
     viewFov: 40, // degrees across the screen (the narrow way), high
-    viewLead: 2.5, // tiles: the high view looks this far north of its framing point, so the ball sits low with the table ahead
+    viewMinDistance: 9, // tiles: framings closer than this narrow the lens instead of moving the camera in (it is about 12 out at the baseline zoom)
+    viewLead: 2.5, // tiles, at the baseline zoom (in proportion to the zoom): the high view looks this far north of its framing point, so the ball sits low with the table ahead
     // The rig keeps its framing inside the level, judged for a flat view;
     // seen in perspective from the south, the near edge shows far less ground
     // and the far edge far more, so its bounds reach this far past the level.

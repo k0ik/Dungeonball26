@@ -71,6 +71,7 @@ export const CONFIG = {
     cancelXWidth: 0.035,
     cancelXBelow: 0.22, // tiles below the ring (toward the camera) to the x's centre
     cancelActiveOpacity: 0.85,
+    strokeOpacity: 0.35, // the drag stroke, from the press point to the pointer
     // Power ring: on the floor in the turn ring's place, filling clockwise from 12 o'clock with power.
     powerRingWidth: 0.06,
     powerRingTrackOpacity: 0.15, // the unfilled part

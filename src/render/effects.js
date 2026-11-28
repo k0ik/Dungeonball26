@@ -229,6 +229,10 @@ export function createEffects(scene) {
         }
       }
     }
+    // Mottle the paint so it reads as a stain the floor shows through.
+    const img = g.getImageData(0, 0, 256, 256);
+    for (let i = 3; i < img.data.length; i += 4) img.data[i] *= 0.6 + 0.4 * rnd();
+    g.putImageData(img, 0, 0);
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     return t;

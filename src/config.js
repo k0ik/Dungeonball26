@@ -769,7 +769,7 @@ export const CONFIG = {
     maxSplats: 120,
     splatHitSize: 0.7, // tiles across, a hit
     splatKillSize: 1.5, // a kill (plus a streak the way it was knocked)
-    splatOpacity: 0.85,
+    splatOpacity: 0.55, // the floor shows through, like a stain
     hitStopHit: 0.035, // seconds the action freezes on a hit that does damage (a kill freezes longer)
     dustColor: 0xb8aa98,
     sparkColor: 0xffe2a0,

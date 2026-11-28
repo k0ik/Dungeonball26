@@ -30,6 +30,10 @@ function faceTexture(name, draw) {
  */
 function goblinFace(g, angry) {
   const ink = g.fillStyle;
+  // Drawn big, filling more of the ball, so it reads at play distance.
+  g.translate(64, 66);
+  g.scale(1.28, 1.28);
+  g.translate(-64, -66);
   const eyeY = angry ? 56 : 52;
   for (const [x, side] of [
     [45, -1],
@@ -37,14 +41,14 @@ function goblinFace(g, angry) {
   ]) {
     // The eye: a yellow ellipse, outlined, with a dark pupil.
     g.beginPath();
-    g.ellipse(x, eyeY, 13, angry ? 9 : 12, 0, 0, Math.PI * 2);
-    g.fillStyle = '#f5d43c';
+    g.ellipse(x, eyeY, 14, angry ? 10 : 13, 0, 0, Math.PI * 2);
+    g.fillStyle = '#ffd92e';
     g.fill();
-    g.lineWidth = 4;
+    g.lineWidth = 5;
     g.strokeStyle = ink;
     g.stroke();
     g.beginPath();
-    g.arc(x + side * -1.5, eyeY + 1, angry ? 5 : 6, 0, Math.PI * 2);
+    g.arc(x + side * -1.5, eyeY + 1, angry ? 6 : 7, 0, Math.PI * 2);
     g.fillStyle = ink;
     g.fill();
     // The brow: a heavy wedge, sloping down to the middle (hard when angry).
@@ -81,7 +85,7 @@ function goblinFace(g, angry) {
   // The mouth: a frown (open when angry), with two fangs poking up at its corners.
   g.strokeStyle = ink;
   g.fillStyle = ink;
-  g.lineWidth = 7;
+  g.lineWidth = 8;
   if (angry) {
     g.beginPath();
     g.moveTo(42, 98);
@@ -99,9 +103,9 @@ function goblinFace(g, angry) {
   g.lineWidth = 3;
   for (const x of [50, 78]) {
     g.beginPath();
-    g.moveTo(x - 5, 96);
-    g.lineTo(x, 84);
-    g.lineTo(x + 5, 96);
+    g.moveTo(x - 6, 97);
+    g.lineTo(x, 82);
+    g.lineTo(x + 6, 97);
     g.closePath();
     g.fill();
     g.stroke();

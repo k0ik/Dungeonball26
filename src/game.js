@@ -1416,6 +1416,7 @@ export function createGame(container, levels, startIndex = 0) {
         }
         if (o.amount) floatAt(o.target, `-${o.amount}`, o.type === 'combo' ? 'combo' : ''); // (a golem's split does no damage)
         if (o.amount && o.target.hp > 0) enemyViews.get(o.target)?.ouch(CONFIG.render.enemyOuchSeconds); // >.<
+        if (o.amount) hitStop(CONFIG.effects.hitStopHit); // a beat on the impact (hitStop keeps the longest)
         if (o.type === 'hit' && state.phase === 'shot' && state.shotRec) {
           // Trick shots: Double Tap (two quick hits, the second kills) and
           // Boomerang (it bounced off another enemy since your last hit).

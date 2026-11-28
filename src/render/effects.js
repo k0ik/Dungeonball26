@@ -157,6 +157,29 @@ export function createEffects(scene) {
   const soft = particleLayer(E.maxParticles, false);
   root.add(glow.points, soft.points);
   const tmp = new THREE.Color();
+
+  // Impact flashes: camera-facing sprites with a soft white glow (sprites,
+  // not points: big points are capped in size by many graphics drivers).
+  const flashTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, 'rgba(255,255,255,1)');
+    grad.addColorStop(0.25, 'rgba(255,250,230,0.85)');
+    grad.addColorStop(1, 'rgba(255,240,200,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(c);
+  })();
+  const flashes = Array.from({ length: 12 }, () => {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTex, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
+    sp.visible = false;
+    sp.renderOrder = 9;
+    root.add(sp);
+    return { sp, age: 0, size: 0 };
+  });
+  let nextFlash = 0;
   const bolts = []; // Wizard's Staff lightning: { line, age }
   const daggers = []; // Rogue's Dagger: { mesh, x, z, target, t, seconds }
   // A dagger: a steel blade along +z with a dark hilt.
@@ -252,33 +275,48 @@ export function createEffects(scene) {
     }
   }
 
+  /** A quick white flash at a point of impact, `k` (0 to 1) of its full size. */
+  function flash(x, y, z, k) {
+    if (k <= 0.05) return;
+    const f = flashes[nextFlash];
+    nextFlash = (nextFlash + 1) % flashes.length;
+    f.sp.position.set(x, y, z);
+    f.age = 0;
+    f.size = E.impactFlash * k;
+    f.sp.visible = true;
+  }
+
   return {
-    /** A ball hit a wall at (x, z), bouncing off along (nx, nz): a puff of dust. */
+    /** A ball hit a wall at (x, z), bouncing off along (nx, nz): a puff of dust, sparks and a flash. */
     wallHit(x, z, nx, nz, speed) {
       if (speed < E.minHitSpeed) return;
       const k = Math.min(1, speed / CONFIG.aim.maxLaunchSpeed);
-      fan(soft, x, 0.08, z, nx, nz, Math.round(3 + 7 * k), {
+      const S = E.hitSize;
+      flash(x, 0.15, z, k * 0.7);
+      fan(soft, x, 0.08, z, nx, nz, Math.round((3 + 7 * k) * E.hitCount), {
         color: E.dustColor,
-        speed: [0.3, 1.2 + k],
-        up: [0.1, 0.6],
-        life: [0.35, 0.7],
-        size: [0.1, 0.2],
+        speed: [0.4, 1.6 + 1.5 * k],
+        up: [0.1, 0.8],
+        life: [0.4, 0.8],
+        size: [0.1 * S, 0.2 * S],
         gravity: 0.5,
         drag: 4,
-        alpha: 0.45,
+        alpha: 0.6,
         cone: 1.3,
       });
-      if (k > 0.5) fan(glow, x, 0.15, z, nx, nz, Math.round(4 * k), { color: E.sparkColor, speed: [2, 4.5], life: [0.12, 0.3], size: [0.03, 0.05] });
+      if (k > 0.2) fan(glow, x, 0.15, z, nx, nz, Math.round((2 + 6 * k) * E.hitCount), { color: E.sparkColor, speed: [2, 5 + 2 * k], life: [0.15, 0.35], size: [0.03 * S, 0.05 * S] });
     },
     /** Two balls met at (x, z) with normal (nx, nz): sparks, tinted by `color` when it's a hit. */
     ballHit(x, z, nx, nz, speed, color = null) {
       if (speed < E.minHitSpeed) return;
       const k = Math.min(1, speed / CONFIG.aim.maxLaunchSpeed);
-      const n = Math.round(4 + 10 * k);
+      const S = E.hitSize;
+      const n = Math.round((4 + 10 * k) * E.hitCount);
+      flash(x, 0.3, z, color != null ? Math.max(0.6, k) : k);
       // Out to both sides of the contact, across the line of impact.
-      fan(glow, x, 0.3, z, -nz, nx, n / 2, { color: E.sparkColor, speed: [1.5, 4 + 3 * k], life: [0.15, 0.35], size: [0.03, 0.06], cone: 0.7 });
-      fan(glow, x, 0.3, z, nz, -nx, n / 2, { color: E.sparkColor, speed: [1.5, 4 + 3 * k], life: [0.15, 0.35], size: [0.03, 0.06], cone: 0.7 });
-      if (color != null) burst(glow, x, 0.3, z, Math.round(4 + 6 * k), { color, speed: [0.6, 2.2], up: [0.3, 1.5], life: [0.25, 0.5], size: [0.06, 0.11], gravity: 3, alpha: 0.9 });
+      fan(glow, x, 0.3, z, -nz, nx, n / 2, { color: E.sparkColor, speed: [2, 5 + 4 * k], life: [0.18, 0.4], size: [0.03 * S, 0.06 * S], cone: 0.7 });
+      fan(glow, x, 0.3, z, nz, -nx, n / 2, { color: E.sparkColor, speed: [2, 5 + 4 * k], life: [0.18, 0.4], size: [0.03 * S, 0.06 * S], cone: 0.7 });
+      if (color != null) burst(glow, x, 0.3, z, Math.round((4 + 6 * k) * E.hitCount), { color, speed: [0.8, 3], up: [0.4, 1.8], life: [0.3, 0.6], size: [0.06 * S, 0.11 * S], gravity: 3, alpha: 0.95 });
     },
     /** An enemy died at (x, z): a burst in its colour and a ring of sparkles. */
     kill(x, z, color) {
@@ -387,6 +425,7 @@ export function createEffects(scene) {
       bolts.length = 0;
       for (const d of daggers) root.remove(d.mesh);
       daggers.length = 0;
+      for (const f of flashes) f.sp.visible = false;
       glow.clear();
       soft.clear();
       debris.length = 0;
@@ -402,6 +441,17 @@ export function createEffects(scene) {
       soft.material.uniforms.uPx.value = pxPerUnit * E.particleScale;
       glow.update(dt);
       soft.update(dt);
+      for (const f of flashes) {
+        if (!f.sp.visible) continue;
+        f.age += dt;
+        const u = f.age / E.impactFlashSeconds;
+        if (u >= 1) {
+          f.sp.visible = false;
+          continue;
+        }
+        f.sp.scale.setScalar(f.size * (0.6 + 0.6 * Math.sqrt(u))); // pops out...
+        f.sp.material.opacity = (1 - u) ** 1.5; // ...and fades
+      }
       for (let i = bolts.length - 1; i >= 0; i--) {
         const b = bolts[i];
         b.age += dt;

@@ -733,6 +733,15 @@ export const CONFIG = {
     maxDebris: 120, // barrel staves in flight or settling
     stavesPerBarrel: 7,
     minHitSpeed: 1.2, // tiles/s: softer contacts make no dust or sparks
+    // Hits off walls, barrels and balls, turned up so they read from the
+    // high camera: particle sizes and counts are multiplied by these, and a
+    // quick white flash marks the point of impact (its size in tiles at full
+    // speed; slower hits flash smaller).
+    hitSize: 4,
+    hitCount: 2.2,
+    impactFlash: 1.6,
+    impactFlashSeconds: 0.2,
+    hitStopHit: 0.035, // seconds the action freezes on a hit that does damage (a kill freezes longer)
     dustColor: 0xb8aa98,
     sparkColor: 0xffe2a0,
     fireColor: 0xff9a2a,

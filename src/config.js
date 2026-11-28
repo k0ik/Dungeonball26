@@ -60,19 +60,17 @@ export const CONFIG = {
     previewBounces: 1,
     previewMaxTime: 10, // seconds of simulated travel, a safety cap (full power stops in ~8.3 s on open floor)
     lineWidth: 0.07, // the preview's solid line, and the drag stroke
-    // Cancel circle, centred where you pressed: dashed, with a faint "x" just
-    // above its centre on screen. Both brighten while the pointer is inside.
+    // Cancel zone: the green turn ring round your ball (radius cancelRadius).
+    // While a drag is still inside its size on screen, the ring turns light
+    // grey and still, with an "x" on the floor just below it.
     ringWidth: 0.035,
-    cancelDashes: 20,
-    cancelDashFill: 0.55, // share of each dash slot that's drawn
+    cancelColor: 0xc8cacf, // light grey
     cancelXHalfLength: 0.11, // each arm reaches this far from the x's centre
     cancelXWidth: 0.035,
-    cancelXAbove: 0.3, // the x's centre, above the circle's centre on screen, as a share of the radius
-    cancelOpacity: 0.3,
-    cancelActiveOpacity: 0.75,
-    strokeOpacity: 0.6, // the drag stroke, from the press point to the pointer
-    // Power ring round the hero, filling clockwise from 12 o'clock with power.
-    powerRingGap: 0.25, // tiles off the ball's edge
+    cancelXBelow: 0.22, // tiles below the ring (toward the camera) to the x's centre
+    cancelActiveOpacity: 0.85,
+    strokeOpacity: 0.35, // the drag stroke, from the press point to the pointer
+    // Power ring: on the floor in the turn ring's place, filling clockwise from 12 o'clock with power.
     powerRingWidth: 0.06,
     powerRingTrackOpacity: 0.15, // the unfilled part
     // Ghost ring where the preview ends: the ball's size, with a disc that

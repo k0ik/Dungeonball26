@@ -1,13 +1,14 @@
-// Aim preview drawn in the 3D scene (design doc: Aiming rework). While you
-// drag: a stroke from where you pressed to the pointer; a dashed cancel
-// circle round the press point with a faint "x" above its centre; a power
-// ring round the hero that fills clockwise from 12 o'clock; and the preview:
-// a solid line from the hero (one wall bounce, drawn as a sharp corner) to a
-// ghost ring where it ends, whose disc grows with the ball's speed on
-// arrival. After a ball contact, dotted lines show where both balls go,
-// fading to nothing. A path into a pit or lava ends in a red ring with an X.
-// Before you start dragging, a dashed green ring round the ball says it's
-// your turn.
+// Aim preview drawn in the 3D scene (design doc: Aiming rework). On your
+// turn a dashed green ring lies on the floor round your ball: it's the
+// cancel zone. Press anywhere and drag: while the drag is still inside the
+// ring's size it turns light grey and still, with an "x" on the floor just
+// below it (release now and nothing happens). Drag past it and the ring
+// becomes the power ring, filling clockwise from 12 o'clock with power, and
+// the preview shows: a solid line from the hero (one wall bounce, drawn as a
+// sharp corner) to a ghost ring where it ends, whose disc grows with the
+// ball's speed on arrival; after a ball contact, dotted lines show where
+// both balls go, fading to nothing. A path into a pit or lava ends in a red
+// ring with an X. A faint stroke runs from where you pressed to the pointer.
 
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
@@ -21,10 +22,7 @@ const MAX_DOTS = 400;
 export function createAimView(yaw = 0) {
   const group = new THREE.Group();
   group.visible = false;
-  const elev = THREE.MathUtils.degToRad(CONFIG.camera.elevationDeg);
   const r = CONFIG.ball.diameter / 2;
-  // Ground shapes stretched along the view direction come out round on screen.
-  const unsquash = 1 / Math.sin(elev);
 
   const lineMat = new THREE.MeshBasicMaterial({ color: CONFIG.colors.aim, transparent: true, opacity: 0.9, depthWrite: false });
   const strokeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: A.strokeOpacity, depthWrite: false });
@@ -38,45 +36,29 @@ export function createAimView(yaw = 0) {
   stroke.frustumCulled = false;
   group.add(segments, stroke);
 
-  // Cancel circle, centred on the press point, turned with the camera so its
-  // "x" sits above the centre on screen, and stretched to read round.
-  const cancelMat = new THREE.MeshBasicMaterial({ color: CONFIG.colors.aim, transparent: true, opacity: A.cancelOpacity, depthWrite: false });
-  const cancelMark = new THREE.Group();
-  cancelMark.rotation.y = yaw;
-  cancelMark.position.y = Y;
-  const cancelBody = new THREE.Group();
-  cancelBody.scale.z = unsquash;
-  cancelMark.add(cancelBody);
-  const slot = (Math.PI * 2) / A.cancelDashes;
-  for (let i = 0; i < A.cancelDashes; i++) {
-    const dash = new THREE.RingGeometry(A.cancelRadius - A.ringWidth / 2, A.cancelRadius + A.ringWidth / 2, 6, 1, i * slot, slot * A.cancelDashFill);
-    cancelBody.add(new THREE.Mesh(dash.rotateX(-Math.PI / 2), cancelMat));
-  }
+  // The "x" on the floor just below the ring while the drag is in the cancel zone.
+  const cancelMat = new THREE.MeshBasicMaterial({ color: A.cancelColor, transparent: true, opacity: A.cancelActiveOpacity, depthWrite: false });
   const xMark = new THREE.Group();
-  xMark.position.z = -A.cancelRadius * A.cancelXAbove; // local -z is up the screen
-  cancelBody.add(xMark);
   for (const angle of [Math.PI / 4, -Math.PI / 4]) {
     const arm = new THREE.Mesh(new THREE.PlaneGeometry(A.cancelXHalfLength * 2, A.cancelXWidth).rotateX(-Math.PI / 2), cancelMat);
     arm.rotation.y = angle;
-    xMark.add(arm); // stretched with the body, so the "x" reads square on screen
+    xMark.add(arm);
   }
-  group.add(cancelMark);
+  xMark.rotation.y = yaw;
+  xMark.visible = false;
+  group.add(xMark);
 
-  // Power ring: level with the ball's centre and stretched, so it reads as a
-  // circle round the ball on screen. A faint track, and the filled arc.
+  // Power ring: on the floor round the hero, where the turn ring was, a faint
+  // track and the filled arc.
   const powerMark = new THREE.Group();
   powerMark.rotation.y = yaw;
-  const powerBody = new THREE.Group();
-  powerBody.scale.z = unsquash;
-  powerMark.add(powerBody);
-  const ringIn = r + A.powerRingGap - A.powerRingWidth / 2;
-  const ringOut = r + A.powerRingGap + A.powerRingWidth / 2;
-  const trackMat = new THREE.MeshBasicMaterial({ color: CONFIG.colors.aim, transparent: true, opacity: A.powerRingTrackOpacity, depthTest: false, depthWrite: false });
-  const fillMat = new THREE.MeshBasicMaterial({ color: CONFIG.colors.aim, transparent: true, opacity: 0.95, depthTest: false, depthWrite: false });
-  powerBody.add(new THREE.Mesh(new THREE.RingGeometry(ringIn, ringOut, 64).rotateX(-Math.PI / 2), trackMat));
+  const ringIn = A.cancelRadius - A.powerRingWidth / 2;
+  const ringOut = A.cancelRadius + A.powerRingWidth / 2;
+  const trackMat = new THREE.MeshBasicMaterial({ color: CONFIG.colors.aim, transparent: true, opacity: A.powerRingTrackOpacity, depthWrite: false });
+  const fillMat = new THREE.MeshBasicMaterial({ color: CONFIG.colors.aim, transparent: true, opacity: 0.95, depthWrite: false });
+  powerMark.add(new THREE.Mesh(new THREE.RingGeometry(ringIn, ringOut, 64).rotateX(-Math.PI / 2), trackMat));
   const fillArc = new THREE.Mesh(new THREE.BufferGeometry(), fillMat);
-  fillArc.renderOrder = 12;
-  powerBody.add(fillArc);
+  powerMark.add(fillArc);
   group.add(powerMark);
   let shownFill = -1;
   function setFill(fill) {
@@ -172,32 +154,31 @@ export function createAimView(yaw = 0) {
     showTurn(hero, dt) {
       group.visible = true;
       turnRing.show(hero, dt);
-      for (const o of [segments, stroke, cancelMark, powerMark, ghost, dots, fallMark]) o.visible = false;
+      for (const o of [segments, stroke, xMark, powerMark, ghost, dots, fallMark]) o.visible = false;
     },
     /**
      * shot: from shotFromDrag; path: from previewPath, or null (cancel);
      * drag: { from, to }, the press point and the pointer on the ground.
-     * `uiScale` grows the cancel circle as the camera zooms out, so it keeps
-     * its size on screen and always matches where releasing cancels.
      */
-    show(hero, shot, path, drag, uiScale = 1) {
+    show(hero, shot, path, drag, dt = 0) {
       group.visible = true;
-      turnRing.hide();
-      // The drag stroke and the cancel circle, at the press point.
+      // The faint drag stroke, from the press point to the pointer.
       stroke.visible = true;
-      stripMatrix(drag.from, drag.to, A.lineWidth * uiScale * 0.6).decompose(stroke.position, stroke.quaternion, stroke.scale);
-      cancelMark.visible = true;
-      cancelMark.scale.set(uiScale, 1, uiScale);
-      cancelMark.position.set(drag.from.x, Y, drag.from.z);
-      cancelMat.opacity = shot.cancel ? A.cancelActiveOpacity : A.cancelOpacity;
+      stripMatrix(drag.from, drag.to, A.lineWidth * 0.6).decompose(stroke.position, stroke.quaternion, stroke.scale);
+      // In the cancel zone: the turn ring, light grey and still, with the "x" below it.
+      const cancel = !path;
+      if (cancel) turnRing.show(hero, dt, { tint: A.cancelColor, still: true });
+      else turnRing.hide();
+      xMark.visible = cancel;
+      xMark.position.set(hero.x, Y, hero.z + A.cancelRadius + A.cancelXBelow);
 
       const on = !!path;
       for (const o of [segments, powerMark, ghost, dots]) o.visible = on;
       fallMark.visible = on && path.fell;
       if (!on) return;
 
-      // Power ring round the hero.
-      powerMark.position.set(hero.x, r, hero.z);
+      // Past it: the power ring, on the floor where the turn ring was.
+      powerMark.position.set(hero.x, Y, hero.z);
       setFill(shot.fill);
 
       // The solid line, starting just outside the ball.

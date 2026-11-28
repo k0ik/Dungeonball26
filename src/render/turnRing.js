@@ -28,12 +28,13 @@ export function createTurnRing(color, spin = A.turnRingSpin) {
 
   return {
     object: ring,
-    /** Show it around `ball`, turning a little each frame. */
-    show(ball, dt) {
+    /** Show it around `ball`, turning a little each frame (unless `still`), in `tint` (or its own colour). */
+    show(ball, dt, { tint = null, still = false } = {}) {
       ring.visible = true;
       ring.position.x = ball.x;
       ring.position.z = ball.z;
-      ring.rotation.y -= spin * dt;
+      if (!still) ring.rotation.y -= spin * dt;
+      material.color.setHex(tint ?? color);
     },
     hide() {
       ring.visible = false;

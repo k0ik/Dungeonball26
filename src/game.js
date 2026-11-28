@@ -354,7 +354,7 @@ export function createGame(container, levels, startIndex = 0) {
   // against a frozen copy of the view from when you pressed (in effect, in
   // screen pixels), so the zoom never feeds back into the shot's power.
   let aimCamera = null;
-  const aimPx = { x: 0, y: 0, pressX: 0, pressY: 0, unitsPerPx: 0 }; // the drag on screen, for shot power
+  const aimPx = { x: 0, y: 0, pressX: 0, pressY: 0, unitsPerPx: 0, ringPx: 0 }; // the drag on screen, for shot power
   const press = new THREE.Vector3(); // where the drag started, on the ground
 
   function pointerOn(plane, e, out, camera = viewCam.camera) {
@@ -430,6 +430,10 @@ export function createGame(container, levels, startIndex = 0) {
     const rect = canvas.getBoundingClientRect();
     aimPx.pressX = e.clientX - rect.left;
     aimPx.pressY = e.clientY - rect.top;
+    // The cancel zone is the turn ring round your ball: its radius on screen now.
+    const c = tmp.set(hero.x, 0, hero.z).project(aimCamera).clone();
+    const edge = tmp.set(hero.x + CONFIG.aim.cancelRadius, 0, hero.z).project(aimCamera);
+    aimPx.ringPx = Math.max(8, (Math.abs(edge.x - c.x) / 2) * rect.width);
     lockPointer();
     // Measured at the resting scale (a view restFill of a ball wide), not
     // the zoom you press at, so a drag's power feels the same at any zoom.
@@ -466,8 +470,12 @@ export function createGame(container, levels, startIndex = 0) {
 
   function aimShot() {
     const px = Math.hypot(aimPx.x - aimPx.pressX, aimPx.y - aimPx.pressY);
+    // Inside the ring's size on screen it's a cancel; past it, power builds
+    // from the cancel radius as it always has.
+    const A = CONFIG.aim;
+    const drag = px < aimPx.ringPx ? (A.cancelRadius * px) / aimPx.ringPx : A.cancelRadius + (px - aimPx.ringPx) * aimPx.unitsPerPx;
     // The drag, moved to start at the hero: the shot goes the opposite way.
-    return shotFromDrag(hero, { x: hero.x + state.pointer.x - press.x, z: hero.z + state.pointer.z - press.z }, px * aimPx.unitsPerPx);
+    return shotFromDrag(hero, { x: hero.x + state.pointer.x - press.x, z: hero.z + state.pointer.z - press.z }, drag);
   }
 
   /** Drop the aim in progress without firing (Esc). */
@@ -868,11 +876,12 @@ export function createGame(container, levels, startIndex = 0) {
     aimView.hide();
     const col = Math.floor(hero.x);
     const row = Math.floor(hero.z);
-    // The exit's own bonuses: paid now, shown on the Bonuses Earned screen (no callout).
+    // The exit's own bonuses: paid now, shown on the Bonuses Earned screen;
+    // only the Parting Shot trick shot is called out, as you beam away.
     const B = CONFIG.bonuses;
     const L = state.lvl;
     if (L && !levels[levelIndex].test) {
-      if (state.phase === 'shot' && combat.shotKills >= 1) trick('Parting Shot', false);
+      if (state.phase === 'shot' && combat.shotKills >= 1) trick('Parting Shot');
       if (!L.deaths) bonus('Unscathed', B.noDeaths, false);
       if (L.enemies && !L.seen) bonus('Ghost', B.unseen, false);
     }
@@ -1641,6 +1650,11 @@ export function createGame(container, levels, startIndex = 0) {
   }
   function enemyFraming(realDt) {
     const C = CONFIG.camera;
+    // You've been hit and are rolling from it: the camera stays on you.
+    if (state.phase === 'enemyMove' && (hero.vx !== 0 || hero.vz !== 0) && !hero.inert && enemies().some((e) => combat.hasHitHero(e))) {
+      framed.clear();
+      return [hero];
+    }
     const attackers = new Set(state.moves.filter((m) => (m.kind === 'lunge' && (!m.target || m.target === hero)) || m.hunting).map((m) => m.enemy));
     const counts = (b) => b === hero || attackers.has(b) || Math.hypot(b.x - hero.x, b.z - hero.z) <= C.enemyFrameRange;
     const points = [];
@@ -2030,7 +2044,7 @@ export function createGame(container, levels, startIndex = 0) {
             ice,
             move: (state.move ?? 0) + 1,
           });
-      aimView.show(hero, shot, preview, { from: press, to: state.pointer }, rig.viewWidth / restWidth());
+      aimView.show(hero, shot, preview, { from: press, to: state.pointer }, dt);
       state.shownPreview = preview; // debugging: the path the preview showed
       // Walls turn see-through along the hero's whole line (on through the
       // split); the camera fits all of it, the other ball's line too.

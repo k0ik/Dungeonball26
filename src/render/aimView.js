@@ -86,6 +86,28 @@ export function createAimView(yaw = 0) {
   dots.frustumCulled = false;
   group.add(dots);
 
+  // A path into the exit ends there with no ghost ring: the exit's opening
+  // is framed in a bright, pulsing outline instead.
+  const exitMat = new THREE.MeshBasicMaterial({ color: A.exitFrameColor, transparent: true, opacity: 0.9, depthWrite: false });
+  const exitMark = new THREE.Group();
+  {
+    const h = CONFIG.render.stairs.opening / 2 + CONFIG.render.stairs.frame;
+    const w = A.exitFrameWidth;
+    for (const [x, z, sx, sz] of [
+      [0, -h, 2 * h + w, w],
+      [0, h, 2 * h + w, w],
+      [-h, 0, w, 2 * h + w],
+      [h, 0, w, 2 * h + w],
+    ]) {
+      const bar = new THREE.Mesh(new THREE.PlaneGeometry(sx, sz).rotateX(-Math.PI / 2), exitMat);
+      bar.position.set(x, 0, z);
+      exitMark.add(bar);
+    }
+  }
+  exitMark.visible = false;
+  group.add(exitMark);
+  let exitPulse = 0;
+
   // A path that ends in a pit or lava ends in a red warning: a ring with an X.
   const fallMat = new THREE.MeshBasicMaterial({ color: CONFIG.colors.fallWarning, transparent: true, opacity: 0.95, depthWrite: false });
   const fallMark = new THREE.Group();
@@ -154,7 +176,7 @@ export function createAimView(yaw = 0) {
     showTurn(hero, dt) {
       group.visible = true;
       turnRing.show(hero, dt);
-      for (const o of [segments, stroke, xMark, powerMark, ghost, dots, fallMark]) o.visible = false;
+      for (const o of [exitMark, segments, stroke, xMark, powerMark, ghost, dots, fallMark]) o.visible = false;
     },
     /**
      * shot: from shotFromDrag; path: from previewPath, or null (cancel);
@@ -174,6 +196,7 @@ export function createAimView(yaw = 0) {
 
       const on = !!path;
       for (const o of [segments, powerMark, ghost, dots]) o.visible = on;
+      exitMark.visible = false;
       fallMark.visible = on && path.fell;
       if (!on) return;
 
@@ -200,7 +223,14 @@ export function createAimView(yaw = 0) {
 
       // The ghost ring where it ends (the fall mark instead, at a pit).
       const end = path.end ?? { ...pts[pts.length - 1], kind: 'stop', arrival: 0 };
-      ghost.visible = !path.fell;
+      const toExit = end.kind === 'exit';
+      ghost.visible = !path.fell && !toExit;
+      exitMark.visible = toExit;
+      if (toExit) {
+        exitPulse += dt;
+        exitMark.position.set(end.col + 0.5, CONFIG.render.stairs.frameHeight + 0.01, end.row + 0.5);
+        exitMat.opacity = 0.65 + 0.35 * Math.sin(exitPulse * 7);
+      }
       ghost.position.set(end.x, Y + 0.001, end.z);
       ghostMat.opacity = end.kind === 'ball' ? A.ghostOpacity : A.ghostDimOpacity;
       const share = end.arrival / A.maxLaunchSpeed;

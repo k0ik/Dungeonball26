@@ -62,6 +62,8 @@ export const CONFIG = {
     previewBounces: 1,
     previewMaxTime: 10, // seconds of simulated travel, a safety cap (full power stops in ~8.3 s on open floor)
     lineWidth: 0.07, // the preview's solid line, and the drag stroke
+    exitFrameColor: 0xffd23f, // a preview that reaches the exit ends there and frames it in this
+    exitFrameWidth: 0.07,
     // Cancel zone: the green turn ring round your ball (radius cancelRadius).
     // While a drag is still inside its size on screen, the ring turns light
     // grey and still, with an "x" on the floor just below it.
@@ -609,6 +611,7 @@ export const CONFIG = {
       opening: 0.78, // tiles across the opening
       frame: 0.11, // the stone frame's width round it
       frameHeight: 0.05, // standing this proud of the floor
+      frameShade: 0.8, // the frame's stone, darker than the half-walls' tops
       depth: 0.42, // the steps fall this far across the opening (shallower than the camera's view down, so each step shows)
       steps: 8,
       light: 0x3f63ff, // the blue light on the top steps
@@ -746,12 +749,12 @@ export const CONFIG = {
     chestFadeSeconds: 0.6, // an opened chest's glow dies away over this
     explosivePool: 1.2, // a low red glow
     explosivePoolRadius: 1.8,
-    exitColor: 0x3f63ff, // the exit's blue glow, from the stairwell (it was green)
+    exitColor: 0x4a78d8, // the exit's glow, from the stairwell: a muted blue (it was green)
     lavaColor: 0xff6a2a, // lava's glow
     lavaPool: 1.6,
     lavaPoolRadius: 1.7,
-    exitPool: 1.6, // at the pulse's peak
-    exitPoolRadius: 2.0,
+    exitPool: 0.7, // at the pulse's peak (soft: a strong blue tinted the floor purple)
+    exitPoolRadius: 1.4,
     exitPulseHz: 1, // the glow breathes slowly, once a second
     exitPulseDepth: 0.45, // how far it dims between peaks (share of its strength)
     flashColor: 0xffb04a, // an explosion's flash

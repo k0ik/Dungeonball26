@@ -6,6 +6,7 @@ import { createWorld, createBall, stepWorld, applyBumperKicks, applyRubberReboun
 import { createIce, copyIce, meltIce, stepIce } from './ice.js';
 import { createCombat } from './combat.js';
 import { resolveObjects } from './objects.js';
+import { tileAt } from './level.js';
 
 const A = CONFIG.aim;
 const RUBBER = CONFIG.enemy.types.rubber;
@@ -55,7 +56,7 @@ export function canGrab(hero, pointer) {
  * no line.
  *
  * Returns { points: [start, bend?, end], bends, stopped, fell, end, split }:
- * `end` is { x, z, kind: 'stop' | 'wall' | 'ball' | 'fall', arrival } with
+ * `end` is { x, z, kind: 'stop' | 'wall' | 'ball' | 'fall' | 'exit', arrival } (an exit end also has its col, row) with
  * the ghost's speed as it got there; `split` (after a ball contact) is
  * { hero: line, other: line | null }, a line being { points, speed, fell }
  * with the speed just after the hit.
@@ -113,6 +114,13 @@ export function previewPath(level, hero, dirX, dirZ, speed, others = [], statics
     if (ghost.vx === 0 && ghost.vz === 0) return done('stop', 0);
     const before = speedOf(ghost);
     const events = step();
+    // Onto the exit: the shot ends the level there.
+    if (tileAt(level, Math.floor(ghost.x), Math.floor(ghost.z)) === 'exit') {
+      const res = done('exit', speedOf(ghost));
+      res.end.col = Math.floor(ghost.x);
+      res.end.row = Math.floor(ghost.z);
+      return res;
+    }
     const mine = events.filter((ev) => involves(ev, ghost));
     // Into a pit or lava: the path ends there, marked as a fall.
     if (mine.some((ev) => ev.type === 'fall')) return done('fall', before);

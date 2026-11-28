@@ -2010,7 +2010,8 @@ export function createGame(container, levels, startIndex = 0) {
     while (acc >= step && steps < CONFIG.physics.maxStepsPerFrame) {
       watchDodges();
       // Stone Shoes: heavy while the enemies move, so their hits barely shift you.
-      hero.mass = card('stoneShoes') && (state.phase === 'enemyMove' || state.phase === 'enemyWait') ? CONFIG.cards.stoneShoesMass : undefined;
+      // An unbroken shield does too: the hit it blocks doesn't knock you back.
+      hero.mass = (card('stoneShoes') || hero.shield) && (state.phase === 'enemyMove' || state.phase === 'enemyWait') ? CONFIG.cards.stoneShoesMass : undefined;
       stepWorld(world, step);
       handleFalls();
       if (hero.inert) {

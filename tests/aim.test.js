@@ -147,3 +147,11 @@ test('with a drag length, cancelling and power go by the drag, not the pointer o
   // Pointer close on the ground, but a full-length drag: full power.
   assert.equal(shotFromDrag(hero, { x: 5, z: 5.3 }, A.fullPowerDrag).speed, A.maxLaunchSpeed);
 });
+
+test('a preview that rolls onto the exit ends there', () => {
+  const lvl = parseLevel(['#########', '#S.....X#', '#########'].join('\n'));
+  const p = previewPath(lvl, { x: 1.5, z: 1.5, radius: hero.radius }, 1, 0, 8);
+  assert.equal(p.end.kind, 'exit');
+  assert.equal(p.end.col, 7);
+  assert.ok(p.points.at(-1).x >= 7 && p.points.at(-1).x < 8, 'ends on the exit tile, no bounce off the wall past it');
+});

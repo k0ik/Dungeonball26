@@ -96,8 +96,9 @@ function stairsExit(col, row) {
   // The frame: four stone blocks round the opening, standing a little proud of the floor.
   const frame = [];
   const fcol = [];
-  const stone = new THREE.Color(C.wallTop);
-  const side = new THREE.Color(C.wallFront);
+  // Dark stone like the half-walls' tops, so it sits in the floor's palette.
+  const stone = new THREE.Color(C.halfWallTop).multiplyScalar(X.frameShade);
+  const side = new THREE.Color(C.wallBack).multiplyScalar(X.frameShade * 0.8);
   const f = X.frame;
   const t = X.frameHeight;
   const block = (ax, az, bx, bz) => {

@@ -37,7 +37,7 @@ import { createOverlay } from './render/overlay.js';
 import { createHud } from './render/hud.js';
 import { createAimView } from './render/aimView.js';
 import { createCameraRig } from './render/cameraRig.js';
-import { createChaseCam } from './render/chaseCam.js';
+import { createViewCam } from './render/viewCam.js';
 import { createAudio } from './audio.js';
 import { createObjects, resolveObjects, blastObjects } from './objects.js';
 import { rollLoot, rollEnemyDrops, canCollect, collect, swingSword, endSwordShot, coinStreakBonus, hurtGold, splitGold } from './loot.js';
@@ -67,9 +67,10 @@ export function createGame(container, levels, startIndex = 0) {
   const lighting = createLighting(scene);
 
   const rig = createCameraRig();
-  const overlay = createOverlay(container, rig.camera);
-  // The chase cam during your shots (off under reduce motion; C toggles it).
-  const chase = createChaseCam();
+  // The camera you see through: high, looking up the table; pushed in behind
+  // your ball during your shots (off under reduce motion; C toggles it).
+  const viewCam = createViewCam();
+  const overlay = createOverlay(container, viewCam.camera);
   let chaseOn = CONFIG.camera.chase && !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
   // The kill cam's frame: a vignette and letterbox bars, shown while the cut is on (CSS, .kill-cut).
   const cutFrame = document.createElement('div');
@@ -302,19 +303,19 @@ export function createGame(container, levels, startIndex = 0) {
     };
 
     start = tileCenter(level.start);
-    rig.setBounds(0, level.width, 0, level.height);
+    rig.setBounds(0, level.width, -CONFIG.camera.viewBoundsNorth, level.height + CONFIG.camera.viewBoundsSouth); // (seen in perspective from the south: see viewBoundsSouth)
     state.entry = { hp: hero.hp, atk: hero.atk, shield: hero.shield, sword: hero.sword, gold: state.gold, cards: [...state.cards] };
     respawn();
     rig.snapTo(hero.x, hero.z);
     // Compile every shader the level needs now, not on first sight mid-shot
     // (a compile can stall a phone for a good fraction of a second).
-    renderer.compile(scene, rig.camera);
+    renderer.compile(scene, viewCam.camera);
     perf.settle = 1; // let the first second after a load pass before judging the frame rate
   }
 
   /** Put the hero back at the start. The board is left exactly as it is. */
   function respawn({ heal = false } = {}) {
-    chase.reset();
+    viewCam.reset();
     // At the start, or the nearest free tile if something has come to rest on it.
     const spot = freeSpawn(world, start, CONFIG.ball.diameter / 2, hero);
     hero.x = spot.x;
@@ -355,7 +356,7 @@ export function createGame(container, levels, startIndex = 0) {
   const aimPx = { x: 0, y: 0, pressX: 0, pressY: 0, unitsPerPx: 0 }; // the drag on screen, for shot power
   const press = new THREE.Vector3(); // where the drag started, on the ground
 
-  function pointerOn(plane, e, out, camera = rig.camera) {
+  function pointerOn(plane, e, out, camera = viewCam.camera) {
     const rect = canvas.getBoundingClientRect();
     ndc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
@@ -391,7 +392,7 @@ export function createGame(container, levels, startIndex = 0) {
     state.shownShot = null; // nothing shown yet for this drag
     state.pointerId = e.pointerId;
     canvas.setPointerCapture(e.pointerId);
-    aimCamera = rig.camera.clone();
+    aimCamera = viewCam.camera.clone();
     aimCamera.updateMatrixWorld();
     rig.beginAim(hero);
     pointerOn(groundPlane, e, state.pointer, aimCamera);
@@ -463,7 +464,6 @@ export function createGame(container, levels, startIndex = 0) {
     if (shot.cancel || shot.speed <= CONFIG.physics.stopThreshold) return;
     hero.vx = shot.dirX * shot.speed;
     hero.vz = shot.dirZ * shot.speed;
-    chase.launch(hero, rig);
     state.phase = 'shot';
     state.shots++;
     state.contacts = [{ x: hero.x, z: hero.z }]; // debugging: where the real shot touched things
@@ -1766,7 +1766,7 @@ export function createGame(container, levels, startIndex = 0) {
     if (e.key === 'Escape') cancelAim();
     if (e.key === 'c' || e.key === 'C') {
       chaseOn = !chaseOn; // stands in for a setting until there's a settings panel
-      hud.banner(chaseOn ? 'Chase cam on' : 'Chase cam off', '', 0.9);
+      hud.banner(chaseOn ? 'Push-in on' : 'Push-in off', '', 0.9);
     }
     if (e.key === 'r' && state.phase === 'aim' && !state.aiming) respawn();
     if (e.key === 'n') skipLevel();
@@ -1785,7 +1785,7 @@ export function createGame(container, levels, startIndex = 0) {
     rig.setAspect(w / h);
     // killCutFov is the angle across the screen: the vertical one follows from the shape.
     const across = THREE.MathUtils.degToRad(CONFIG.camera.killCutFov);
-    chase.setAspect(w / h);
+    viewCam.setAspect(w / h);
     cutCam.aspect = w / h;
     cutCam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(across / 2) / Math.min(1, w / h)));
     cutCam.updateProjectionMatrix();
@@ -1853,8 +1853,7 @@ export function createGame(container, levels, startIndex = 0) {
     // on its ball, instead of tilting into the sphere off the middle of a
     // wide close view.
     if (state.killCut?.cam) setFaceView(cutCam.getWorldDirection(faceDir).negate());
-    else if (chase.blend > 0) setFaceView(chase.camera.getWorldDirection(faceDir).negate());
-    else setFaceView(rig.toCamera);
+    else setFaceView(viewCam.camera.getWorldDirection(faceDir).negate());
 
     const step = CONFIG.physics.step;
     acc += dt;
@@ -2000,7 +1999,7 @@ export function createGame(container, levels, startIndex = 0) {
       aimView.hide();
     }
     // While you aim, walls in front of your ball and aim path turn see-through.
-    if (!(chase.blend > 0 && !state.aiming)) setSeeThrough(hero, seePath, rig.camera.getWorldDirection(viewDir), dt); // (the chase cam does its own)
+    if (!(viewCam.blend > 0 && !state.aiming)) setSeeThrough(hero, seePath, viewCam.camera.getWorldDirection(viewDir), dt); // (pushed in, it does its own)
 
     // Red rings under every enemy moving this round, from the telegraph until
     // the moves end (when enemy.turnRings is on).
@@ -2040,7 +2039,7 @@ export function createGame(container, levels, startIndex = 0) {
     heroView.update(dt);
     objectsView.update(dt);
     updateDaggers(dt);
-    effects.update(dt, renderer.getDrawingBufferSize(bufSize).y / ((rig.camera.top - rig.camera.bottom) / rig.camera.zoom));
+    effects.update(dt, renderer.getDrawingBufferSize(bufSize).y / (2 * viewCam.halfHeight));
     iceView.update(ice, state.move ?? 0, dt);
     doorsView.update(dt);
     objectsView.fadeChests(hero, state.aiming, dt);
@@ -2172,11 +2171,10 @@ export function createGame(container, levels, startIndex = 0) {
     container.classList.toggle('kill-cut', cutting);
     lighting.setCut(cutting);
     if (cutting) aimCutCam(realDt);
-    // The chase cam: down behind your ball while your shot rolls, back out after.
-    chase.update(chaseOn && state.phase === 'shot' && !hero.inert, hero, rig, realDt);
-    const chasing = chase.blend > 0;
-    if (chasing && !state.aiming) setSeeThrough(hero, [], chase.camera.getWorldDirection(viewDir), realDt); // walls between it and your ball fade
-    const view = cutting ? cutCam : chasing ? chase.camera : rig.camera;
+    // The view: pushed in behind your ball while your shot rolls, high otherwise.
+    viewCam.update(chaseOn && state.phase === 'shot' && !hero.inert, hero, rig, realDt);
+    if (viewCam.blend > 0 && !state.aiming) setSeeThrough(hero, [], viewCam.camera.getWorldDirection(viewDir), realDt); // walls between it and your ball fade
+    const view = cutting ? cutCam : viewCam.camera;
     renderer.render(scene, view);
     overlay.setCamera(view); // your sword and shield stay beside you in the cut
     overlay.update();

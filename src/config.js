@@ -439,11 +439,13 @@ export const CONFIG = {
     skullSpeedWidth: 1,
     skullZoomRate: 2.5,
     deathCamSeconds: 1.1, // your own kill cam at a knockout: tight on the skull, at full speed
-    // Matched to the mockup: the grid is turned so level columns run gently
-    // down-right and rows run steeply down-left, seen from ~37° above the ground.
-    elevationDeg: 37, // camera angle above the ground plane
+    // The view looks straight up the table (columns run straight up the
+    // screen), from this high above the ground. The rig's framing uses the
+    // same angle. (It was the mockup's isometric 3/4 view: the grid turned
+    // 30°, seen from 37°.)
+    elevationDeg: 58, // camera angle above the ground plane
     panStartPx: 8, // a drag off the ball must move this far (screen px) before it pans the map
-    yawDeg: 30, // grid rotation on screen
+    yawDeg: 0, // grid rotation on screen: none, the table runs straight up it (it was 30)
     baseViewWidth: 9, // the baseline zoom, tiles across: your turn sits here, and shots and the enemy turn widen from it and return to it
     maxViewWidth: 13, // speed zoom: world units across at max launch speed
     // Aiming: the zoom follows shot power, from the resting width at no power
@@ -533,22 +535,25 @@ export const CONFIG = {
     killCutSpots: 13, // spots tried on that arc
     killCutClear: 1.8, // tiles a spot keeps from every ball (on the ground), so none looms in front of the lens
     killCutFov: 55, // degrees across the screen (the narrow way, on a phone)
-    // Chase cam (design doc: Chase cam during your shot): on release the view
-    // swoops from the usual 3/4 view down to your ball, follows it from the
-    // south (chasing it up the table, leading it down), and swoops back once
-    // the shot is over. Off under reduce motion; C toggles it.
+    // The view (src/render/viewCam.js): a perspective camera facing straight
+    // up the table, never turning. Aiming and on the enemy turn it's high,
+    // framed on the rig's look point with the rig's width across the screen;
+    // on your shot it pushes in behind your ball and strafes with it (design
+    // doc: Chase cam). C toggles the push-in; it's off under reduce motion.
+    viewFov: 40, // degrees across the screen (the narrow way), high
+    viewLead: 2.5, // tiles: the high view looks this far north of its framing point, so the ball sits low with the table ahead
+    // The rig keeps its framing inside the level, judged for a flat view;
+    // seen in perspective from the south, the near edge shows far less ground
+    // and the far edge far more, so its bounds reach this far past the level.
+    viewBoundsSouth: 8,
+    viewBoundsNorth: 4,
     chase: true,
-    chaseBack: 2.6, // tiles behind your ball
+    chaseBack: 2.6, // tiles south of your ball, pushed in
     chaseHeight: 2.0, // tiles up (walls are 0.55)
-    chaseAhead: 1.6, // it looks this far ahead of your ball, at ball height
-    chaseFov: 70, // degrees across the screen (the narrow way)
-    chaseSwoopSeconds: 0.7, // into the chase, after release
-    chaseReturnSeconds: 0.6, // back to the usual view, once the shot is over
-    chaseTurnRate: 140, // degrees per second, at most: bounces swing it round, never snap it
-    chaseMaxAngle: 70, // degrees: it stays south of the ball (the usual camera's side), never swinging further round than this
-    chaseTurnEase: 4, // 1/s: how quickly the heading eases toward the ball's
-    chaseMinSpeed: 0.5, // tiles/s: slower than this, the heading holds still
-    chaseFar: 60, // tiles out, where the swoop starts: far enough to look like the usual flat view
+    chaseAhead: 1.6, // it looks this far past your ball, up the table, at ball height
+    chaseFov: 70, // degrees across the screen, pushed in
+    chaseSwoopSeconds: 0.7, // pushing in, after release
+    chaseReturnSeconds: 0.6, // pulling back out, once the shot is over
     killCutTrack: 7, // 1/s: how fast the view turns to follow (your ball and the impact, then the kill)
     killCutLeadShare: 0.5, // before the impact, look this far from your ball toward the impact point
     killSlow: 0.3,

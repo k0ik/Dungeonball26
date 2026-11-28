@@ -533,6 +533,20 @@ export const CONFIG = {
     killCutSpots: 13, // spots tried on that arc
     killCutClear: 1.8, // tiles a spot keeps from every ball (on the ground), so none looms in front of the lens
     killCutFov: 55, // degrees across the screen (the narrow way, on a phone)
+    // Chase cam (design doc: Chase cam during your shot): on release the view
+    // swoops from the usual 3/4 view down behind your ball, follows it, and
+    // swoops back once the shot is over. Off under reduce motion; C toggles it.
+    chase: true,
+    chaseBack: 2.6, // tiles behind your ball
+    chaseHeight: 2.0, // tiles up (walls are 0.55)
+    chaseAhead: 1.6, // it looks this far ahead of your ball, at ball height
+    chaseFov: 70, // degrees across the screen (the narrow way)
+    chaseSwoopSeconds: 0.7, // into the chase, after release
+    chaseReturnSeconds: 0.6, // back to the usual view, once the shot is over
+    chaseTurnRate: 140, // degrees per second, at most: bounces swing it round, never snap it
+    chaseTurnEase: 4, // 1/s: how quickly the heading eases toward the ball's
+    chaseMinSpeed: 0.5, // tiles/s: slower than this, the heading holds still
+    chaseFar: 60, // tiles out, where the swoop starts: far enough to look like the usual flat view
     killCutTrack: 7, // 1/s: how fast the view turns to follow (your ball and the impact, then the kill)
     killCutLeadShare: 0.5, // before the impact, look this far from your ball toward the impact point
     killSlow: 0.3,

@@ -37,6 +37,7 @@ import { createOverlay } from './render/overlay.js';
 import { createHud } from './render/hud.js';
 import { createAimView } from './render/aimView.js';
 import { createCameraRig } from './render/cameraRig.js';
+import { createChaseCam } from './render/chaseCam.js';
 import { createAudio } from './audio.js';
 import { createObjects, resolveObjects, blastObjects } from './objects.js';
 import { rollLoot, rollEnemyDrops, canCollect, collect, swingSword, endSwordShot, coinStreakBonus, hurtGold, splitGold } from './loot.js';
@@ -67,6 +68,9 @@ export function createGame(container, levels, startIndex = 0) {
 
   const rig = createCameraRig();
   const overlay = createOverlay(container, rig.camera);
+  // The chase cam during your shots (off under reduce motion; C toggles it).
+  const chase = createChaseCam();
+  let chaseOn = CONFIG.camera.chase && !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
   // The kill cam's frame: a vignette and letterbox bars, shown while the cut is on (CSS, .kill-cut).
   const cutFrame = document.createElement('div');
   cutFrame.className = 'cut-frame';
@@ -310,6 +314,7 @@ export function createGame(container, levels, startIndex = 0) {
 
   /** Put the hero back at the start. The board is left exactly as it is. */
   function respawn({ heal = false } = {}) {
+    chase.reset();
     // At the start, or the nearest free tile if something has come to rest on it.
     const spot = freeSpawn(world, start, CONFIG.ball.diameter / 2, hero);
     hero.x = spot.x;
@@ -458,6 +463,7 @@ export function createGame(container, levels, startIndex = 0) {
     if (shot.cancel || shot.speed <= CONFIG.physics.stopThreshold) return;
     hero.vx = shot.dirX * shot.speed;
     hero.vz = shot.dirZ * shot.speed;
+    chase.launch(hero);
     state.phase = 'shot';
     state.shots++;
     state.contacts = [{ x: hero.x, z: hero.z }]; // debugging: where the real shot touched things
@@ -1758,6 +1764,10 @@ export function createGame(container, levels, startIndex = 0) {
     if (e.key === 'd' || e.key === '`') debug.hidden = !debug.hidden;
     if (e.key === 'p') perfView.hidden = !perfView.hidden;
     if (e.key === 'Escape') cancelAim();
+    if (e.key === 'c' || e.key === 'C') {
+      chaseOn = !chaseOn; // stands in for a setting until there's a settings panel
+      hud.banner(chaseOn ? 'Chase cam on' : 'Chase cam off', '', 0.9);
+    }
     if (e.key === 'r' && state.phase === 'aim' && !state.aiming) respawn();
     if (e.key === 'n') skipLevel();
   });
@@ -1775,6 +1785,7 @@ export function createGame(container, levels, startIndex = 0) {
     rig.setAspect(w / h);
     // killCutFov is the angle across the screen: the vertical one follows from the shape.
     const across = THREE.MathUtils.degToRad(CONFIG.camera.killCutFov);
+    chase.setAspect(w / h);
     cutCam.aspect = w / h;
     cutCam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(across / 2) / Math.min(1, w / h)));
     cutCam.updateProjectionMatrix();
@@ -1842,6 +1853,7 @@ export function createGame(container, levels, startIndex = 0) {
     // on its ball, instead of tilting into the sphere off the middle of a
     // wide close view.
     if (state.killCut?.cam) setFaceView(cutCam.getWorldDirection(faceDir).negate());
+    else if (chase.blend > 0) setFaceView(chase.camera.getWorldDirection(faceDir).negate());
     else setFaceView(rig.toCamera);
 
     const step = CONFIG.physics.step;
@@ -1988,7 +2000,7 @@ export function createGame(container, levels, startIndex = 0) {
       aimView.hide();
     }
     // While you aim, walls in front of your ball and aim path turn see-through.
-    setSeeThrough(hero, seePath, rig.camera.getWorldDirection(viewDir), dt);
+    if (!(chase.blend > 0 && !state.aiming)) setSeeThrough(hero, seePath, rig.camera.getWorldDirection(viewDir), dt); // (the chase cam does its own)
 
     // Red rings under every enemy moving this round, from the telegraph until
     // the moves end (when enemy.turnRings is on).
@@ -2160,8 +2172,13 @@ export function createGame(container, levels, startIndex = 0) {
     container.classList.toggle('kill-cut', cutting);
     lighting.setCut(cutting);
     if (cutting) aimCutCam(realDt);
-    renderer.render(scene, cutting ? cutCam : rig.camera);
-    overlay.setCamera(cutting ? cutCam : rig.camera); // your sword and shield stay beside you in the cut
+    // The chase cam: down behind your ball while your shot rolls, back out after.
+    chase.update(chaseOn && state.phase === 'shot' && !hero.inert, hero, rig, realDt);
+    const chasing = chase.blend > 0;
+    if (chasing && !state.aiming) setSeeThrough(hero, [], chase.camera.getWorldDirection(viewDir), realDt); // walls between it and your ball fade
+    const view = cutting ? cutCam : chasing ? chase.camera : rig.camera;
+    renderer.render(scene, view);
+    overlay.setCamera(view); // your sword and shield stay beside you in the cut
     overlay.update();
     trackPerf(Math.min(0.25, realDtRaw), performance.now() - frameStart);
     hud.setGold(state.gold);

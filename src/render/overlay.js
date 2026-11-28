@@ -54,6 +54,8 @@ export function createOverlay(container, camera) {
 
   function toScreen(x, y, z) {
     v.set(x, y, z).project(camera);
+    // Behind a perspective camera (the chase cam's): nowhere on screen.
+    if (v.z > 1) return { left: -1e4, top: -1e4 };
     return { left: ((v.x + 1) / 2) * layer.clientWidth, top: ((1 - v.y) / 2) * layer.clientHeight };
   }
 

@@ -2043,7 +2043,13 @@ export function createGame(container, levels, startIndex = 0) {
     effects.update(dt, renderer.getDrawingBufferSize(bufSize).y / (2 * viewCam.halfHeight));
     iceView.update(ice, state.move ?? 0, dt);
     doorsView.update(dt);
-    objectsView.fadeChests(hero, state.aiming, dt);
+    // Nothing in front of your knocked-out skull hides it in its close-up.
+    const skullShot = state.phase === 'down' && hero.inert;
+    objectsView.fadeObjects(hero, { aiming: state.aiming, skull: skullShot }, dt);
+    for (const [enemy, view] of enemyViews) {
+      const reach = enemy.radius + hero.radius + 0.05;
+      view.fadeFront(skullShot && enemy.z > hero.z && enemy.z - hero.z < CONFIG.objects.frontFadeDepth + reach && Math.abs(enemy.x - hero.x) < reach);
+    }
     itemsView.sync(world.items);
     updateFlyingCoins(dt);
     updateCardPicks(dt);

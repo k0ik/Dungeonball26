@@ -253,7 +253,8 @@ export const CONFIG = {
     // While you aim, chests this close to the ball turn see-through so an
     // open lid never hides it.
     chestFadeRadius: 2.2,
-    chestFadeOpacity: 0.3,
+    chestFadeOpacity: 0.3, // and for anything faded in front of your skull
+    frontFadeDepth: 1.2, // tiles: in the skull's close-up, barrels, chests and enemies this close in front of it (on the camera's side) fade
   },
 
   // Barrel loot (design doc: "Objects"). Weights are relative.

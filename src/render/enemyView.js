@@ -150,12 +150,19 @@ export function createEnemyView(ball) {
     face.material.needsUpdate = true;
   }
   let ghostOpacity = ball.phased ? CONFIG.enemy.types.ghost.fadedOpacity : 1;
+  let frontFade = 1; // see-through in front of your skull's close-up (fadeFront)
+  let fadingFront = false;
+  let shownOpacity = 1;
 
   let dying = -1;
   let falling = false;
 
   return {
     object: group,
+    /** See-through (on) while it stands in front of your skull's close-up; eases back after. */
+    fadeFront(on) {
+      fadingFront = on;
+    },
     update(dt) {
       group.position.set(ball.x, 0, ball.z);
       rollFace?.(ball, ball.look, dt);
@@ -169,11 +176,19 @@ export function createEnemyView(ball) {
         const s = group.scale.x + (ball.radius / r - group.scale.x) * Math.min(1, dt * 6);
         group.scale.setScalar(s);
       }
+      // A Ghost fades while it's faded; any enemy fades in front of your
+      // skull's close-up. Both ease, and multiply.
       if (ball.type === 'ghost') {
-        // Faded: see-through (its face too); solid otherwise. Eases between.
         const target = ball.phased ? CONFIG.enemy.types.ghost.fadedOpacity : 1;
         ghostOpacity += (target - ghostOpacity) * Math.min(1, dt * 8);
-        const see = ghostOpacity < 0.99;
+      }
+      frontFade += ((fadingFront ? CONFIG.objects.chestFadeOpacity : 1) - frontFade) * Math.min(1, dt * 10);
+      if (!fadingFront && frontFade > 0.995) frontFade = 1;
+      const opacity = ghostOpacity * frontFade;
+      if (opacity < 1 || shownOpacity < 1) {
+        shownOpacity = opacity;
+        // See-through (its face too); solid otherwise.
+        const see = opacity < 0.99;
         for (const m of [body.material, face?.material]) {
           if (!m) continue;
           if (m.transparent !== see) {
@@ -181,7 +196,7 @@ export function createEnemyView(ball) {
             m.depthWrite = !see;
             m.needsUpdate = true; // switching to see-through needs a recompile
           }
-          m.opacity = ghostOpacity;
+          m.opacity = opacity;
         }
         // The black outline is a shell behind the ball: through a see-through
         // body it would read as a dark blob, so it goes while faded.

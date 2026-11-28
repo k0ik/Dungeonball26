@@ -87,6 +87,10 @@ export function createBallView(ball, { color, stripe, silver = false, finish = s
   const glowMat = new THREE.MeshBasicMaterial({ color: CONFIG.colors.exitBeam, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
   const glow = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.5, r * 1.2, 1, 24, 1, true).translate(0, 0.5, 0), glowMat);
   glow.visible = false;
+  // Drawn after the walls (renderOrder 5, in the transparent pass, see
+  // levelView), like the other effects: before them, a wall in front painted
+  // over the beam, which writes no depth to stop it.
+  glow.renderOrder = 8;
   root.add(glow);
   const SPARKS = 16;
   const sparkMat = new THREE.MeshBasicMaterial({ color: CONFIG.colors.exitSpark, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
@@ -95,6 +99,7 @@ export function createBallView(ball, { color, stripe, silver = false, finish = s
     const m = new THREE.Mesh(sparkGeo, sparkMat);
     m.userData = { a: (i / SPARKS) * Math.PI * 2, delay: (i % 4) * 0.08, speed: 0.8 + (i % 5) * 0.12 };
     m.visible = false;
+    m.renderOrder = 8; // after the walls, as the glow
     root.add(m);
     return m;
   });

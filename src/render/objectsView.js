@@ -35,7 +35,9 @@ function barrelMesh(side, top) {
   hull.scale.setScalar(1.06);
   hull.position.y = BARREL_HEIGHT / 2;
   group.add(hull, body);
-  return { group, body, hull };
+  // After the walls, like a chest (below): a faded barrel writes no depth.
+  group.traverse((o) => (o.renderOrder = 6));
+  return { group, body, hull, fadeMaterials: body.material, opacity: 1 };
 }
 
 function chestMesh() {
@@ -161,16 +163,22 @@ export function createObjectsView(scene) {
       blasts.push({ mesh, t: 0, size });
     },
     /**
-     * While aiming, fade chests near the ball to see-through (and back once
-     * you release), so a chest in front of the ball never hides it.
+     * Fade objects that would hide `ball` to see-through (and back after):
+     * while aiming, chests near it; with `skull` (your knocked-out skull's
+     * close-up), any barrel or chest just in front of it, on the camera's
+     * side (south, within frontFadeDepth tiles).
      */
-    fadeChests(ball, aiming, dt) {
+    fadeObjects(ball, { aiming = false, skull = false }, dt) {
       const k = 1 - Math.exp(-10 * dt);
       for (const [s, v] of views) {
-        if (s.kind !== 'chest') continue;
-        const near = aiming && Math.hypot(s.x - ball.x, s.z - ball.z) < O.chestFadeRadius;
-        v.opacity += ((near ? O.chestFadeOpacity : 1) - v.opacity) * k;
-        const see = v.opacity < 0.995;
+        const reach = (s.shape === 'circle' ? s.radius : Math.max(s.halfX ?? 0, s.halfZ ?? 0)) + ball.radius + 0.05;
+        const inFront = skull && s.z > ball.z && s.z - ball.z < O.frontFadeDepth + reach && Math.abs(s.x - ball.x) < reach;
+        const near = (aiming && s.kind === 'chest' && Math.hypot(s.x - ball.x, s.z - ball.z) < O.chestFadeRadius) || inFront;
+        if (!near && v.opacity >= 1) continue;
+        v.opacity = Math.min(1, v.opacity + ((near ? O.chestFadeOpacity : 1) - v.opacity) * k);
+        if (!near && v.opacity > 0.995) v.opacity = 1;
+        const see = v.opacity < 1;
+        if (v.hull) v.hull.visible = !see; // a barrel's dark outline shell would show through as a blob
         for (const m of v.fadeMaterials) {
           if (m.transparent !== see) {
             m.transparent = see;

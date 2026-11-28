@@ -568,9 +568,9 @@ export const CONFIG = {
     // (never of aiming). Off with shake: false or the device's reduce-motion
     // setting (a Settings switch to come).
     shake: true,
-    shakeMax: 0.35, // tiles of offset at full strength
-    shakeSeconds: 0.35, // a full-strength shake dies away in about this long
-    shakeHit: 0.45, // strength of an enemy's hit (more for harder hits, up to 1)
+    shakeMax: 0.6, // tiles of offset at full strength (0.35 was too faint under the high camera)
+    shakeSeconds: 0.5, // a full-strength shake dies away in about this long (0.35 was over before it read)
+    shakeHit: 0.85, // strength of an enemy's hit (more for harder hits, up to 1; 0.45 barely showed)
     shakeBlast: 0.85, // strength of a red barrel or bomb blast
     distance: 60, // orthographic, so this only has to clear the scene
   },

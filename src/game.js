@@ -1707,11 +1707,6 @@ export function createGame(container, levels, startIndex = 0) {
     }
   }
 
-  /** Does any enemy see you right now (the same rule as the "!": a Jekyll only once it's enraged)? */
-  function seenByAny() {
-    return enemies().some((e) => !isTool(e) && e.hp > 0 && (e.type === 'jekyll' ? e.enraged : canSee(level, e, hero, world.balls, world.statics)));
-  }
-
   /** Rogue's Dagger: after a kill, a dagger flies from you at the nearest other enemy you can see. */
   function throwDagger(killed) {
     const seen = enemies().filter((e) => e !== killed && e.hp > 0 && !e.phased && !isTool(e) && canSee(level, e, hero, world.balls, world.statics));
@@ -1989,7 +1984,12 @@ export function createGame(container, levels, startIndex = 0) {
   function updateSounds(dt) {
     const A = CONFIG.audio;
     rollTargets.length = 0;
-    if (!hud.paused) {
+    // A dialog (an artifact, a card) holds the game: the rolling stops at once.
+    if (hud.paused) {
+      sfx.roll(rollTargets, Infinity);
+      return;
+    }
+    {
       for (const b of world.balls) {
         if (b.dead) continue;
         if (b.crawl) {
@@ -2094,7 +2094,7 @@ export function createGame(container, levels, startIndex = 0) {
     if (steps === CONFIG.physics.maxStepsPerFrame) acc = 0;
 
     if (state.phase === 'exiting') updateExit(dt);
-    updateSounds(realDt);
+    updateSounds(Math.min(0.25, realDtRaw));
     switch (state.phase) {
       case 'shot':
         // Your shot came to rest: lit bombs go off first, and the shot
@@ -2110,18 +2110,14 @@ export function createGame(container, levels, startIndex = 0) {
           // Double Kill or Triple Kill (3 or more), judged now the shot has played out.
           if (combat.shotKills >= 3) trick('Triple Kill');
           else if (combat.shotKills === 2) trick('Double Kill');
-          // A trick shot (any number of them: one bonus turn, no stacking)
-          // earns a bonus turn, as a pot does in pool: the enemy phase is
-          // skipped and you shoot again. With Assassin's Boots, any kill
-          // does, as long as no enemy sees where you stopped.
+          // Any kill (or any trick shot) earns a bonus turn, as a pot does in
+          // pool: the enemy phase is skipped and you shoot again. One bonus
+          // turn however many, and the callout doesn't say why.
           const tricks = state.shotRec?.tricks ?? [];
-          const unseenKill = card('balletShoes') && combat.shotKills >= 1 && !seenByAny();
-          if (tricks.length || unseenKill) {
+          if (combat.shotKills >= 1 || tricks.length) {
             state.phase = 'aim';
             newRound();
-            // Every bonus turn says what earned it.
-            const cause = tricks.length === 1 ? tricks[0] : tricks.length ? `${tricks.length} trick shots` : "Assassin's Boots";
-            hud.callout('Bonus turn!', 'Shoot again', 0, cause);
+            hud.callout('Shoot Again!'); // once everything (your ball too) has come to rest
             sfx.play('respawn', 0.7);
           } else {
             startEnemyPhase();

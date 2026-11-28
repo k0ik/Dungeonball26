@@ -28,7 +28,8 @@ export const CARDS = [
   { id: 'bombSquad', name: 'Bomb Squad T-Shirt', icon: '👕', text: "Explosions don't hurt you." },
   { id: 'doctorsOrders', name: "Doctor's Orders", icon: '📋', text: 'Potions heal twice as much.' },
   { id: 'ninja', name: "Assassin's Cloak", icon: '🥷', text: 'Enemies are less likely to see you.' },
-  { id: 'balletShoes', name: "Assassin's Boots", icon: '🥾', text: 'Free turn after a kill, if no one sees you.' },
+  // Removed: every kill now earns a bonus turn, so it has nothing left to do.
+  // { id: 'balletShoes', name: "Assassin's Boots", icon: '🥾', text: 'Free turn after a kill, if no one sees you.' },
   { id: 'tapShoes', name: 'Tap Shoes', icon: '👞', text: 'Chance to dodge enemy attacks.' },
   { id: 'doctorsBag', name: "Doctor's Bag", icon: '🩺', text: 'Find more potions.' },
   { id: 'wizardStaff', name: 'Bug Zapper', icon: '⚡', text: 'Automatically zaps enemies.' },

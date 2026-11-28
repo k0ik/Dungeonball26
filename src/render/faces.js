@@ -23,6 +23,96 @@ function faceTexture(name, draw) {
 
 // --- Enemies ---------------------------------------------------------------
 
+/**
+ * A goblin's face (after the reference art): big yellow eyes with dark
+ * pupils, heavy brows and a frown with two small fangs poking up from it.
+ * `angry` lowers the brows hard over narrowed eyes and opens the mouth.
+ */
+function goblinFace(g, angry) {
+  const ink = g.fillStyle;
+  const eyeY = angry ? 56 : 52;
+  for (const [x, side] of [
+    [45, -1],
+    [83, 1],
+  ]) {
+    // The eye: a yellow ellipse, outlined, with a dark pupil.
+    g.beginPath();
+    g.ellipse(x, eyeY, 13, angry ? 9 : 12, 0, 0, Math.PI * 2);
+    g.fillStyle = '#f5d43c';
+    g.fill();
+    g.lineWidth = 4;
+    g.strokeStyle = ink;
+    g.stroke();
+    g.beginPath();
+    g.arc(x + side * -1.5, eyeY + 1, angry ? 5 : 6, 0, Math.PI * 2);
+    g.fillStyle = ink;
+    g.fill();
+    // The brow: a heavy wedge, sloping down to the middle (hard when angry).
+    const inner = x - side * 15;
+    const outer = x + side * 15;
+    const drop = angry ? 14 : 6;
+    g.beginPath();
+    g.moveTo(outer, eyeY - 17);
+    g.lineTo(inner, eyeY - 17 + drop);
+    g.lineTo(inner, eyeY - 10 + drop);
+    g.lineTo(outer, eyeY - 11);
+    g.closePath();
+    g.fill();
+    // Angry: the brow cuts across the top of the eye.
+    if (angry) {
+      g.beginPath();
+      g.moveTo(outer, eyeY - 12);
+      g.lineTo(inner, eyeY - 9 + drop);
+      g.lineTo(inner, eyeY - 30);
+      g.lineTo(outer, eyeY - 30);
+      g.closePath();
+      g.globalCompositeOperation = 'destination-out';
+      g.fill();
+      g.globalCompositeOperation = 'source-over';
+      g.beginPath();
+      g.moveTo(outer, eyeY - 17);
+      g.lineTo(inner, eyeY - 17 + drop);
+      g.lineTo(inner, eyeY - 9 + drop);
+      g.lineTo(outer, eyeY - 11);
+      g.closePath();
+      g.fill();
+    }
+  }
+  // The mouth: a frown (open when angry), with two fangs poking up at its corners.
+  g.strokeStyle = ink;
+  g.fillStyle = ink;
+  g.lineWidth = 7;
+  if (angry) {
+    g.beginPath();
+    g.moveTo(42, 98);
+    g.quadraticCurveTo(64, 80, 86, 98);
+    g.quadraticCurveTo(64, 92, 42, 98);
+    g.fill();
+    g.stroke();
+  } else {
+    g.beginPath();
+    g.moveTo(44, 96);
+    g.quadraticCurveTo(64, 84, 84, 96);
+    g.stroke();
+  }
+  g.fillStyle = '#f4f1e4';
+  g.lineWidth = 3;
+  for (const x of [50, 78]) {
+    g.beginPath();
+    g.moveTo(x - 5, 96);
+    g.lineTo(x, 84);
+    g.lineTo(x + 5, 96);
+    g.closePath();
+    g.fill();
+    g.stroke();
+  }
+}
+
+/** A goblin unaware of you. */
+export const goblinCalmFace = () => faceTexture('goblinCalm', (g) => goblinFace(g, false));
+/** A goblin that sees you. */
+export const goblinAngryFace = () => faceTexture('goblinAngry', (g) => goblinFace(g, true));
+
 /** Unaware: the mockup's calm, slightly dumb face: tall oval eyes, a wobbly mouth. */
 export const calmFace = () =>
   faceTexture('calm', (g) => {

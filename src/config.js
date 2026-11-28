@@ -645,6 +645,13 @@ export const CONFIG = {
     helmet: false, // hidden for now: from the top-down views their orientation looks silly
     // Basic enemies are goblins (green, colors.enemy): a floppy felt hat that
     // stays upright while the ball rolls under it, and a floating fist.
+    // Breathing at rest (src/render/breathe.js), for you and every enemy.
+    breath: {
+      depth: 0.04, // the swell: this much taller (and half that narrower)
+      calmHz: 0.3, // breaths a second at ease
+      fastHz: 0.75, // worked up: an enemy that sees you, you on the enemy turn
+      stillSpeed: 0.6, // tiles/s: the breath fades in below this
+    },
     goblin: {
       hatColor: 0x6e4526, // brown felt
       hatSeat: 0.72, // the brim's distance out from the ball's centre, in radii

@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { toonMaterial, silverMaterial, ivoryMaterial, outlineHullMaterial, clearOccluder } from './materials.js';
 import { heroFaces, faceCap, faceRoller, skullTexture } from './faces.js';
+import { createBreather } from './breathe.js';
 
 const shadowMaterial = new THREE.MeshBasicMaterial({
   color: CONFIG.colors.shadow,
@@ -83,7 +84,11 @@ export function createBallView(ball, { color, stripe, silver = false, finish = s
   // of sparkles spirals up around it. `root` holds the ball and the effect,
   // so the ball's own group can be scaled on its own.
   const root = new THREE.Group();
-  root.add(group);
+  // Breathing (breathe.js): the ball in a group that swells and settles at rest.
+  const breath = new THREE.Group();
+  const breathe = createBreather();
+  breath.add(group);
+  root.add(breath);
   const glowMat = new THREE.MeshBasicMaterial({ color: CONFIG.colors.exitBeam, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
   const glow = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.5, r * 1.2, 1, 24, 1, true).translate(0, 0.5, 0), glowMat);
   glow.visible = false;
@@ -148,6 +153,9 @@ export function createBallView(ball, { color, stripe, silver = false, finish = s
     /** Sync to the simulation and roll by the distance moved since last frame. */
     update(dt = 0) {
       rollFace?.(ball, ball.look, dt);
+      // Not as a skull, and not beaming out.
+      if (body.material !== bone && beamT < 0) breathe(breath, dt, Math.hypot(ball.vx, ball.vz), expression === 'worried' || expression === 'determined');
+      else breath.scale.set(1, 1, 1);
       // Dodging (Tap Shoes): see-through while an enemy passes through you.
       if (ball.passing || seeThrough < 1) {
         const target = ball.passing ? CONFIG.cards.dodgeOpacity : 1;

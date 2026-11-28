@@ -6,7 +6,8 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { toonMaterial, outlineHullMaterial, clearOccluder } from './materials.js';
-import { calmFace, angryFace, ouchFace, deadFace, faceCap, faceRoller } from './faces.js';
+import { createBreather } from './breathe.js';
+import { calmFace, angryFace, goblinCalmFace, goblinAngryFace, ouchFace, deadFace, faceCap, faceRoller } from './faces.js';
 
 const shadowMaterial = new THREE.MeshBasicMaterial({
   color: CONFIG.colors.shadow,
@@ -30,7 +31,11 @@ export function createEnemyView(ball) {
   // A bomb has no face: it's a thing, not a creature (it never attacks).
   // Its face is painted on the ball and rolls with it, then comes round to the
   // front as it comes to rest, and looks about (faces.js faceRoller).
-  const cap = ball.type === 'bomb' || ball.type === 'gold' ? null : faceCap(calmFace(), r);
+  // A goblin (the basic enemy) has its own faces.
+  const goblin = !ball.type && !!CONFIG.render.goblin;
+  const calm = goblin ? goblinCalmFace : calmFace;
+  const angryLook = goblin ? goblinAngryFace : angryFace;
+  const cap = ball.type === 'bomb' || ball.type === 'gold' ? null : faceCap(calm(), r);
   const face = cap?.face ?? null;
   let angry = false;
   const rollFace = cap ? faceRoller(cap.pivot, r, ball.x, ball.z) : null;
@@ -212,6 +217,13 @@ export function createEnemyView(ball) {
   let dying = -1;
   let falling = false;
 
+  // Breathing (breathe.js): everything of the ball's, hat and fist included,
+  // in a group that swells and settles at rest.
+  const breath = new THREE.Group();
+  const breathe = createBreather();
+  for (const o of [...group.children]) breath.add(o);
+  group.add(breath);
+
   return {
     object: group,
     /** See-through (on) while it stands in front of your skull's close-up; eases back after. */
@@ -224,10 +236,11 @@ export function createEnemyView(ball) {
       // Down to its last HP: the helmet is knocked off, so you can tell at a
       // glance it goes down to one more hit.
       if (helmet && helmet !== hat && !helmetFly && ball.hp <= 1 && ball.hp > 0 && dying < 0) popHelmet();
-      if (hat && !helmetFly && hat.parent === group) wobbleHat(dt);
+      if (hat && !helmetFly && helmet === hat) wobbleHat(dt);
       if (fist && dying < 0) moveFist(dt);
+      if (dying < 0) breathe(breath, dt, Math.hypot(ball.vx, ball.vz), angry);
       rockHelmet(dt);
-      if (ouchLeft > 0 && (ouchLeft -= dt) <= 0) showFace(angry ? angryFace() : calmFace());
+      if (ouchLeft > 0 && (ouchLeft -= dt) <= 0) showFace(angry ? angryLook() : calm());
       if (ball.type === 'gold' && dying < 0) {
         // It shrinks as it wears down (its physics radius shrinks with it).
         const s = group.scale.x + (ball.radius / r - group.scale.x) * Math.min(1, dt * 6);
@@ -340,7 +353,7 @@ export function createEnemyView(ball) {
     setAngry(on) {
       if (on === angry || !face) return;
       angry = on;
-      if (ouchLeft <= 0) showFace(on ? angryFace() : calmFace());
+      if (ouchLeft <= 0) showFace(on ? angryLook() : calm());
     },
     /** Seconds left on the ouch face (debugging). */
     get ouching() {

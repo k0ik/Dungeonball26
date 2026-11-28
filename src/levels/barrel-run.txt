@@ -1,12 +1,12 @@
 3########
-#EEEEEEE#
-#EEEEEEE#
+#########
+#########
+##EEEEE##
 #ECOOO1E#
 #EOOXOOE#
 #EOOOOOE#
 #EOOOOOE#
-#EOOOOOE#
 #EOO.OOE#
 #EOOSOOE#
-#EOO.OOE#
+#########
 #########

@@ -45,30 +45,75 @@ function meshFrom(pos, col, material = flatMaterial) {
 }
 
 /**
- * A rounded level's exit: a green patch on the floor tile with all four
- * corners rounded by the level's curviness (at 5 it's a circle), wherever it
- * stands, in an alcove or in the open. Only the look: the whole tile is
- * still the exit.
+ * The exit (design doc: The exit): a stairway down into the dark. A square
+ * opening framed in stone blocks, and steps going down the table (away from
+ * the camera) into blue-lit darkness, the shaft's walls fading to black.
+ * Only the look: the whole tile is still the exit.
  */
-const exitMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }); // laid flat face-down, so both sides
-function roundedExit(level, col, row, color) {
-  const r = 0.5 * level.share;
-  const s = new THREE.Shape();
-  const q = Math.PI / 2;
-  s.moveTo(r, 0);
-  s.lineTo(1 - r, 0);
-  if (r) s.absarc(1 - r, r, r, -q, 0, false);
-  s.lineTo(1, 1 - r);
-  if (r) s.absarc(1 - r, 1 - r, r, 0, q, false);
-  s.lineTo(r, 1);
-  if (r) s.absarc(r, 1 - r, r, q, 2 * q, false);
-  s.lineTo(0, r);
-  if (r) s.absarc(r, r, r, 2 * q, 3 * q, false);
-  const geo = new THREE.ShapeGeometry(s, 12).rotateX(Math.PI / 2); // shape y -> world z
-  exitMaterial.color.copy(color);
-  const mesh = new THREE.Mesh(geo, exitMaterial);
-  mesh.position.set(col, 0.002, row);
-  return mesh;
+function stairsExit(col, row) {
+  const X = CONFIG.render.stairs;
+  const pos = [];
+  const cols = [];
+  const blue = new THREE.Color(X.light);
+  const black = new THREE.Color(0x000000);
+  const shade = (k) => new THREE.Color().lerpColors(blue, black, Math.min(1, k));
+  const h = X.opening / 2;
+  const cx = col + 0.5;
+  const cz = row + 0.5;
+  const x0 = cx - h;
+  const x1 = cx + h;
+  const z0 = cz - h; // far (north) edge
+  const z1 = cz + h; // near (south) edge
+  const D = X.depth;
+  const n = X.steps;
+  // The steps: from the near edge at floor level, down toward the far edge.
+  // Each tread is lit at its front edge (nearest you) and shaded at its back,
+  // under the next riser, so the steps read as steps; deeper steps fall off
+  // into black.
+  const banded = (a, b, c, d, front, back) => {
+    const v0 = pos.length / 3;
+    pushQuad(pos, cols, a, b, c, d, front);
+    // pushQuad lays a, b, c, a, c, d: the back corners (c, d) are vertices 2, 4 and 5.
+    for (const k of [2, 4, 5]) cols.splice((v0 + k) * 3, 3, back.r, back.g, back.b);
+  };
+  for (let i = 0; i < n; i++) {
+    const za = z1 - (i / n) * (z1 - z0);
+    const zb = z1 - ((i + 1) / n) * (z1 - z0);
+    // The first tread at floor level: the stairs must be shallower than the
+    // camera looks down, or the near rim hides every step after the first.
+    const y = -(i / n) * D;
+    const k = (i / n) ** 0.8 * 1.15;
+    const front = shade(k);
+    banded([x0, y, za], [x1, y, za], [x1, y, zb], [x0, y, zb], front, front.clone().multiplyScalar(0.35)); // tread
+    banded([x0, y, za], [x1, y, za], [x1, y + D / n, za], [x0, y + D / n, za], front.clone().multiplyScalar(0.3), shade(k - 0.1).multiplyScalar(0.5)); // riser
+  }
+  // The shaft's sides and back, darkening downward.
+  const wall = (a, b) => banded([a[0], 0, a[1]], [b[0], 0, b[1]], [b[0], -D * 1.4, b[1]], [a[0], -D * 1.4, a[1]], shade(0.97).multiplyScalar(0.4), shade(1));
+  wall([x0, z1], [x0, z0]);
+  wall([x1, z0], [x1, z1]);
+  wall([x0, z0], [x1, z0]);
+  const shaft = meshFrom(pos, cols, holeMaterial);
+  // The frame: four stone blocks round the opening, standing a little proud of the floor.
+  const frame = [];
+  const fcol = [];
+  const stone = new THREE.Color(C.wallTop);
+  const side = new THREE.Color(C.wallFront);
+  const f = X.frame;
+  const t = X.frameHeight;
+  const block = (ax, az, bx, bz) => {
+    pushQuad(frame, fcol, [ax, t, bz], [bx, t, bz], [bx, t, az], [ax, t, az], stone);
+    pushQuad(frame, fcol, [ax, 0, bz], [bx, 0, bz], [bx, t, bz], [ax, t, bz], side);
+    pushQuad(frame, fcol, [bx, 0, az], [ax, 0, az], [ax, t, az], [bx, t, az], side);
+    pushQuad(frame, fcol, [bx, 0, bz], [bx, 0, az], [bx, t, az], [bx, t, bz], side);
+    pushQuad(frame, fcol, [ax, 0, az], [ax, 0, bz], [ax, t, bz], [ax, t, az], side);
+  };
+  block(x0 - f, z0 - f, x1 + f, z0); // far
+  block(x0 - f, z1, x1 + f, z1 + f); // near
+  block(x0 - f, z0, x0, z1); // left
+  block(x1, z0, x1 + f, z1); // right
+  const group = new THREE.Group();
+  group.add(shaft, meshFrom(frame, fcol, flatMaterial));
+  return group;
 }
 
 // Holes: pits and lava, sunk below the floor. Their walls are unlit vertex
@@ -318,11 +363,10 @@ export function buildLevelView(level) {
   const floorCol = [];
   const floorA = new THREE.Color(C.floorA);
   const floorB = new THREE.Color(C.floorB);
-  const exitCol = new THREE.Color(C.exit);
   for (let row = 0; row < level.height; row++) {
     for (let col = 0; col < level.width; col++) {
       const tile = tileAt(level, col, row);
-      const color = tile === 'exit' && !level.geometry ? exitCol : (col + row) % 2 ? floorB : floorA;
+      const color = (col + row) % 2 ? floorB : floorA;
       const fill = (i) => (level.holeCorners ? cornerFill(level, col, row, i) : null);
       if (isHazard(tile)) {
         // A hole (drawn by addHoles); its corners rounded off into the floor are floor.
@@ -333,6 +377,10 @@ export function buildLevelView(level) {
         }
         continue;
       }
+      if (tile === 'exit') {
+        group.add(stairsExit(col, row)); // no floor there: the stairs go down
+        continue;
+      }
       if ([0, 1, 2, 3].some((i) => fill(i))) {
         // A floor tile with a corner rounded off into a hole: the rest of it.
         pushTris(floorPos, floorCol, fanCentred(roundedTile(level, col, row, (i) => !!fill(i), HOLE_CHORDS)), color);
@@ -340,7 +388,6 @@ export function buildLevelView(level) {
         pushQuad(floorPos, floorCol, [col, 0, row + 1], [col + 1, 0, row + 1], [col + 1, 0, row], [col, 0, row], color);
       }
       if (tile === 'divot' || tile === 'bump') group.add(slopeDecal(tile, col, row));
-      if (tile === 'exit' && level.geometry) group.add(roundedExit(level, col, row, exitCol));
     }
   }
   group.add(meshFrom(floorPos, floorCol));

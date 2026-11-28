@@ -81,46 +81,26 @@ export function createBallView(ball, { color, stripe, silver = false, finish = s
   let flashLeft = 0;
   let flashLevel = 0;
 
-  // Leaving by the exit (beamOut): a bit of magic. The ball is drawn up
-  // into a soft golden glow, stretching and shrinking away, while a swirl
-  // of sparkles spirals up around it. `root` holds the ball and the effect,
-  // so the ball's own group can be scaled on its own.
+  // `root` holds the ball (in its breathing group), so the ball's own group
+  // can be moved and scaled on its own (falling, leaving down the stairs).
   const root = new THREE.Group();
   // Breathing (breathe.js): the ball in a group that swells and settles at rest.
   const breath = new THREE.Group();
   const breathe = createBreather();
   breath.add(group);
   root.add(breath);
-  const glowMat = new THREE.MeshBasicMaterial({ color: CONFIG.colors.exitBeam, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-  const glow = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.5, r * 1.2, 1, 24, 1, true).translate(0, 0.5, 0), glowMat);
-  glow.visible = false;
-  // Drawn after the walls (renderOrder 5, in the transparent pass, see
-  // levelView), like the other effects: before them, a wall in front painted
-  // over the beam, which writes no depth to stop it.
-  glow.renderOrder = 8;
-  root.add(glow);
-  const SPARKS = 16;
-  const sparkMat = new THREE.MeshBasicMaterial({ color: CONFIG.colors.exitSpark, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
-  const sparkGeo = new THREE.OctahedronGeometry(0.045);
-  const sparks = Array.from({ length: SPARKS }, (_, i) => {
-    const m = new THREE.Mesh(sparkGeo, sparkMat);
-    m.userData = { a: (i / SPARKS) * Math.PI * 2, delay: (i % 4) * 0.08, speed: 0.8 + (i % 5) * 0.12 };
-    m.visible = false;
-    m.renderOrder = 8; // after the walls, as the glow
-    root.add(m);
-    return m;
-  });
   let seeThrough = 1; // opacity while dodging (Tap Shoes: ball.passing)
   let beamT = -1; // seconds into the beam-out, or -1
+  let lastE = 0; // how far down the stairs it had gone last frame
+  const rollAxis = new THREE.Vector3(-1, 0, 0); // rolling north (-z)
   let fallT = -1; // seconds into a fall (pit or lava), or -1
 
   return {
     object: root,
-    /** Start beaming out (the exit). It lasts CONFIG.render.exitBeamSeconds. */
+    /** Leave by the exit, down its stairs. It lasts CONFIG.render.exitDescendSeconds. */
     beamOut() {
       beamT = 0;
-      glow.visible = true;
-      for (const m of sparks) m.visible = true;
+      lastE = 0;
     },
     flash() {
       flashLeft = CONFIG.render.hitFlashSeconds;
@@ -207,24 +187,21 @@ export function createBallView(ball, { color, stripe, silver = false, finish = s
         group.visible = t < 1;
       }
       if (beamT >= 0) {
+        // Leaving down the stairs: it rolls a little way down the steps
+        // (north, down the table), sinking, shrinking and darkening into the
+        // dark, turning as it rolls.
         beamT += dt;
-        const u = Math.min(1, beamT / CONFIG.render.exitBeamSeconds);
-        const e = u * u; // eases in: slow to start, then gone
-        group.scale.set(Math.max(0.001, 1 - e), 1 + 1.8 * e, Math.max(0.001, 1 - e));
-        group.position.y = 0.6 * e; // drawn upward as it fades
-        body.material.color.lerpColors(baseColor, new THREE.Color(CONFIG.colors.exitSpark), Math.min(1, u * 1.5));
-        glow.scale.set(1, 0.3 + 2.2 * Math.min(1, u * 1.4), 1);
-        glowMat.opacity = 0.55 * Math.sin(Math.PI * u);
-        // Sparkles spiral up around the ball, twinkling in and out.
-        sparkMat.opacity = Math.sin(Math.PI * u);
-        for (const m of sparks) {
-          const { a, delay, speed } = m.userData;
-          const k = Math.max(0, beamT - delay) * speed;
-          const ang = a + k * 7;
-          const rad = r * (1.3 - 0.5 * Math.min(1, k));
-          m.position.set(Math.cos(ang) * rad, r * 0.4 + k * 0.9, Math.sin(ang) * rad);
-          m.rotation.set(k * 6, k * 9, 0);
-        }
+        const u = Math.min(1, beamT / CONFIG.render.exitDescendSeconds);
+        const e = u * u * (3 - 2 * u);
+        const S = CONFIG.render.stairs;
+        group.position.z = -S.opening * 0.45 * e;
+        group.position.y = -S.depth * 1.1 * e;
+        group.scale.setScalar(Math.max(0.001, 1 - 0.45 * e));
+        q.setFromAxisAngle(rollAxis, (S.opening * 0.45 * (e - lastE)) / r);
+        lastE = e;
+        body.quaternion.premultiply(q);
+        body.material.color.copy(baseColor).multiplyScalar(1 - 0.9 * e);
+        if (face) face.material.color.setScalar(1 - 0.9 * e);
         group.visible = u < 1;
       }
     },
@@ -232,18 +209,16 @@ export function createBallView(ball, { color, stripe, silver = false, finish = s
     fall() {
       fallT = 0;
     },
-    /** Jump without rolling (respawn), and undo a beam-out. */
+    /** Jump without rolling (respawn), and undo leaving by the stairs. */
     snap() {
       fallT = -1;
       lastX = ball.x;
       lastZ = ball.z;
       root.position.set(ball.x, 0, ball.z);
       beamT = -1;
-      glow.visible = false;
-      glowMat.opacity = 0;
-      for (const m of sparks) m.visible = false;
       group.scale.set(1, 1, 1);
-      group.position.y = 0;
+      group.position.set(0, 0, 0);
+      face?.material.color.setScalar(1);
       group.visible = true;
       body.material.color.copy(baseColor);
     },

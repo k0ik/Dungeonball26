@@ -101,6 +101,38 @@ export function createGame(container, levels, startIndex = 0) {
     const t = tileAt(level, Math.floor(x), Math.floor(z));
     return t !== 'wall' && t !== 'half' && !isHazard(t);
   };
+  /**
+   * The nearest wall a ball at (x, z) moving along (dx, dz) would meet within
+   * effects.splatWallReach: { x, z, nx, nz, dist } at its face (the normal
+   * pointing back out of it), or null. Full walls only.
+   */
+  const wallHit = (x, z, dx, dz) => {
+    const len = Math.hypot(dx, dz);
+    if (len < 0.3) return null;
+    const ux = dx / len;
+    const uz = dz / len;
+    for (let d = 0.2; d <= CONFIG.effects.splatWallReach; d += 0.05) {
+      const px = x + ux * d;
+      const pz = z + uz * d;
+      if (!overlapsSolid(level, px, pz, 0.01, true)) continue;
+      // The face's normal: away from the solid around this point.
+      let nx = 0;
+      let nz = 0;
+      for (let a = 0; a < 8; a++) {
+        const cx = Math.cos((a * Math.PI) / 4);
+        const cz = Math.sin((a * Math.PI) / 4);
+        if (overlapsSolid(level, px + cx * 0.15, pz + cz * 0.15, 0.01, true)) {
+          nx -= cx;
+          nz -= cz;
+        }
+      }
+      const nl = Math.hypot(nx, nz);
+      if (nl < 1e-6) [nx, nz] = [-ux, -uz];
+      else [nx, nz] = [nx / nl, nz / nl];
+      return { x: px - ux * 0.05, z: pz - uz * 0.05, nx, nz, dist: d };
+    }
+    return null;
+  };
   const enemyColor = (b) => (b.type && CONFIG.enemy.types[b.type]?.color) ?? CONFIG.colors.enemy;
   const iceView = createIceView(scene);
   let ice = createIce(); // Ice balls' puddles (src/ice.js)
@@ -985,7 +1017,7 @@ export function createGame(container, levels, startIndex = 0) {
       e.beaming = true;
       heroView.beamOut();
     }
-    const beamEnd = X.exitGlideSeconds + X.exitBeamSeconds;
+    const beamEnd = X.exitGlideSeconds + X.exitDescendSeconds;
     // A level from the editor fades out as before; otherwise the Bonuses
     // Earned screen comes up over the board as the beam ends (finishExit).
     if (levels[levelIndex].test && !e.fading && e.t >= beamEnd - X.exitFadeSeconds * 0.5) {
@@ -1477,7 +1509,7 @@ export function createGame(container, levels, startIndex = 0) {
         if (o.amount) floatAt(o.target, `-${o.amount}`, o.type === 'combo' ? 'combo' : ''); // (a golem's split does no damage)
         if (o.amount && o.target.hp > 0) enemyViews.get(o.target)?.ouch(CONFIG.render.enemyOuchSeconds); // >.<
         if (o.amount) hitStop(CONFIG.effects.hitStopHit); // a beat on the impact (hitStop keeps the longest)
-        if (o.amount && o.target.hp > 0) effects.splat(o.target.x, o.target.z, o.target.vx, o.target.vz, enemyColor(o.target), false, onFloor);
+        if (o.amount && o.target.hp > 0) effects.splat(o.target.x, o.target.z, o.target.vx, o.target.vz, enemyColor(o.target), false, onFloor, wallHit);
         if (o.type === 'hit' && state.phase === 'shot' && state.shotRec) {
           // Trick shots: Double Tap (two quick hits, the second kills) and
           // Boomerang (it bounced off another enemy since your last hit).
@@ -1552,7 +1584,7 @@ export function createGame(container, levels, startIndex = 0) {
         if (!o.fell) {
           enemyViews.get(o.target)?.die();
           effects.kill(o.target.x, o.target.z, enemyColor(o.target));
-          effects.splat(o.target.x, o.target.z, o.target.vx, o.target.vz, enemyColor(o.target), true, onFloor);
+          effects.splat(o.target.x, o.target.z, o.target.vx, o.target.vz, enemyColor(o.target), true, onFloor, wallHit);
         }
         hitStop(CONFIG.effects.hitStopKill);
         overlay.removeBar(o.target);
@@ -1603,7 +1635,7 @@ export function createGame(container, levels, startIndex = 0) {
         const K = CONFIG.camera;
         rig.shake(o.event ? Math.min(1, K.shakeHit * (0.6 + (o.event.speed ?? 0) / 8)) : K.shakeBlast);
         heroView.flash();
-        effects.splat(hero.x, hero.z, hero.vx, hero.vz, CONFIG.effects.metalColor, false, onFloor); // ivory, like your chips
+        effects.splat(hero.x, hero.z, hero.vx, hero.vz, CONFIG.effects.metalColor, false, onFloor, wallHit); // ivory, like your chips
         state.ouch = CONFIG.render.heroOuchSeconds;
         floatAt(hero, `-${o.amount}`, 'hurt');
         // Hit by an enemy, you used to lose a share of your gold, part of it

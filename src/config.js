@@ -597,13 +597,23 @@ export const CONFIG = {
   render: {
     // Reaching the exit (game.js reachExit): your ball glides into the middle
     // of the exit tile (momentum damped by exitGlideDamping, pulled in by
-    // exitGlidePull, 1/s and 1/s²), is drawn up in a golden glow and swirl of
-    // sparkles after exitGlideSeconds over exitBeamSeconds, and the screen
-    // fades out and back in over exitFadeSeconds.
+    // exitGlidePull, 1/s and 1/s²), then after exitGlideSeconds rolls a little
+    // way down the stairs, sinking, shrinking and darkening, over
+    // exitDescendSeconds.
     fallSeconds: 0.5, // a ball falling in a pit or lava drops out of sight over this
     halfWallShare: 0.5, // a half-wall's height as a share of a wall's: one course of stone
     pitDepth: 1.4, // how far a bottomless pit's walls are drawn down before the black
     lavaDepth: 0.35, // how far below the floor the lava lies
+    // The exit: stairs down into blue-lit dark (levelView stairsExit).
+    stairs: {
+      opening: 0.78, // tiles across the opening
+      frame: 0.11, // the stone frame's width round it
+      frameHeight: 0.05, // standing this proud of the floor
+      depth: 0.42, // the steps fall this far across the opening (shallower than the camera's view down, so each step shows)
+      steps: 8,
+      light: 0x3f63ff, // the blue light on the top steps
+    },
+    exitDescendSeconds: 1.0, // your ball goes down the steps, shrinking into the dark
     exitGlideSeconds: 0.45,
     calloutSeconds: 1.3, // how long a callout (bonus, Combo Kill, Bonus turn) stays
     cardTossSeconds: 1.15, // a knockout: your artifacts tossed up and falling off the screen...
@@ -612,7 +622,6 @@ export const CONFIG = {
     calloutBeat: 0.45, // the least time between two callouts: a newer one pushes the older up after this beat
     exitGlideDamping: 7,
     exitGlidePull: 45,
-    exitBeamSeconds: 0.6,
     exitFadeSeconds: 0.3,
     // Ice puddles (iceView): size and corner rounding in tiles, opacity when
     // fresh, the share of it left in the move after, and how fast they ease.
@@ -737,7 +746,7 @@ export const CONFIG = {
     chestFadeSeconds: 0.6, // an opened chest's glow dies away over this
     explosivePool: 1.2, // a low red glow
     explosivePoolRadius: 1.8,
-    exitColor: 0x5fd08a, // the exit's green glow
+    exitColor: 0x3f63ff, // the exit's blue glow, from the stairwell (it was green)
     lavaColor: 0xff6a2a, // lava's glow
     lavaPool: 1.6,
     lavaPoolRadius: 1.7,
@@ -780,6 +789,8 @@ export const CONFIG = {
     splatHitSize: 0.7, // tiles across, a hit
     splatKillSize: 1.5, // a kill (plus a streak the way it was knocked)
     splatOpacity: 0.55, // the floor shows through, like a stain
+    splatWallReach: 1.4, // tiles: a ball knocked toward a wall this close spatters it too
+    splatWallMax: 0.5, // tiles across at most on a wall (walls are 0.55 high)
     hitStopHit: 0.035, // seconds the action freezes on a hit that does damage (a kill freezes longer)
     dustColor: 0xb8aa98,
     sparkColor: 0xffe2a0,
@@ -830,8 +841,6 @@ export const CONFIG = {
     wallBack: 0x57595d, // faces pointing away from the camera
     outline: 0x1e1f21,
     exit: 0x5fd08a,
-    exitBeam: 0xffd27a, // the golden glow your ball is drawn up into at the exit
-    exitSpark: 0xfff1b8, // the sparkles swirling up around it
     enemy: 0x5fa83a, // goblin green (it was the mockup's magenta, 0xc8005f)
     enemyFace: 0x111111,
     hpFill: 0xe8336f,

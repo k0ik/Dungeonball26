@@ -246,28 +246,47 @@ export function createEffects(scene) {
     return geo;
   });
   const splatMat = new THREE.MeshBasicMaterial({ map: splatTex, transparent: true, opacity: E.splatOpacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 });
-  const splatMeshes = splatGeos.map((geo) => {
-    const m = new THREE.InstancedMesh(geo, splatMat, E.maxSplats);
+  const splatSet = (order) =>
+    splatGeos.map((geo) => {
+      const m = new THREE.InstancedMesh(geo, splatMat, E.maxSplats);
+      m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(E.maxSplats * 3), 3);
+      m.count = 0;
+      m.frustumCulled = false;
+      m.renderOrder = order;
+      root.add(m);
+      return m;
+    });
+  const splatMeshes = splatSet(1); // on the floor
+  const topMeshes = splatSet(6); // on wall tops: after the walls (drawn in the transparent pass), or they'd paint over them
+  const splatNext = [0, 0, 0, 0];
+  const topNext = [0, 0, 0, 0];
+  // Wall splats: the same shapes stood up on a wall's face (after the walls,
+  // which draw in the transparent pass).
+  const wallSplats = splatGeos.slice(0, 3).map((geo) => {
+    const g = geo.clone().rotateX(Math.PI / 2); // flat on the floor -> upright, facing +z
+    const m = new THREE.InstancedMesh(g, splatMat, E.maxSplats);
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(E.maxSplats * 3), 3);
     m.count = 0;
     m.frustumCulled = false;
-    m.renderOrder = 1;
+    m.renderOrder = 6;
     root.add(m);
     return m;
   });
-  const splatNext = [0, 0, 0, 0];
+  const wallNext = [0, 0, 0];
   const splatM = new THREE.Matrix4();
   const splatQ = new THREE.Quaternion();
   const splatP = new THREE.Vector3();
   const splatS = new THREE.Vector3();
   const splatUp = new THREE.Vector3(0, 1, 0);
   /** A splat of shape `k` (3 is the streak) at (x, z), `size` tiles across, turned to `angle`. */
-  function addSplat(k, x, z, size, angle, color) {
-    const m = splatMeshes[k];
-    const i = splatNext[k];
-    splatNext[k] = (i + 1) % E.maxSplats;
+  function addSplat(k, x, z, size, angle, color, y = 0.006) {
+    const onTop = y > 0.1;
+    const m = (onTop ? topMeshes : splatMeshes)[k];
+    const next = onTop ? topNext : splatNext;
+    const i = next[k];
+    next[k] = (i + 1) % E.maxSplats;
     m.count = Math.max(m.count, i + 1);
-    splatP.set(x, 0.006 + 0.0004 * i / E.maxSplats, z); // a hair apart, so overlaps don't flicker
+    splatP.set(x, y + 0.0004 * i / E.maxSplats, z); // a hair apart, so overlaps don't flicker
     splatQ.setFromAxisAngle(splatUp, angle);
     splatS.set(size * (k === 3 ? 2 : 1), 1, size);
     m.setMatrixAt(i, splatM.compose(splatP, splatQ, splatS));
@@ -419,7 +438,27 @@ export function createEffects(scene) {
      * way it was going. `onFloor(x, z)` says whether there's floor there
      * (no splats over pits, lava or walls).
      */
-    splat(x, z, dx, dz, color, big, onFloor = () => true) {
+    splat(x, z, dx, dz, color, big, onFloor = () => true, wallHit = null) {
+      // Spattered onto a wall it was knocked toward, if one is close.
+      const w = wallHit?.(x, z, dx, dz);
+      if (w) {
+        const k = Math.floor(Math.random() * 3);
+        const m = wallSplats[k];
+        const i = wallNext[k];
+        wallNext[k] = (i + 1) % E.maxSplats;
+        m.count = Math.max(m.count, i + 1);
+        const size = Math.min(E.splatWallMax, (big ? E.splatKillSize : E.splatHitSize) * (1 - 0.4 * w.dist / E.splatWallReach));
+        splatP.set(w.x + w.nx * 0.012, Math.min(CONFIG.render.wallHeight - size / 2, 0.08 + size / 2), w.z + w.nz * 0.012);
+        splatQ.setFromAxisAngle(splatUp, Math.atan2(w.nx, w.nz));
+        splatS.set(size, size, 1);
+        m.setMatrixAt(i, splatM.compose(splatP, splatQ, splatS));
+        m.setColorAt(i, colorOf(color));
+        m.instanceMatrix.needsUpdate = true;
+        m.instanceColor.needsUpdate = true;
+        // ...spilling over its top edge, which is most of a wall the camera sees.
+        const top = size * 0.8;
+        addSplat(Math.floor(Math.random() * 3), w.x - w.nx * top * 0.3, w.z - w.nz * top * 0.3, top, Math.random() * Math.PI * 2, color, CONFIG.render.wallHeight + 0.004);
+      }
       if (!onFloor(x, z)) return;
       const len = Math.hypot(dx, dz);
       const a = len > 1e-6 ? Math.atan2(-dz, dx) : Math.random() * Math.PI * 2;
@@ -541,7 +580,10 @@ export function createEffects(scene) {
       for (const d of daggers) root.remove(d.mesh);
       daggers.length = 0;
       for (const f of flashes) f.sp.visible = false;
-      for (const m of splatMeshes) m.count = 0;
+      for (const m of [...splatMeshes, ...topMeshes]) m.count = 0;
+      topNext.fill(0);
+      for (const m of wallSplats) m.count = 0;
+      wallNext.fill(0);
       splatNext.fill(0);
       glow.clear();
       soft.clear();

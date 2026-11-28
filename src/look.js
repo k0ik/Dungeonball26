@@ -2,7 +2,7 @@
 // Every frame the game works out, per ball with a face, a look: a direction
 // on the ground ({ x, z, amount }), a direction on screen for idle glances
 // ({ sx, sy, amount }; sy up), or null to face front. The views slide the face
-// toward it (faces.js faceLook). Highest first:
+// toward it (faces.js faceRoller). Highest first:
 //   1. a reaction, for reactSeconds: hit by a ball -> look at the hitter (it
 //      keeps looking where it's going); near a red barrel or bomb going off
 //      -> look at where it went off;

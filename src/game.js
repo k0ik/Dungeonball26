@@ -144,7 +144,7 @@ export function createGame(container, levels, startIndex = 0) {
 
   /** Draw an enemy (and its HP bar); it must already be in world.balls. */
   function addEnemyView(enemy) {
-    const view = createEnemyView(enemy, rig.toCamera);
+    const view = createEnemyView(enemy);
     scene.add(view.object);
     enemyViews.set(enemy, view);
     // A bomb can't be hurt (its fuse is its state); a Gold ball's bar counts its shots left.

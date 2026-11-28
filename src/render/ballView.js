@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { toonMaterial, silverMaterial, ivoryMaterial, outlineHullMaterial, clearOccluder } from './materials.js';
-import { heroFaces, faceSprite, faceLook, skullTexture } from './faces.js';
+import { heroFaces, faceCap, faceRoller, skullTexture } from './faces.js';
 
 const shadowMaterial = new THREE.MeshBasicMaterial({
   color: CONFIG.colors.shadow,
@@ -51,10 +51,12 @@ export function createBallView(ball, { color, stripe, silver = false, finish = s
 
   group.add(shadow, outline, body);
 
-  // The face doesn't roll with the body: it always looks at the camera.
-  const face = toCamera ? faceSprite(heroFaces.confident(), r, toCamera) : null;
-  if (face) group.add(face);
-  const lookFace = face ? faceLook(face, r, toCamera) : null; // slides toward ball.look (src/look.js)
+  // The face is painted on the ball and rolls with it, then comes round to
+  // the front as the ball comes to rest, and looks about (faces.js faceRoller).
+  const cap = toCamera ? faceCap(heroFaces.confident(), r) : null;
+  const face = cap?.face ?? null;
+  if (cap) group.add(cap.pivot);
+  const rollFace = cap ? faceRoller(cap.pivot, r, ball.x, ball.z) : null;
   let expression = 'confident';
 
   const axis = new THREE.Vector3();
@@ -140,7 +142,7 @@ export function createBallView(ball, { color, stripe, silver = false, finish = s
     },
     /** Sync to the simulation and roll by the distance moved since last frame. */
     update(dt = 0) {
-      lookFace?.(ball.look, dt);
+      rollFace?.(ball, ball.look, dt);
       // Dodging (Tap Shoes): see-through while an enemy passes through you.
       if (ball.passing || seeThrough < 1) {
         const target = ball.passing ? CONFIG.cards.dodgeOpacity : 1;

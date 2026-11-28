@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { toonMaterial, outlineHullMaterial, clearOccluder } from './materials.js';
-import { calmFace, angryFace, ouchFace, deadFace, faceSprite, faceLook } from './faces.js';
+import { calmFace, angryFace, ouchFace, deadFace, faceCap, faceRoller } from './faces.js';
 
 const shadowMaterial = new THREE.MeshBasicMaterial({
   color: CONFIG.colors.shadow,
@@ -15,7 +15,7 @@ const shadowMaterial = new THREE.MeshBasicMaterial({
   depthWrite: false,
 });
 
-export function createEnemyView(ball, toCamera) {
+export function createEnemyView(ball) {
   const r = ball.radius;
   const group = new THREE.Group();
 
@@ -28,16 +28,19 @@ export function createEnemyView(ball, toCamera) {
   outline.position.y = r;
 
   // A bomb has no face: it's a thing, not a creature (it never attacks).
-  const face = ball.type === 'bomb' || ball.type === 'gold' ? null : faceSprite(calmFace(), r, toCamera);
+  // Its face is painted on the ball and rolls with it, then comes round to the
+  // front as it comes to rest, and looks about (faces.js faceRoller).
+  const cap = ball.type === 'bomb' || ball.type === 'gold' ? null : faceCap(calmFace(), r);
+  const face = cap?.face ?? null;
   let angry = false;
-  const lookFace = face ? faceLook(face, r, toCamera) : null; // slides toward ball.look (src/look.js)
+  const rollFace = cap ? faceRoller(cap.pivot, r, ball.x, ball.z) : null;
 
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(r * 0.95, 24), shadowMaterial);
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.005;
 
   group.add(shadow, outline, body);
-  if (face) group.add(face);
+  if (cap) group.add(cap.pivot);
 
   // A bomb has a fuse on top (its shape cue, not just its colour). Once lit
   // the body turns red and a spark flickers at the fuse's tip; the fuse
@@ -112,6 +115,7 @@ export function createEnemyView(ball, toCamera) {
   const UP = new THREE.Vector3(0, 1, 0);
   const helmetUp = new THREE.Vector3();
   const helmetGoal = new THREE.Quaternion();
+  const faceAt = new THREE.Vector3();
   let helmetPlaced = false;
   function rockHelmet(dt) {
     if (!helmet || helmetFly || !face) return;
@@ -119,9 +123,10 @@ export function createEnemyView(ball, toCamera) {
     // The face's direction from the ball's centre: the helmet tips the other
     // way, as far as it takes to keep helmetClear between the face's middle
     // and its crown, so the higher the face (looking up), the further back.
-    const fx = face.position.x;
-    const fy = face.position.y - r;
-    const fz = face.position.z;
+    faceAt.set(0, 0, 1).applyQuaternion(cap.pivot.quaternion);
+    const fx = faceAt.x;
+    const fy = faceAt.y;
+    const fz = faceAt.z;
     const len = Math.hypot(fx, fz) || 1;
     const faceAngle = Math.atan2(len, fy); // from straight up
     const tilt = Math.min(R.helmetTiltMax, Math.max(R.helmetTiltMin, R.helmetClear - faceAngle));
@@ -153,7 +158,7 @@ export function createEnemyView(ball, toCamera) {
     object: group,
     update(dt) {
       group.position.set(ball.x, 0, ball.z);
-      lookFace?.(ball.look, dt);
+      rollFace?.(ball, ball.look, dt);
       // Down to its last HP: the helmet is knocked off, so you can tell at a
       // glance it goes down to one more hit.
       if (helmet && !helmetFly && ball.hp <= 1 && ball.hp > 0 && dying < 0) popHelmet();

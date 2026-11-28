@@ -571,12 +571,14 @@ export const CONFIG = {
     distance: 60, // orthographic, so this only has to clear the scene
   },
 
-  // Where faces look (src/look.js; drawn by faces.js faceLook): a ball's
+  // Where faces look (src/look.js; drawn by faces.js faceRoller): a ball's
   // face slides toward the side of the ball it's looking at.
   look: {
-    offset: 0.42, // of the ball's radius at a full look (the face stays inside the outline)
-    squash: 0.12, // the face narrows this much along the look, as if turning on the ball
-    ease: 0.08, // seconds: the face glides to its new spot (time constant)
+    // Faces are painted on their balls and roll with them (faces.js faceRoller).
+    capAngle: 75, // degrees: the face's cap reaches this far round the ball from its middle
+    tilt: 26, // degrees the face turns toward a full look
+    settleSpeed: 2.2, // tiles/s: slower than this the face is drawn back round to the front, harder the slower
+    frontRate: 9, // 1/s at rest: how quickly it comes round (and follows the look)
     moveMin: 0.15, // tiles/s: slower than this isn't "moving"
     moveFull: 2, // tiles/s: from here up it looks fully along its way; slower, the look eases back to centre
     reactSeconds: 1, // a ball that's hit looks at its attacker, and balls near a blast at the blast, this long

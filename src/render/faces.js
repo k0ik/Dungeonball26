@@ -262,65 +262,96 @@ export function setFaceView(dir, from = null) {
   faceView.from = from ? (faceView.fromV ??= new THREE.Vector3()).copy(from) : null;
 }
 
-/** A camera-facing face sprite for a ball of radius `r`. */
-export function faceSprite(texture, r, toCamera) {
-  // alphaTest: the sprite's empty corners must not write depth, or a wall
-  // drawn after it (walls are in the transparent pass, for the see-through
-  // zone) is cut away there, leaving a dark square corner behind the ball.
-  const face = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, alphaTest: 0.1 }));
-  face.scale.setScalar(r * 1.7);
-  // On the sphere's tangent plane facing the camera, so the sphere never cuts it.
-  face.position.set(0, r, 0).addScaledVector(toCamera, r * 1.02);
-  return face;
+/**
+ * A face painted on its ball (design doc: Faces roll with the ball): a thin
+ * cap of a sphere just outside the ball, textured with the face, on a pivot
+ * at the ball's centre that faceRoller turns. Returns { pivot, face }: add the
+ * pivot to the ball's group; `face` is the mesh (swap `face.material.map` for
+ * expressions).
+ */
+export function faceCap(texture, r) {
+  const size = r * 1.7; // the face drawing's width, as the camera-facing sprite had it
+  const R = r * 1.012; // just off the ball, so the sphere never cuts it
+  const geo = new THREE.SphereGeometry(R, 32, 12, 0, Math.PI * 2, 0, THREE.MathUtils.degToRad(CONFIG.look.capAngle)).rotateX(Math.PI / 2); // a cap round +z
+  // The drawing laid straight on from the front (+z), as it reads face on.
+  const pos = geo.attributes.position;
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) uv.setXY(i, 0.5 + pos.getX(i) / size, 0.5 + pos.getY(i) / size);
+  uv.needsUpdate = true;
+  // alphaTest: the drawing's empty corners must not write depth, or a wall
+  // drawn after it (walls are in the transparent pass) is cut away there.
+  const face = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: texture, transparent: true, alphaTest: 0.1 }));
+  const pivot = new THREE.Group();
+  pivot.position.y = r;
+  pivot.add(face);
+  return { pivot, face };
 }
 
 /**
- * Slide a face sprite (from faceSprite) toward where its ball looks:
- * returns update(look, dt), with `look` from src/look.js ({ x, z, amount } on
- * the ground, { sx, sy, amount } on screen, or null for front and centre).
- * The face moves within the plane facing the camera, so it stays in front of
- * the sphere, glides there, narrows a little along the look as if turning,
- * and goes no further than CONFIG.look.offset of the radius, so it never
- * leaves the ball's outline.
+ * Turn a face cap (from faceCap) with its ball: returns update(ball, look, dt).
+ * Rolling, the face rolls with the ball, round the back and over the top.
+ * As the ball slows (below look.settleSpeed) the face is drawn back round
+ * toward the active camera, upright, harder the slower it goes, so it comes
+ * gracefully to the front as the ball comes to rest. There it tilts toward
+ * where its ball looks (`look` from src/look.js: { x, z, amount } on the
+ * ground, { sx, sy, amount } on screen, or null for straight ahead), so the
+ * sphere's curve turns the face as a head would.
  */
-export function faceLook(face, r, toCamera) {
+export function faceRoller(pivot, r, startX, startZ) {
   const L = CONFIG.look;
-  if (!faceView.dir) setFaceView(toCamera);
-  const base = new THREE.Vector3();
-  const size = face.scale.x;
+  let lastX = startX;
+  let lastZ = startZ;
+  let placed = false;
+  const axis = new THREE.Vector3();
+  const roll = new THREE.Quaternion();
+  const goal = new THREE.Quaternion();
+  const tilt = new THREE.Quaternion();
+  const m = new THREE.Matrix4();
+  const origin = new THREE.Vector3();
   const forward = new THREE.Vector3();
   const right = new THREE.Vector3();
   const up = new THREE.Vector3();
-  let cx = 0;
-  let cy = 0;
-  return (look, dt) => {
+  const dir = new THREE.Vector3();
+  return (ball, look, dt) => {
     // Toward the active camera, from this ball (see setFaceView).
-    let toCam = faceView.dir;
-    if (faceView.from && face.parent) {
-      face.parent.getWorldPosition(tmpPos);
-      tmpPos.y += r;
+    let toCam = faceView.dir ?? UP;
+    if (faceView.from && pivot.parent) {
+      pivot.getWorldPosition(tmpPos);
       toCam = tmpDir.subVectors(faceView.from, tmpPos).normalize();
     }
-    forward.copy(toCam).negate();
-    right.crossVectors(forward, UP).normalize();
-    up.crossVectors(right, forward).normalize();
-    base.set(0, r, 0).addScaledVector(toCam, r * 1.02);
-    let tx = 0;
-    let ty = 0;
+    // Front and upright, tilted toward the look.
+    m.lookAt(toCam, origin, UP);
+    goal.setFromRotationMatrix(m);
     if (look) {
-      // A ground direction shows on screen along the isometric projection.
-      const sx = look.sx ?? look.x * right.x + look.z * right.z;
-      const sy = look.sy ?? look.x * up.x + look.z * up.z;
-      const len = Math.hypot(sx, sy);
-      if (len > 1e-6) {
-        tx = (sx / len) * look.amount;
-        ty = (sy / len) * look.amount;
+      forward.copy(toCam).negate();
+      right.crossVectors(forward, UP).normalize();
+      up.crossVectors(right, forward).normalize();
+      if (look.sx != null) dir.copy(right).multiplyScalar(look.sx).addScaledVector(up, look.sy);
+      else dir.set(look.x, 0, look.z);
+      axis.crossVectors(toCam, dir);
+      if (axis.lengthSq() > 1e-9 && look.amount > 0) {
+        tilt.setFromAxisAngle(axis.normalize(), THREE.MathUtils.degToRad(L.tilt) * Math.min(1, look.amount));
+        goal.premultiply(tilt);
       }
     }
-    const k = dt > 0 ? 1 - Math.exp(-dt / L.ease) : 0;
-    cx += (tx - cx) * k;
-    cy += (ty - cy) * k;
-    face.position.copy(base).addScaledVector(right, cx * L.offset * r).addScaledVector(up, cy * L.offset * r);
-    face.scale.set(size * (1 - L.squash * Math.abs(cx)), size * (1 - L.squash * Math.abs(cy)), 1);
+    if (!placed) {
+      pivot.quaternion.copy(goal);
+      placed = true;
+    }
+    // Roll by the distance moved (axis: up × motion).
+    const dx = ball.x - lastX;
+    const dz = ball.z - lastZ;
+    const dist = Math.hypot(dx, dz);
+    if (dist > 1e-6 && dist < 2) {
+      axis.set(dz, 0, -dx).divideScalar(dist);
+      roll.setFromAxisAngle(axis, dist / r);
+      pivot.quaternion.premultiply(roll);
+    }
+    lastX = ball.x;
+    lastZ = ball.z;
+    // Slowing: drawn back round to the front, the slower the harder.
+    const pull = Math.max(0, 1 - Math.hypot(ball.vx ?? 0, ball.vz ?? 0) / L.settleSpeed);
+    if (pull > 0 && dt > 0) pivot.quaternion.slerp(goal, 1 - Math.exp(-L.frontRate * pull * pull * dt));
   };
 }
+

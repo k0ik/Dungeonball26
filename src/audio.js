@@ -16,9 +16,7 @@ import clack5 from './sounds/clack5.wav?inline';
 import goop1 from './sounds/goop1.wav?inline';
 import goop2 from './sounds/goop2.wav?inline';
 import goop3 from './sounds/goop3.wav?inline';
-import wall1 from './sounds/wall1.wav?inline';
-import wall2 from './sounds/wall2.wav?inline';
-import wall3 from './sounds/wall3.wav?inline';
+// (wall1 to 3, in src/sounds, are set aside for now: walls try the clacks.)
 import rolling1 from './sounds/rolling1.wav?inline';
 import rollingBrute from './sounds/rolling-brute.wav?inline';
 
@@ -27,7 +25,8 @@ const CLACKS = [clack1, clack2, clack3, clack4, clack5];
 const SAMPLES = {
   ball: CLACKS, // two balls meeting
   hit: CLACKS, // your ball hitting an enemy (and a Jekyll's attack), for now
-  wall: [wall1, wall2, wall3], // any ball hitting a wall
+  wall: CLACKS, // any ball hitting a wall (trying the clacks; wall1 to 3 were first)
+  hurt: CLACKS, // an enemy hitting you (trying the clacks; it was a synthesized thud)
   goop: [goop1, goop2, goop3], // a Sticky Icky heaving along
 };
 // Rolling loops: name -> file.

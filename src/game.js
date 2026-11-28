@@ -1977,11 +1977,48 @@ export function createGame(container, levels, startIndex = 0) {
     perf.worst = 0;
   }
 
+  /**
+   * Rolling: every moving ball rolls audibly (a Brute with its own heavier
+   * loop), louder the faster it goes, and only near your ball: one far off
+   * can't be heard. A creeping Sticky Icky doesn't roll: it squelches, one
+   * goop sound per heave of its creep.
+   */
+  const rollTargets = [];
+  function updateSounds(dt) {
+    const A = CONFIG.audio;
+    rollTargets.length = 0;
+    if (!hud.paused) {
+      for (const b of world.balls) {
+        if (b.dead) continue;
+        if (b.crawl) {
+          const beat = Math.floor(b.crawl.t * b.crawl.hz);
+          if (beat !== b.crawl.beat) {
+            b.crawl.beat = beat;
+            sfx.play('goop', 0.6 * nearYou(b), { pitch: 0.92 + Math.random() * 0.16 });
+          }
+          continue;
+        }
+        const speed = Math.hypot(b.vx, b.vz);
+        if (speed < 0.02) continue;
+        const gain = Math.min(1, speed / A.rollFullSpeed) * nearYou(b);
+        if (gain > 0) rollTargets.push({ key: b, name: b.type === 'brute' ? 'rollBrute' : 'roll', gain });
+      }
+    }
+    sfx.roll(rollTargets, dt);
+  }
+  /** 1 within audio.rollNear tiles of your ball, fading to 0 at rollFar. */
+  function nearYou(b) {
+    const A = CONFIG.audio;
+    const d = Math.hypot(b.x - hero.x, b.z - hero.z);
+    return Math.max(0, Math.min(1, (A.rollFar - d) / (A.rollFar - A.rollNear)));
+  }
+
   function frame(now) {
     // The level editor covers the game: stop simulating and drawing it
     // meanwhile (rendering the 3D board unseen behind the editor cost a phone
     // its whole GPU budget, and could bring the page down).
     if (document.body.classList.contains('editing')) {
+      sfx.roll([], Math.min(0.25, (now - last) / 1000)); // the board's rolling fades out
       last = now;
       requestAnimationFrame(frame);
       return;
@@ -2055,6 +2092,7 @@ export function createGame(container, levels, startIndex = 0) {
     if (steps === CONFIG.physics.maxStepsPerFrame) acc = 0;
 
     if (state.phase === 'exiting') updateExit(dt);
+    updateSounds(realDt);
     switch (state.phase) {
       case 'shot':
         // Your shot came to rest: lit bombs go off first, and the shot
@@ -2384,6 +2422,7 @@ export function createGame(container, levels, startIndex = 0) {
     hero,
     heroView,
     objectsView,
+    sfx,
     lighting,
     effects,
     state,

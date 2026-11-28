@@ -870,7 +870,7 @@ export const CONFIG = {
     explosion: 0xff9a2a,
     coin: 0xffc24a,
     ice: 0xbfe9ff, // ice puddles
-    goop: 0x7da832, // Sticky Icky's goop
+    goop: 0x2fb7a8, // Sticky Icky's goop: teal, as the Sticky Icky (it was sickly green)
     hurtCoin: 0xd8242c, // a coin knocked out of you, while it can't be taken yet
     potion: 0xe8336f,
     superPotion: 0x9b5cff,
@@ -886,5 +886,14 @@ export const CONFIG = {
     masterVolume: 0.6,
     minWallSoundInterval: 0.04, // seconds; stops stacked contacts from buzzing
     minWallSoundSpeed: 0.4, // impacts softer than this are silent
+    // Rolling (a loop per moving ball, src/audio.js roll): louder with speed,
+    // and only near you: full within rollNear tiles of your ball, fading to
+    // nothing at rollFar.
+    rollVolume: 0.7,
+    rollFullSpeed: 6, // tiles/s: this fast or faster rolls at full volume
+    rollNear: 2.5,
+    rollFar: 9,
+    rollFadeIn: 25, // 1/s: quick, so a shot's roll starts with it
+    rollFadeOut: 6, // 1/s: gentler, so it trails off rather than cuts
   },
 };

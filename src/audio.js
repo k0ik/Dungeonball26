@@ -1,10 +1,28 @@
 // Non-positional SFX through THREE.AudioListener / THREE.Audio.
-// Sounds are synthesized placeholders for now; to swap in CC0 files later,
-// load them with THREE.AudioLoader and hand the buffers to register() under the
-// same event names. Gameplay code only ever calls sfx.play(name, volume).
+// Most sounds are synthesized placeholders; recorded ones (src/sounds, your
+// WAVs) replace them under the same names once they've loaded, so gameplay
+// code only ever calls sfx.play(name, volume). A name can hold several
+// variants: each play picks one at random. Rolling is different: a loop per
+// moving ball, its volume set every frame (sfx.roll).
 
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
+// Inlined (as data URLs), so the one-file page carries them.
+import click1 from './sounds/click1.wav?inline';
+import click2 from './sounds/click2.wav?inline';
+import click3 from './sounds/click3.wav?inline';
+import rolling1 from './sounds/rolling1.wav?inline';
+import rollingBrute from './sounds/rolling-brute.wav?inline';
+
+// Recorded sounds: name -> its variants. They replace any synth of that name.
+const SAMPLES = {
+  ball: [click1, click2, click3], // two balls meeting
+};
+// Rolling loops: name -> file.
+const LOOPS = {
+  roll: rolling1,
+  rollBrute: rollingBrute, // Brutes
+};
 
 const VOICES = 6;
 
@@ -181,16 +199,29 @@ export function createAudio(camera) {
   const pools = {};
   const lastPlayed = {};
 
+  /** One buffer, or an array of variants (each play picks one at random). */
   function register(name, buffer) {
-    pools[name] = { next: 0, voices: [] };
+    const buffers = Array.isArray(buffer) ? buffer : [buffer];
+    pools[name] = { next: 0, voices: [], buffers };
     for (let i = 0; i < VOICES; i++) {
       const a = new THREE.Audio(listener);
-      a.setBuffer(buffer);
+      a.setBuffer(buffers[0]);
       pools[name].voices.push(a);
     }
   }
 
   for (const [name, make] of Object.entries(SYNTHS)) register(name, make(listener.context));
+  const loader = new THREE.AudioLoader();
+  const load = (url) => loader.loadAsync(url);
+  for (const [name, urls] of Object.entries(SAMPLES)) {
+    Promise.all(urls.map(load)).then((buffers) => register(name, buffers), (e) => console.warn('sound', name, e));
+  }
+  const loops = {};
+  for (const [name, url] of Object.entries(LOOPS)) load(url).then((b) => (loops[name] = b), (e) => console.warn('sound', name, e));
+
+  // Rolling: key (a ball) -> { voice, level, target }.
+  const rolls = new Map();
+  const A = CONFIG.audio;
 
   return {
     register,
@@ -207,9 +238,51 @@ export function createAudio(camera) {
       const voice = pool.voices[pool.next];
       pool.next = (pool.next + 1) % pool.voices.length;
       if (voice.isPlaying) voice.stop();
+      if (pool.buffers.length > 1) voice.setBuffer(pool.buffers[Math.floor(Math.random() * pool.buffers.length)]);
       voice.setVolume(Math.max(0, Math.min(1, volume)));
       voice.setPlaybackRate(pitch);
       voice.play();
+    },
+    /** For tests: which recorded sounds have loaded, and the rolling loops playing (key -> level). */
+    get debug() {
+      return { loaded: Object.keys(pools).filter((n) => pools[n].buffers.length > 1 || SAMPLES[n]), loops: Object.keys(loops), rolling: [...rolls.values()].map((r) => r.level) };
+    },
+    /**
+     * Rolling sounds, once a frame: `targets` lists the balls that should
+     * roll, as { key, name, gain } (gain 0..1, from speed and distance). Each
+     * gets its own loop, fading in fast and out more gently toward its gain;
+     * a ball left off the list fades out, and a silent loop is let go.
+     */
+    roll(targets, dt) {
+      const running = listener.context.state === 'running';
+      for (const r of rolls.values()) r.target = 0;
+      if (running) {
+        for (const { key, name, gain } of targets) {
+          let r = rolls.get(key);
+          if (!r) {
+            if (gain < 0.01 || !loops[name]) continue;
+            const voice = new THREE.Audio(listener);
+            voice.setBuffer(loops[name]);
+            voice.setLoop(true);
+            voice.offset = Math.random() * loops[name].duration; // so loops don't play in step
+            voice.setVolume(0);
+            voice.play();
+            r = { voice, level: 0, target: 0 };
+            rolls.set(key, r);
+          }
+          r.target = Math.min(1, gain);
+        }
+      }
+      for (const [key, r] of rolls) {
+        const rate = r.target > r.level ? A.rollFadeIn : A.rollFadeOut;
+        r.level += (r.target - r.level) * Math.min(1, dt * rate);
+        if (!running || (r.target === 0 && r.level < 0.004)) {
+          if (r.voice.isPlaying) r.voice.stop();
+          rolls.delete(key);
+          continue;
+        }
+        r.voice.setVolume(r.level * A.rollVolume);
+      }
     },
   };
 }

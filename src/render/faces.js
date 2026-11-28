@@ -289,10 +289,10 @@ export function faceCap(texture, r) {
 
 /**
  * Turn a face cap (from faceCap) with its ball: returns update(ball, look, dt).
- * Rolling, the face rolls with the ball, round the back and over the top.
- * As the ball slows (below look.settleSpeed) the face is drawn back round
- * toward the active camera, upright, harder the slower it goes, so it comes
- * gracefully to the front as the ball comes to rest. There it tilts toward
+ * Rolling, the face rolls with the ball, round the back and over the top,
+ * and stays wherever it falls as the ball comes to rest. After a beat at rest
+ * (look.restBeat) it turns round to face the active camera, upright, and
+ * there it tilts toward
  * where its ball looks (`look` from src/look.js: { x, z, amount } on the
  * ground, { sx, sy, amount } on screen, or null for straight ahead), so the
  * sphere's curve turns the face as a head would.
@@ -302,6 +302,7 @@ export function faceRoller(pivot, r, startX, startZ) {
   let lastX = startX;
   let lastZ = startZ;
   let placed = false;
+  let still = 0; // seconds at rest
   const axis = new THREE.Vector3();
   const roll = new THREE.Quaternion();
   const goal = new THREE.Quaternion();
@@ -349,9 +350,9 @@ export function faceRoller(pivot, r, startX, startZ) {
     }
     lastX = ball.x;
     lastZ = ball.z;
-    // Slowing: drawn back round to the front, the slower the harder.
-    const pull = Math.max(0, 1 - Math.hypot(ball.vx ?? 0, ball.vz ?? 0) / L.settleSpeed);
-    if (pull > 0 && dt > 0) pivot.quaternion.slerp(goal, 1 - Math.exp(-L.frontRate * pull * pull * dt));
+    // At rest for a beat: round to the front (and on with the look).
+    still = Math.hypot(ball.vx ?? 0, ball.vz ?? 0) < L.restSpeed ? still + dt : 0;
+    if (still >= L.restBeat && dt > 0) pivot.quaternion.slerp(goal, 1 - Math.exp(-L.frontRate * dt));
   };
 }
 

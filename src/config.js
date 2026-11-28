@@ -577,8 +577,9 @@ export const CONFIG = {
     // Faces are painted on their balls and roll with them (faces.js faceRoller).
     capAngle: 75, // degrees: the face's cap reaches this far round the ball from its middle
     tilt: 26, // degrees the face turns toward a full look
-    settleSpeed: 2.2, // tiles/s: slower than this the face is drawn back round to the front, harder the slower
-    frontRate: 9, // 1/s at rest: how quickly it comes round (and follows the look)
+    restSpeed: 0.05, // tiles/s: slower than this a ball is at rest (its face rolls freely until then)
+    restBeat: 0.35, // seconds at rest, with the face where it fell, before it turns round to the front
+    frontRate: 9, // 1/s: how quickly it then comes round (and follows the look)
     moveMin: 0.15, // tiles/s: slower than this isn't "moving"
     moveFull: 2, // tiles/s: from here up it looks fully along its way; slower, the look eases back to centre
     reactSeconds: 1, // a ball that's hit looks at its attacker, and balls near a blast at the blast, this long

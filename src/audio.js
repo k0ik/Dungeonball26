@@ -8,9 +8,11 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 // Inlined (as data URLs), so the one-file page carries them.
-import click1 from './sounds/click1.wav?inline';
-import click2 from './sounds/click2.wav?inline';
-import click3 from './sounds/click3.wav?inline';
+import clack1 from './sounds/clack1.wav?inline';
+import clack2 from './sounds/clack2.wav?inline';
+import clack3 from './sounds/clack3.wav?inline';
+import clack4 from './sounds/clack4.wav?inline';
+import clack5 from './sounds/clack5.wav?inline';
 import goop1 from './sounds/goop1.wav?inline';
 import goop2 from './sounds/goop2.wav?inline';
 import goop3 from './sounds/goop3.wav?inline';
@@ -20,10 +22,11 @@ import wall3 from './sounds/wall3.wav?inline';
 import rolling1 from './sounds/rolling1.wav?inline';
 import rollingBrute from './sounds/rolling-brute.wav?inline';
 
+const CLACKS = [clack1, clack2, clack3, clack4, clack5];
 // Recorded sounds: name -> its variants. They replace any synth of that name.
 const SAMPLES = {
-  ball: [click1, click2, click3], // two balls meeting
-  hit: [click1, click2, click3], // your ball hitting an enemy (and a Jekyll's attack), for now
+  ball: CLACKS, // two balls meeting
+  hit: CLACKS, // your ball hitting an enemy (and a Jekyll's attack), for now
   wall: [wall1, wall2, wall3], // any ball hitting a wall
   goop: [goop1, goop2, goop3], // a Sticky Icky heaving along
 };

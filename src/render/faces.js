@@ -18,7 +18,48 @@ function faceTexture(name, draw) {
   draw(g);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.userData.face = name;
   return (cache[name] = tex);
+}
+
+// Blinking (design doc: Blinking): each open-eyed face has a closed-eye twin.
+// For most, the eyes are erased (the ball's own colour shows) and a closed
+// lid drawn in their place: eye centres and sizes on the 128px canvas. The
+// goblin's brows overlap its eyes, so it draws its own closed eyes.
+const EYES = {
+  calm: [[46, 50, 8, 13], [80, 50, 8, 13]],
+  angry: [[45, 56, 11, 13], [83, 56, 11, 13]],
+  confident: [[46, 54, 8, 12], [82, 54, 8, 12]],
+  determined: [[46, 52, 9, 12], [82, 52, 9, 12]],
+  worried: [[46, 56, 8, 13], [82, 56, 8, 13]],
+};
+const blinkCache = {};
+/** The closed-eye twin of face texture `tex`, or null for a face that doesn't blink (ouch, dead). */
+export function blinkOf(tex) {
+  const name = tex?.userData.face;
+  if (!name) return null;
+  if (name in blinkCache) return blinkCache[name];
+  if (name === 'goblinCalm' || name === 'goblinAngry') return (blinkCache[name] = faceTexture(`${name}Blink`, (g) => goblinFace(g, name === 'goblinAngry', true)));
+  const eyes = EYES[name];
+  if (!eyes) return (blinkCache[name] = null);
+  const t = faceTexture(`${name}Blink`, (g) => {
+    g.drawImage(tex.image, 0, 0);
+    g.globalCompositeOperation = 'destination-out';
+    for (const [x, y, rx, ry] of eyes) {
+      g.beginPath();
+      g.ellipse(x, y, rx + 2, ry + 2, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.globalCompositeOperation = 'source-over';
+    g.lineWidth = 6;
+    for (const [x, y, rx] of eyes) {
+      g.beginPath();
+      g.moveTo(x - rx - 2, y + 2);
+      g.quadraticCurveTo(x, y + rx + 2, x + rx + 2, y + 2);
+      g.stroke();
+    }
+  });
+  return (blinkCache[name] = t);
 }
 
 // --- Enemies ---------------------------------------------------------------
@@ -28,7 +69,7 @@ function faceTexture(name, draw) {
  * pupils, heavy brows and a frown with two small fangs poking up from it.
  * `angry` lowers the brows hard over narrowed eyes and opens the mouth.
  */
-function goblinFace(g, angry) {
+function goblinFace(g, angry, closed = false) {
   const ink = g.fillStyle;
   // Drawn big, filling more of the ball, so it reads at play distance.
   g.translate(64, 66);
@@ -39,18 +80,28 @@ function goblinFace(g, angry) {
     [45, -1],
     [83, 1],
   ]) {
-    // The eye: a yellow ellipse, outlined, with a dark pupil.
-    g.beginPath();
-    g.ellipse(x, eyeY, 14, angry ? 10 : 13, 0, 0, Math.PI * 2);
-    g.fillStyle = '#ffd92e';
-    g.fill();
-    g.lineWidth = 5;
-    g.strokeStyle = ink;
-    g.stroke();
-    g.beginPath();
-    g.arc(x + side * -1.5, eyeY + 1, angry ? 6 : 7, 0, Math.PI * 2);
-    g.fillStyle = ink;
-    g.fill();
+    if (closed) {
+      // Blinking: a closed lid, curved down, where the eye was.
+      g.strokeStyle = ink;
+      g.lineWidth = 6;
+      g.beginPath();
+      g.moveTo(x - 13, eyeY);
+      g.quadraticCurveTo(x, eyeY + 10, x + 13, eyeY);
+      g.stroke();
+    } else {
+      // The eye: a yellow ellipse, outlined, with a dark pupil.
+      g.beginPath();
+      g.ellipse(x, eyeY, 14, angry ? 10 : 13, 0, 0, Math.PI * 2);
+      g.fillStyle = '#ffd92e';
+      g.fill();
+      g.lineWidth = 5;
+      g.strokeStyle = ink;
+      g.stroke();
+      g.beginPath();
+      g.arc(x + side * -1.5, eyeY + 1, angry ? 6 : 7, 0, Math.PI * 2);
+      g.fillStyle = ink;
+      g.fill();
+    }
     // The brow: a heavy wedge, sloping down to the middle (hard when angry).
     const inner = x - side * 15;
     const outer = x + side * 15;

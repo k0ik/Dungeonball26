@@ -8,6 +8,7 @@ import { CONFIG } from '../config.js';
 import { toonMaterial, silverMaterial, ivoryMaterial, outlineHullMaterial, clearOccluder } from './materials.js';
 import { heroFaces, faceCap, faceRoller, skullTexture } from './faces.js';
 import { createBreather } from './breathe.js';
+import { createBlinker } from './blink.js';
 
 const shadowMaterial = new THREE.MeshBasicMaterial({
   color: CONFIG.colors.shadow,
@@ -59,6 +60,7 @@ export function createBallView(ball, { color, stripe, silver = false, finish = s
   if (cap) group.add(cap.pivot);
   const rollFace = cap ? faceRoller(cap.pivot, r, ball.x, ball.z) : null;
   let expression = 'confident';
+  const blink = createBlinker();
 
   const axis = new THREE.Vector3();
   const q = new THREE.Quaternion();
@@ -153,6 +155,13 @@ export function createBallView(ball, { color, stripe, silver = false, finish = s
     /** Sync to the simulation and roll by the distance moved since last frame. */
     update(dt = 0) {
       rollFace?.(ball, ball.look, dt);
+      if (face) {
+        const tex = blink(heroFaces[expression](), dt);
+        if (face.material.map !== tex) {
+          face.material.map = tex;
+          face.material.needsUpdate = true;
+        }
+      }
       // Not as a skull, and not beaming out.
       if (body.material !== bone && beamT < 0) breathe(breath, dt, Math.hypot(ball.vx, ball.vz), expression === 'worried' || expression === 'determined');
       else breath.scale.set(1, 1, 1);

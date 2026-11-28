@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { toonMaterial, outlineHullMaterial, clearOccluder } from './materials.js';
 import { createBreather } from './breathe.js';
+import { createBlinker } from './blink.js';
 import { calmFace, angryFace, goblinCalmFace, goblinAngryFace, ouchFace, deadFace, faceCap, faceRoller } from './faces.js';
 
 const shadowMaterial = new THREE.MeshBasicMaterial({
@@ -204,7 +205,14 @@ export function createEnemyView(ball) {
     fist.rotation.z = (angry ? -0.5 : -0.2) + shake * 4;
   }
   let ouchLeft = 0; // seconds left on the ouch face
+  // The face it's wearing (open-eyed); what shows can be its blink.
+  let faceTex = face?.material.map ?? null;
+  const blink = createBlinker();
   function showFace(tex) {
+    faceTex = tex;
+    setMap(tex);
+  }
+  function setMap(tex) {
     if (face.material.map === tex) return;
     face.material.map = tex;
     face.material.needsUpdate = true;
@@ -239,6 +247,7 @@ export function createEnemyView(ball) {
       if (hat && !helmetFly && helmet === hat) wobbleHat(dt);
       if (fist && dying < 0) moveFist(dt);
       if (dying < 0) breathe(breath, dt, Math.hypot(ball.vx, ball.vz), angry);
+      if (face && dying < 0) setMap(blink(faceTex, dt));
       rockHelmet(dt);
       if (ouchLeft > 0 && (ouchLeft -= dt) <= 0) showFace(angry ? angryLook() : calm());
       if (ball.type === 'gold' && dying < 0) {

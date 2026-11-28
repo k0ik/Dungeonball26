@@ -652,6 +652,14 @@ export const CONFIG = {
       fastHz: 0.75, // worked up: an enemy that sees you, you on the enemy turn
       stillSpeed: 0.6, // tiles/s: the breath fades in below this
     },
+    // Blinking, for you and every enemy with a face (src/render/blink.js).
+    blink: {
+      seconds: 0.12, // eyes shut
+      minGap: 2, // seconds between blinks, at random in between
+      maxGap: 6,
+      doubleChance: 0.25, // sometimes twice in quick succession...
+      doubleGap: 0.15, // ...this far apart
+    },
     goblin: {
       hatColor: 0x6e4526, // brown felt
       hatSeat: 0.72, // the brim's distance out from the ball's centre, in radii

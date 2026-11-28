@@ -67,8 +67,9 @@ export function createGame(container, levels, startIndex = 0) {
   const lighting = createLighting(scene);
 
   const rig = createCameraRig();
-  // The camera you see through: high, looking up the table; pushed in behind
-  // your ball during your shots (off under reduce motion; C toggles it).
+  // The camera you see through: high, looking up the table; optionally pushed
+  // in behind your ball during your shots (camera.chase, off for now; C
+  // toggles it; never under reduce motion).
   const viewCam = createViewCam();
   const overlay = createOverlay(container, viewCam.camera);
   let chaseOn = CONFIG.camera.chase && !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);

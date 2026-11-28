@@ -6,7 +6,7 @@ Full design spec: **[docs/design.md](docs/design.md)** — read it before implem
 
 ## Stack
 
-- **Rendering:** Three.js. The view is a `THREE.PerspectiveCamera` looking straight up the table (src/render/viewCam.js): high while you aim and on the enemy turn, pushed in behind your ball during your shot, strafing with it and never rotating (see Camera in the design doc). The camera rig behind it (an orthographic camera at the same angle) still decides where to look and how wide.
+- **Rendering:** Three.js. The view is a `THREE.PerspectiveCamera` looking straight up the table (src/render/viewCam.js): high, never rotating, and staying at that angle all the while (a push-in behind your ball during your shot is built but off, `camera.chase`) (see Camera in the design doc). The camera rig behind it (an orthographic camera at the same angle) still decides where to look and how wide.
 - **Simulation:** a custom 2D circle-physics solver on a fixed timestep (1/120s). The simulation is entirely 2D (x, z on the ground plane); only rendering is 3D. Matter.js is the fallback if the custom solver becomes too much work.
 - **Build tooling:** Vite, plain JavaScript (no framework, no TypeScript unless you introduce it deliberately).
 - **HUD:** HTML/CSS overlay on top of the canvas. The aim path preview is drawn in the 3D scene itself (ground plane), not the HTML overlay, so they track the camera's projection correctly.

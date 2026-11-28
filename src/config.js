@@ -539,7 +539,8 @@ export const CONFIG = {
     // up the table, never turning. Aiming and on the enemy turn it's high,
     // framed on the rig's look point with the rig's width across the screen;
     // on your shot it pushes in behind your ball and strafes with it (design
-    // doc: Chase cam). C toggles the push-in; it's off under reduce motion.
+    // doc: Chase cam). The push-in is off for now: the high view stays all
+    // the while (C turns it on to compare; never under reduce motion).
     viewFov: 40, // degrees across the screen (the narrow way), high
     viewLead: 2.5, // tiles: the high view looks this far north of its framing point, so the ball sits low with the table ahead
     // The rig keeps its framing inside the level, judged for a flat view;
@@ -547,7 +548,7 @@ export const CONFIG = {
     // and the far edge far more, so its bounds reach this far past the level.
     viewBoundsSouth: 8,
     viewBoundsNorth: 4,
-    chase: true,
+    chase: false, // push in on your shot (off: the high view all the while)
     chaseBack: 2.6, // tiles south of your ball, pushed in
     chaseHeight: 2.0, // tiles up (walls are 0.55)
     chaseAhead: 1.6, // it looks this far past your ball, up the table, at ball height

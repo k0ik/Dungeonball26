@@ -808,10 +808,11 @@ export const CONFIG = {
     lava: 0xff5a1f,
     lavaRim: 0x1a1418, // obsidian walls down to the lava
     // Objects and pickups, after the mockup.
-    barrel: 0xa87c40,
-    barrelTop: 0xfcc062,
+    barrel: 0xa86e38, // warm oak
+    barrelTop: 0xc99050,
     explosive: 0xd01818,
-    explosiveTop: 0xf06a6a,
+    explosiveTop: 0xd84a40, // the red barrel's lid (under its X planks)
+    barrelIron: 0x4a4a4e, // barrel hoops and nails
     chest: 0xd79a3c,
     chestBand: 0xffd84a,
     explosion: 0xff9a2a,

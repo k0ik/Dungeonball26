@@ -167,6 +167,111 @@ export function barrelTexture() {
   return barrelTex;
 }
 
+/**
+ * A barrel's staves for the 3D-hooped barrel (no painted hoops), plain or
+ * cracked: split staves, dark splits and a few chips (a colour map).
+ */
+const staveTex = {};
+export function staveTexture(cracked = false) {
+  const key = cracked ? 'cracked' : 'plain';
+  if (staveTex[key]) return staveTex[key];
+  const [c, g] = canvas(256, 128);
+  const rand = rng(cracked ? 9 : 3);
+  const staves = 12;
+  const sw = 256 / staves;
+  for (let i = 0; i < staves; i++) {
+    g.fillStyle = grey(0.84 + rand() * 0.16);
+    g.fillRect(i * sw, 0, sw, 128);
+    g.strokeStyle = 'rgba(0,0,0,0.14)';
+    g.lineWidth = 1;
+    for (let k = 0; k < 3; k++) {
+      const x0 = i * sw + 3 + rand() * (sw - 6);
+      g.beginPath();
+      g.moveTo(x0, 0);
+      g.bezierCurveTo(x0 + 2, 40, x0 - 2, 88, x0 + 1, 128);
+      g.stroke();
+    }
+    g.fillStyle = 'rgba(0,0,0,0.5)';
+    g.fillRect(i * sw, 0, 2, 128);
+  }
+  if (cracked) {
+    // Splits running down the staves from the top, jagged, with dark gaps.
+    g.strokeStyle = 'rgba(20,10,5,0.85)';
+    for (let n = 0; n < 7; n++) {
+      let x = rand() * 256;
+      let y = 0;
+      g.lineWidth = 2 + rand() * 2.5;
+      g.beginPath();
+      g.moveTo(x, y);
+      const len = 50 + rand() * 60;
+      while (y < len) {
+        y += 6 + rand() * 10;
+        x += (rand() - 0.5) * 8;
+        g.lineTo(x, y);
+      }
+      g.stroke();
+    }
+    // Chips: darker patches where splinters came away.
+    for (let n = 0; n < 6; n++) {
+      g.fillStyle = 'rgba(30,15,5,0.55)';
+      g.beginPath();
+      const x = rand() * 256;
+      const y = rand() * 50;
+      g.moveTo(x, y);
+      for (let k = 0; k < 5; k++) g.lineTo(x + (rand() - 0.3) * 18, y + (rand() - 0.2) * 14);
+      g.fill();
+    }
+  }
+  staveTex[key] = toTexture(c, { color: true });
+  staveTex[key].wrapT = THREE.ClampToEdgeWrapping;
+  return staveTex[key];
+}
+
+/** The red barrel's front plate: a gold shield with a black bomb on it (transparent round it). */
+let bombPlate = null;
+export function bombPlateTexture() {
+  if (bombPlate) return bombPlate;
+  const [c, g] = canvas(128, 144);
+  const shield = () => {
+    g.beginPath();
+    g.moveTo(10, 12);
+    g.lineTo(118, 12);
+    g.lineTo(118, 70);
+    g.quadraticCurveTo(116, 112, 64, 136);
+    g.quadraticCurveTo(12, 112, 10, 70);
+    g.closePath();
+  };
+  shield();
+  g.fillStyle = '#2a1d14';
+  g.fill();
+  g.save();
+  g.translate(64, 74);
+  g.scale(0.88, 0.88);
+  g.translate(-64, -74);
+  shield();
+  g.fillStyle = '#e3b65a';
+  g.fill();
+  g.restore();
+  // The bomb: a round body, a stubby neck and a curled fuse.
+  g.fillStyle = '#3a2a1e';
+  g.beginPath();
+  g.arc(60, 82, 25, 0, Math.PI * 2);
+  g.fill();
+  g.fillRect(70, 50, 12, 14);
+  g.strokeStyle = '#3a2a1e';
+  g.lineWidth = 5;
+  g.beginPath();
+  g.moveTo(76, 50);
+  g.quadraticCurveTo(80, 34, 94, 38);
+  g.stroke();
+  g.fillStyle = 'rgba(255,255,255,0.25)';
+  g.beginPath();
+  g.arc(51, 73, 7, 0, Math.PI * 2);
+  g.fill();
+  bombPlate = toTexture(c, { repeat: false, color: true });
+  return bombPlate;
+}
+
 /** A chest's wood: horizontal planks with seams and grain (a colour map). */
 let chestTex = null;
 export function chestTexture() {

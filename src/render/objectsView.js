@@ -4,40 +4,84 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { toonMaterial, outlineHullMaterial, outlineLineMaterial } from './materials.js';
-import { barrelTexture, chestTexture } from './textures.js';
+import { staveTexture, bombPlateTexture, chestTexture } from './textures.js';
 
 const C = CONFIG.colors;
 const O = CONFIG.objects;
-const BARREL_HEIGHT = 0.62;
+const BARREL_HEIGHT = 0.66;
 const CHEST_HEIGHT = 0.4;
 const LID_HEIGHT = 0.2;
 
-// Barrel look per crack stage: a barrel breaks on its second hit, so the one
-// cracked stage is darker, shorter, faceted (few flat-shaded sides) and
-// leaning, so damage reads at a glance.
-const BARREL_STAGES = [
-  { sides: 20, height: BARREL_HEIGHT, shade: 1, flat: false, lean: 0 },
-  { sides: 7, height: BARREL_HEIGHT * 0.8, shade: 0.52, flat: true, lean: 0.14 },
-];
+// A barrel: bulging staves (a lathe) with two raised iron hoops and an inset
+// plank lid. A red barrel has two planks nailed in an X across its lid and a
+// gold shield plate with a bomb on its front (toward the camera, which never
+// turns). A barrel breaks on its second hit, so there's one cracked look:
+// split, chipped staves, darker, the lid knocked askew and the barrel leaning.
+const BARREL_END = 0.84; // the ends' radius, as a share of the bulge's
 
-function barrelGeometry(stage) {
-  const { sides, height } = BARREL_STAGES[stage];
-  return new THREE.CylinderGeometry(O.barrelRadius, O.barrelRadius * 0.9, height, sides);
+function barrelProfile(R, H) {
+  const pts = [];
+  for (let i = 0; i <= 12; i++) {
+    const t = i / 12;
+    pts.push(new THREE.Vector2(R * (BARREL_END + (1 - BARREL_END) * Math.sin(Math.PI * t)), -H / 2 + H * t));
+  }
+  return pts;
 }
 
-function barrelMesh(side, top) {
+function barrelMesh(side, top, explosive = false) {
   const group = new THREE.Group();
-  const geo = barrelGeometry(0);
-  // Staves and iron hoops round the side, planks on the lid (textures.js).
-  const body = new THREE.Mesh(geo, [toonMaterial(side, { map: barrelTexture() }), toonMaterial(top, { map: chestTexture() }), toonMaterial(side)]);
-  body.position.y = BARREL_HEIGHT / 2;
+  const R = O.barrelRadius;
+  const H = BARREL_HEIGHT;
+  const geo = new THREE.LatheGeometry(barrelProfile(R, H), 28);
+  const sideMat = toonMaterial(side, { map: staveTexture() });
+  const body = new THREE.Mesh(geo, sideMat);
+  body.position.y = H / 2;
   const hull = new THREE.Mesh(geo, outlineHullMaterial);
   hull.scale.setScalar(1.06);
-  hull.position.y = BARREL_HEIGHT / 2;
+  hull.position.y = H / 2;
   group.add(hull, body);
+  // Iron hoops, standing proud of the staves.
+  const iron = toonMaterial(C.barrelIron);
+  for (const t of [0.24, 0.76]) {
+    const r = R * (BARREL_END + (1 - BARREL_END) * Math.sin(Math.PI * t));
+    const hoop = new THREE.Mesh(new THREE.TorusGeometry(r + 0.004, 0.022, 6, 28).rotateX(Math.PI / 2), iron);
+    hoop.position.y = H * t;
+    group.add(hoop);
+  }
+  // The lid, a little below the rim.
+  const lidMat = toonMaterial(top, { map: chestTexture() });
+  const lid = new THREE.Mesh(new THREE.CircleGeometry(R * BARREL_END * 0.97, 24).rotateX(-Math.PI / 2), lidMat);
+  lid.position.y = H - 0.02;
+  group.add(lid);
+  if (explosive) {
+    // Two planks nailed in an X across the lid...
+    const plankMat = toonMaterial(new THREE.Color(side).multiplyScalar(0.85), { map: chestTexture() });
+    const nail = toonMaterial(C.barrelIron);
+    for (const a of [Math.PI / 4, -Math.PI / 4]) {
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(R * BARREL_END * 1.9, 0.026, 0.085), plankMat);
+      plank.rotation.y = a;
+      plank.position.y = 0.013;
+      lid.add(plank);
+      for (const e of [-1, 1]) {
+        const n = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.01, 6), nail);
+        n.position.set(Math.cos(a) * e * R * BARREL_END * 0.78, 0.03, -Math.sin(a) * e * R * BARREL_END * 0.78);
+        lid.add(n);
+      }
+    }
+    // ...and the bomb plate on the front, curved to the bulge.
+    const len = 1.25;
+    const plate = new THREE.Mesh(
+      new THREE.CylinderGeometry(R + 0.008, R + 0.008, H * 0.6, 12, 1, true, -len / 2, len),
+      toonMaterial(0xffffff, { map: bombPlateTexture(), transparent: true, alphaTest: 0.5 }),
+    );
+    plate.position.y = H * 0.52;
+    group.add(plate);
+  }
   // After the walls, like a chest (below): a faded barrel writes no depth.
   group.traverse((o) => (o.renderOrder = 6));
-  return { group, body, hull, fadeMaterials: body.material, opacity: 1 };
+  const fadeMaterials = [];
+  group.traverse((o) => o.material && o !== hull && !fadeMaterials.includes(o.material) && fadeMaterials.push(o.material));
+  return { group, body, hull, lid, fadeMaterials, opacity: 1 };
 }
 
 function chestMesh() {
@@ -111,7 +155,7 @@ export function createObjectsView(scene) {
       for (const s of statics) {
         let v;
         if (s.kind === 'barrel') v = { ...barrelMesh(C.barrel, C.barrelTop), kind: s.kind };
-        else if (s.kind === 'explosive') v = { ...barrelMesh(C.explosive, C.explosiveTop), kind: s.kind };
+        else if (s.kind === 'explosive') v = { ...barrelMesh(C.explosive, C.explosiveTop, true), kind: s.kind };
         else v = { ...chestMesh(), kind: s.kind };
         v.group.position.set(s.x, 0, s.z);
         v.shake = 0;
@@ -121,25 +165,21 @@ export function createObjectsView(scene) {
         views.set(s, v);
       }
     },
-    /** A barrel cracked: shake it and move it to the next damage stage. */
-    crack(s, stage) {
+    /** A barrel cracked: shake it and show its cracked look (split staves, darker, lid askew, leaning). */
+    crack(s) {
       const v = views.get(s);
-      if (!v) return;
-      const look = BARREL_STAGES[Math.min(stage, BARREL_STAGES.length - 1)];
+      if (!v || v.cracked) return;
+      v.cracked = true;
       v.shake = 0.25;
-      const geo = barrelGeometry(Math.min(stage, BARREL_STAGES.length - 1));
-      v.body.geometry.dispose();
-      v.body.geometry = geo;
-      v.hull.geometry = geo;
-      v.body.position.y = v.hull.position.y = look.height / 2;
-      v.body.material.forEach((m, i) => {
-        m.color.setHex(i === 1 ? C.barrelTop : C.barrel).multiplyScalar(look.shade);
-        m.flatShading = look.flat;
-        m.needsUpdate = true;
-      });
+      v.body.material.map = staveTexture(true);
+      v.body.material.color.multiplyScalar(0.78);
+      v.body.material.needsUpdate = true;
+      v.lid.material.color.multiplyScalar(0.7);
+      v.lid.rotation.set(0.22, 0, 0.12);
+      v.lid.position.y -= 0.03;
       // Lean in a random direction, pivoting at the base.
       const a = Math.random() * Math.PI * 2;
-      v.group.rotation.set(Math.cos(a) * look.lean, 0, Math.sin(a) * look.lean);
+      v.group.rotation.set(Math.cos(a) * 0.1, 0, Math.sin(a) * 0.1);
     },
     /** A barrel broke or a red barrel went off: pop it out of the scene. */
     remove(s) {

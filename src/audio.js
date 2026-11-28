@@ -17,6 +17,11 @@ import goop1 from './sounds/goop1.wav?inline';
 import goop2 from './sounds/goop2.wav?inline';
 import goop3 from './sounds/goop3.wav?inline';
 // (wall1 to 3, in src/sounds, are set aside for now: walls try the clacks.)
+import dodge from './sounds/dodge.wav?inline';
+import shield from './sounds/shield.wav?inline';
+import swordBreak from './sounds/sword-break.wav?inline';
+import swordPickup from './sounds/sword-pickup.wav?inline';
+import swordKill from './sounds/sword-kill-01.wav?inline';
 import rolling1 from './sounds/rolling1.wav?inline';
 import rollingBrute from './sounds/rolling-brute.wav?inline';
 
@@ -28,6 +33,11 @@ const SAMPLES = {
   wall: CLACKS, // any ball hitting a wall (trying the clacks; wall1 to 3 were first)
   hurt: CLACKS, // an enemy hitting you (trying the clacks; it was a synthesized thud)
   goop: [goop1, goop2, goop3], // a Sticky Icky heaving along
+  dodge: [dodge], // Tap Shoes: an enemy passes through you
+  shieldBlock: [shield], // your shield takes a hit
+  swordBreak: [swordBreak], // your sword breaks as its shot ends
+  swordPickup: [swordPickup], // picking up a sword
+  swordKill: [swordKill], // a kill made by your sword's hit
 };
 // Rolling loops: name -> file.
 const LOOPS = {
@@ -235,8 +245,9 @@ export function createAudio(camera) {
     return listener.context.decodeAudioData(bytes.buffer);
   };
   for (const [name, urls] of Object.entries(SAMPLES)) {
-    Promise.all(urls.map(load)).then((buffers) => register(name, buffers), (e) => console.warn('sound', name, e));
+    Promise.all(urls.map(load)).then((buffers) => (register(name, buffers), loaded.push(name)), (e) => console.warn('sound', name, e));
   }
+  const loaded = []; // recorded sounds that have loaded
   const loops = {};
   for (const [name, url] of Object.entries(LOOPS)) load(url).then((b) => (loops[name] = b), (e) => console.warn('sound', name, e));
 
@@ -266,7 +277,7 @@ export function createAudio(camera) {
     },
     /** For tests: which recorded sounds have loaded, and the rolling loops playing (key -> level). */
     get debug() {
-      return { loaded: Object.keys(pools).filter((n) => pools[n].buffers.length > 1 || SAMPLES[n]), loops: Object.keys(loops), rolling: [...rolls.values()].map((r) => r.level) };
+      return { loaded, loops: Object.keys(loops), rolling: [...rolls.values()].map((r) => r.level) };
     },
     /**
      * Rolling sounds, once a frame: `targets` lists the balls that should

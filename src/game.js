@@ -1134,7 +1134,7 @@ export function createGame(container, levels, startIndex = 0) {
         state.gold -= it.price;
         if (it.heal) hero.hp = Math.min(hero.maxHp, hero.hp + heal(it));
         else collect({ kind: it.id }, hero, state);
-        sfx.play('gear', 0.8);
+        sfx.play(it.id === 'sword' ? 'swordPickup' : 'gear', 0.8);
         shop.update(model());
       },
       leave() {
@@ -1176,7 +1176,7 @@ export function createGame(container, levels, startIndex = 0) {
         if (!dodgeShown.has(e)) {
           dodgeShown.add(e);
           combat.spend(e);
-          sfx.play('blocked', 0.7, { pitch: 1.3 });
+          sfx.play('dodge', 0.9);
           overlay.float('Dodged!', hero.x, hero.z, hero.radius * 2 + 0.2, 'gear', heroFollow());
         }
       } else if (dodgeShown.has(e)) {
@@ -1322,7 +1322,7 @@ export function createGame(container, levels, startIndex = 0) {
   /** The ball labels about you should follow, or null to leave them in place (config). */
   const heroFollow = () => (CONFIG.render.heroLabelsFollowBall ? hero : null);
 
-  const PICKUP_SOUND = { potion: 'potion', superPotion: 'potion', shield: 'gear', sword: 'gear', oneUp: 'oneUp', key: 'key' };
+  const PICKUP_SOUND = { potion: 'potion', superPotion: 'potion', shield: 'gear', sword: 'swordPickup', oneUp: 'oneUp', key: 'key' };
   const PICKUP_STYLE = { potion: 'heal', superPotion: 'heal', shield: 'gear', sword: 'gear', oneUp: 'gear', key: 'gear' };
 
   function pickUp(item) {
@@ -1496,9 +1496,11 @@ export function createGame(container, levels, startIndex = 0) {
       overlay.float(text, ball.x, ball.z, ball.radius * 2 + 0.2 + lift, cls, ball === hero ? heroFollow() : null);
     const zaps = [];
     let comboSounded = false;
+    const swordHits = new Set(); // enemies your sword hit in these outcomes: their kill is the sword's
     for (const o of outcomes) {
       if (o.type === 'hit' || o.type === 'combo') {
         if (o.type === 'hit') {
+          if (hero.sword) swordHits.add(o.target);
           sfx.play('hit', 0.9, { pitch: 0.95 + Math.random() * 0.1 });
           swingSword(hero); // this shot spends the sword (if you hold one)
         }
@@ -1567,7 +1569,7 @@ export function createGame(container, levels, startIndex = 0) {
         if (o.amount) floatAt(o.target, `-${o.amount}`, 'hurt');
         if (o.amount && o.target !== hero && o.target.hp > 0) enemyViews.get(o.target)?.ouch(CONFIG.render.enemyOuchSeconds);
       } else if (o.type === 'kill') {
-        sfx.play('kill', 0.9);
+        sfx.play(swordHits.has(o.target) ? 'swordKill' : 'kill', 0.9);
         // Kill cam: hold tight on it in slow motion (longer for a combo).
         const K = CONFIG.camera;
         // During your shot the kill cam (killCut) already slowed time ahead
@@ -1650,7 +1652,7 @@ export function createGame(container, levels, startIndex = 0) {
         }
         if (hero.hp <= 0 && state.phase !== 'down') knockedOut();
       } else if (o.type === 'blocked') {
-        sfx.play('blocked', 1);
+        sfx.play('shieldBlock', 1);
         floatAt(hero, 'Blocked!', 'gear');
       } else if (o.type === 'immune') {
         floatAt(hero, 'Blast-proof!', 'gear');
@@ -2103,7 +2105,7 @@ export function createGame(container, levels, startIndex = 0) {
           // A sword breaks as the shot in which it hit an enemy comes to rest.
           if (endSwordShot(hero)) {
             overlay.float('Sword broke!', hero.x, hero.z, hero.radius * 2 + 1, 'gear', heroFollow());
-            sfx.play('blocked', 0.6, { pitch: 0.8 });
+            sfx.play('swordBreak', 0.9);
           }
           // Double Kill or Triple Kill (3 or more), judged now the shot has played out.
           if (combat.shotKills >= 3) trick('Triple Kill');

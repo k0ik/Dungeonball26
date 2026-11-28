@@ -359,9 +359,36 @@ export function createGame(container, levels, startIndex = 0) {
 
   function pointerOn(plane, e, out, camera = viewCam.camera) {
     const rect = canvas.getBoundingClientRect();
-    ndc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+    return pointAt(plane, e.clientX - rect.left, e.clientY - rect.top, out, camera);
+  }
+  /** The point on `plane` under canvas pixel (x, y), which may lie off the canvas. */
+  function pointAt(plane, x, y, out, camera = viewCam.camera) {
+    const rect = canvas.getBoundingClientRect();
+    ndc.set((x / rect.width) * 2 - 1, -(y / rect.height) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
     return raycaster.ray.intersectPlane(plane, out);
+  }
+
+  // While you aim the pointer is locked (where the browser allows it): the
+  // cursor hides and the drag runs on raw mouse movement, so a press near
+  // the screen's edge can still be pulled back to full power. Without the
+  // lock, the drag follows the cursor as before. Losing the lock mid-drag
+  // (Esc, which the browser takes for itself) cancels the aim.
+  let aimLocked = false;
+  document.addEventListener('pointerlockchange', () => {
+    aimLocked = document.pointerLockElement === canvas;
+    if (!aimLocked && state.aiming) cancelAim();
+  });
+  function lockPointer() {
+    try {
+      const p = canvas.requestPointerLock?.();
+      p?.catch?.(() => {}); // not allowed here (some embeds): aim without it
+    } catch {
+      // not allowed here: aim without it
+    }
+  }
+  function unlockPointer() {
+    if (document.pointerLockElement === canvas) document.exitPointerLock();
   }
 
   // On your turn (design doc: Aiming rework), a left-button drag from
@@ -403,6 +430,7 @@ export function createGame(container, levels, startIndex = 0) {
     const rect = canvas.getBoundingClientRect();
     aimPx.pressX = e.clientX - rect.left;
     aimPx.pressY = e.clientY - rect.top;
+    lockPointer();
     // Measured at the resting scale (a view restFill of a ball wide), not
     // the zoom you press at, so a drag's power feels the same at any zoom.
     aimPx.unitsPerPx = restWidth() / rect.width;
@@ -419,11 +447,17 @@ export function createGame(container, levels, startIndex = 0) {
       if (pointerOn(groundPlane, e, tmp)) rig.panBy(pan.grab.x - tmp.x, pan.grab.z - tmp.z);
       return;
     }
-    if (!state.aiming || e.pointerId !== state.pointerId) return;
-    pointerOn(groundPlane, e, state.pointer, aimCamera);
-    const rect = canvas.getBoundingClientRect();
-    aimPx.x = e.clientX - rect.left;
-    aimPx.y = e.clientY - rect.top;
+    if (!state.aiming || (e.pointerId !== state.pointerId && !aimLocked)) return;
+    if (aimLocked) {
+      // Locked: the cursor stays put; the drag is the sum of the mouse's movements.
+      aimPx.x += e.movementX;
+      aimPx.y += e.movementY;
+    } else {
+      const rect = canvas.getBoundingClientRect();
+      aimPx.x = e.clientX - rect.left;
+      aimPx.y = e.clientY - rect.top;
+    }
+    pointAt(groundPlane, aimPx.x, aimPx.y, state.pointer, aimCamera);
   });
 
   /** The shot the current drag sets up: aimed on the ground, powered by the drag's length on screen. */
@@ -441,6 +475,7 @@ export function createGame(container, levels, startIndex = 0) {
     if (!state.aiming) return;
     state.aiming = false;
     aimView.hide();
+    unlockPointer();
     if (canvas.hasPointerCapture?.(state.pointerId)) canvas.releasePointerCapture(state.pointerId);
   }
   canvas.addEventListener('contextmenu', (e) => e.preventDefault()); // the right button pans
@@ -450,16 +485,22 @@ export function createGame(container, levels, startIndex = 0) {
       pan.pointerId = null;
       return;
     }
-    if (!state.aiming || e.pointerId !== state.pointerId) return;
+    if (!state.aiming || (e.pointerId !== state.pointerId && !aimLocked)) return;
     state.aiming = false;
     aimView.hide();
+    unlockPointer();
     if (!fire || state.phase !== 'aim') return;
     // Fire exactly the shot the preview last showed. Re-reading the release
     // point instead lets a finger's lift-off jitter nudge the angle, which a
     // long bank shot turns into a visible miss.
     let shot = state.shownShot;
     if (!shot) {
-      pointerOn(groundPlane, e, state.pointer, aimCamera);
+      if (!aimLocked) {
+        const rect = canvas.getBoundingClientRect();
+        aimPx.x = e.clientX - rect.left;
+        aimPx.y = e.clientY - rect.top;
+      }
+      pointAt(groundPlane, aimPx.x, aimPx.y, state.pointer, aimCamera);
       shot = aimShot();
     }
     if (shot.cancel || shot.speed <= CONFIG.physics.stopThreshold) return;

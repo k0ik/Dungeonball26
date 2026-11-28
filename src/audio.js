@@ -200,6 +200,9 @@ const SYNTHS = {
     }),
 };
 
+// Walls fall back on the knock until the recorded walls have loaded.
+SYNTHS.wall = SYNTHS.bump;
+
 export function createAudio(camera) {
   const listener = new THREE.AudioListener();
   camera.add(listener);
@@ -220,8 +223,14 @@ export function createAudio(camera) {
   }
 
   for (const [name, make] of Object.entries(SYNTHS)) register(name, make(listener.context));
-  const loader = new THREE.AudioLoader();
-  const load = (url) => loader.loadAsync(url);
+  // Decoded straight from the data URL, no fetch: the published page's
+  // security policy blocks fetching data: URLs (the sounds stayed silent).
+  const load = (url) => {
+    const bin = atob(url.slice(url.indexOf(',') + 1));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return listener.context.decodeAudioData(bytes.buffer);
+  };
   for (const [name, urls] of Object.entries(SAMPLES)) {
     Promise.all(urls.map(load)).then((buffers) => register(name, buffers), (e) => console.warn('sound', name, e));
   }

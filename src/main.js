@@ -12,6 +12,7 @@ import theOnion from './levels/the-onion.txt?raw';
 import arena from './levels/arena.txt?raw';
 import barracks from './levels/barracks.txt?raw';
 import billiards from './levels/billiards.txt?raw';
+import babyBilliards from './levels/baby-billiards.txt?raw';
 import barrelRun from './levels/barrel-run.txt?raw';
 import lineOfSight from './levels/line-of-sight.txt?raw';
 import fight from './levels/fight.txt?raw';
@@ -38,6 +39,7 @@ const LEVELS = [
   { id: 'line-of-sight', name: 'Line of Sight', text: lineOfSight, message: 'Enemies only attack if they can see you.' },
   { id: 'fight', name: 'Fight!', text: fight, message: "You're tougher than you think." },
   { id: 'barrel-run', name: 'Barrel Run', text: barrelRun, message: 'Wooden barrels contain loot. Red barrels contain explosives.' },
+  { id: 'baby-billiards', name: 'Baby Billiards', text: babyBilliards },
   { id: 'billiards', name: 'Billiards', text: billiards },
   { id: 'long-hall', name: 'Long Hall', text: longHall },
   { id: 'one-key', name: 'One Key', text: oneKey },

@@ -309,6 +309,7 @@ export function createGame(container, levels, startIndex = 0) {
     };
 
     start = tileCenter(level.start);
+    state.shotFrom = null; // where your latest shot on this level was taken from (a knockout puts you back there)
     rig.setBounds(0, level.width, -CONFIG.camera.viewBoundsNorth, level.height + CONFIG.camera.viewBoundsSouth); // (seen in perspective from the south: see viewBoundsSouth)
     state.entry = { hp: hero.hp, atk: hero.atk, shield: hero.shield, sword: hero.sword, gold: state.gold, cards: [...state.cards] };
     respawn();
@@ -320,10 +321,11 @@ export function createGame(container, levels, startIndex = 0) {
   }
 
   /** Put the hero back at the start. The board is left exactly as it is. */
-  function respawn({ heal = false } = {}) {
+  function respawn({ heal = false, from = start } = {}) {
     viewCam.reset();
-    // At the start, or the nearest free tile if something has come to rest on it.
-    const spot = freeSpawn(world, start, CONFIG.ball.diameter / 2, hero);
+    // At `from` (the level's start, unless a knockout puts you back where you
+    // last shot from), or the nearest free spot if something has come to rest there.
+    const spot = freeSpawn(world, from, CONFIG.ball.diameter / 2, hero);
     hero.x = spot.x;
     hero.z = spot.z;
     hero.vx = hero.vz = 0;
@@ -520,6 +522,7 @@ export function createGame(container, levels, startIndex = 0) {
       shot = aimShot();
     }
     if (shot.cancel || shot.speed <= CONFIG.physics.stopThreshold) return;
+    state.shotFrom = { x: hero.x, z: hero.z }; // a knockout before your next shot puts you back here
     hero.vx = shot.dirX * shot.speed;
     hero.vz = shot.dirZ * shot.speed;
     state.phase = 'shot';
@@ -842,7 +845,9 @@ export function createGame(container, levels, startIndex = 0) {
     state.lives--;
     if (state.lives > 0) {
       if (state.lvl) state.lvl.deaths++;
-      respawn({ heal: true });
+      // A do-over: back where you took your latest shot from (the board
+      // carries on as it is), or at the start if you hadn't shot yet.
+      respawn({ heal: true, from: state.shotFrom ?? start });
     } else {
       // Game over: the level starts from scratch, at full HP (as any respawn
       // is: you could have entered on 1 HP and been doomed to die again on

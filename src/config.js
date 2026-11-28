@@ -606,7 +606,7 @@ export const CONFIG = {
     halfWallShare: 0.5, // a half-wall's height as a share of a wall's: one course of stone
     pitDepth: 1.4, // how far a bottomless pit's walls are drawn down before the black
     lavaDepth: 0.35, // how far below the floor the lava lies
-    // The exit: stairs down into blue-lit dark (levelView stairsExit).
+    // The exit: stairs down into the dark (levelView stairsExit).
     stairs: {
       opening: 0.78, // tiles across the opening
       frame: 0.11, // the stone frame's width round it
@@ -614,7 +614,7 @@ export const CONFIG = {
       frameShade: 0.8, // the frame's stone, darker than the half-walls' tops
       depth: 0.42, // the steps fall this far across the opening (shallower than the camera's view down, so each step shows)
       steps: 8,
-      light: 0x3f63ff, // the blue light on the top steps
+      light: 0x7a6656, // the top steps: warm worn stone, falling off into black (no coloured light)
     },
     exitDescendSeconds: 1.0, // your ball goes down the steps, shrinking into the dark
     exitGlideSeconds: 0.45,
@@ -753,7 +753,7 @@ export const CONFIG = {
     lavaColor: 0xff6a2a, // lava's glow
     lavaPool: 1.6,
     lavaPoolRadius: 1.7,
-    exitPool: 0.7, // at the pulse's peak (soft: a strong blue tinted the floor purple)
+    exitPool: 0, // no glow at the exit (a blue one tinted the floor purple); above 0 it pulses at its peak
     exitPoolRadius: 1.4,
     exitPulseHz: 1, // the glow breathes slowly, once a second
     exitPulseDepth: 0.45, // how far it dims between peaks (share of its strength)
@@ -864,8 +864,9 @@ export const CONFIG = {
     explosive: 0xd01818,
     explosiveTop: 0xd84a40, // the red barrel's lid (under its X planks)
     barrelIron: 0x4a4a4e, // barrel hoops and nails
-    chest: 0xd79a3c,
-    chestBand: 0xffd84a,
+    chest: 0x7c4a28, // oak, a shade darker than the barrels
+    chestIron: 0x3c3e43, // its straps, corners and lid rim
+    chestGold: 0xffd84a, // the lock plate, and the glow while it's closed
     explosion: 0xff9a2a,
     coin: 0xffc24a,
     ice: 0xbfe9ff, // ice puddles

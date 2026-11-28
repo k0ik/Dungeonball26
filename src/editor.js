@@ -366,8 +366,12 @@ export function createEditor({ getLevel, onPlay }) {
       case 'C':
         g.fillStyle = hex(C.chest);
         g.fillRect(x + s * 0.14, y + s * 0.24, s * 0.72, s * 0.52);
-        g.fillStyle = hex(C.chestBand);
-        g.fillRect(x + s * 0.14, y + s * 0.44, s * 0.72, s * 0.1);
+        g.fillStyle = hex(C.chestIron);
+        g.fillRect(x + s * 0.14, y + s * 0.44, s * 0.72, s * 0.08);
+        g.fillRect(x + s * 0.28, y + s * 0.24, s * 0.08, s * 0.52);
+        g.fillRect(x + s * 0.64, y + s * 0.24, s * 0.08, s * 0.52);
+        g.fillStyle = hex(C.chestGold);
+        g.fillRect(x + s * 0.44, y + s * 0.42, s * 0.12, s * 0.16);
         g.strokeStyle = '#3a2a12';
         g.lineWidth = Math.max(1, s * 0.05);
         g.strokeRect(x + s * 0.14, y + s * 0.24, s * 0.72, s * 0.52);

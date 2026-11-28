@@ -10,7 +10,6 @@ const C = CONFIG.colors;
 const O = CONFIG.objects;
 const BARREL_HEIGHT = 0.66;
 const CHEST_HEIGHT = 0.4;
-const LID_HEIGHT = 0.2;
 
 // A barrel: bulging staves (a lathe) with two raised iron hoops and an inset
 // plank lid. A red barrel has two planks nailed in an X across its lid and a
@@ -84,52 +83,98 @@ function barrelMesh(side, top, explosive = false) {
   return { group, body, hull, lid, fadeMaterials, opacity: 1 };
 }
 
+// A chest: an oak box with a domed lid, bound in dark iron (two straps over
+// the lid and down the front and back, iron corners, a rim round the lid's
+// lip) with a gold lock plate on the front, toward the camera. It's hollow,
+// so an open chest shows its inside.
 function chestMesh() {
   const group = new THREE.Group();
   const w = O.chestHalfX * 2;
   const d = O.chestHalfZ * 2;
-  const mat = toonMaterial(C.chest, { map: chestTexture() }); // planks
-  const band = toonMaterial(C.chestBand);
+  const mat = toonMaterial(C.chest, { map: chestTexture() }); // planks, running along it
+  const iron = toonMaterial(C.chestIron);
+  const gold = toonMaterial(C.chestGold);
+  const keyhole = new THREE.MeshBasicMaterial({ color: 0x1a1008 });
   // Its own outline material, so the whole chest can fade on its own.
   const lines = outlineLineMaterial.clone();
+  const box = (parent, material, sx, sy, sz, x, y, z) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), material);
+    m.position.set(x, y, z);
+    parent.add(m);
+    return m;
+  };
 
   // A hollow box, so an open chest shows its inside: four walls and a
   // floor, lined with darker wood. The outline traces the outer box.
   const T = 0.045; // wall thickness
+  const H = CHEST_HEIGHT;
   const base = new THREE.Group();
-  const walls = [
-    [w, CHEST_HEIGHT, T, 0, (d - T) / 2],
-    [w, CHEST_HEIGHT, T, 0, -(d - T) / 2],
-    [T, CHEST_HEIGHT, d - 2 * T, (w - T) / 2, 0],
-    [T, CHEST_HEIGHT, d - 2 * T, -(w - T) / 2, 0],
-  ];
-  for (const [sx, sy, sz, x, z] of walls) {
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mat);
-    wall.position.set(x, CHEST_HEIGHT / 2, z);
-    base.add(wall);
-  }
+  box(base, mat, w, H, T, 0, H / 2, (d - T) / 2);
+  box(base, mat, w, H, T, 0, H / 2, -(d - T) / 2);
+  box(base, mat, T, H, d - 2 * T, (w - T) / 2, H / 2, 0);
+  box(base, mat, T, H, d - 2 * T, -(w - T) / 2, H / 2, 0);
   // Inside: a box's back faces, so from above you see the far inner walls
   // and the floor, in a darker wood, and never its (missing) top.
   const inner = toonMaterial(new THREE.Color(C.chest).multiplyScalar(0.45), { side: THREE.BackSide });
-  const lining = new THREE.Mesh(new THREE.BoxGeometry(w - 2 * T - 0.002, CHEST_HEIGHT - 0.02, d - 2 * T - 0.002), inner);
-  lining.position.y = CHEST_HEIGHT / 2 + 0.01;
-  base.add(lining);
-  const outline = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, CHEST_HEIGHT, d)), lines);
-  outline.position.y = CHEST_HEIGHT / 2;
+  box(base, inner, w - 2 * T - 0.002, H - 0.02, d - 2 * T - 0.002, 0, H / 2 + 0.01, 0);
+  const outline = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, H, d)), lines);
+  outline.position.y = H / 2;
   base.add(outline);
+  // Iron: the straps down the front and back (proud of the planks, so no
+  // face shares a plane), a band round the foot, and the four corners.
+  const P = 0.012; // how far iron stands proud
+  const S = 0.055; // a strap's width
+  const sx = w * 0.3; // the straps' x
+  for (const x of [-sx, sx]) {
+    box(base, iron, S, H, P, x, H / 2, d / 2 + P / 2);
+    box(base, iron, S, H, P, x, H / 2, -d / 2 - P / 2);
+  }
+  const foot = 0.04;
+  box(base, iron, w + 2 * P, foot, P, 0, foot / 2, d / 2 + P / 2);
+  box(base, iron, w + 2 * P, foot, P, 0, foot / 2, -d / 2 - P / 2);
+  box(base, iron, P, foot, d, w / 2 + P / 2, foot / 2, 0);
+  box(base, iron, P, foot, d, -w / 2 - P / 2, foot / 2, 0);
+  const K = 0.07; // corner brackets
+  for (const x of [-1, 1]) for (const z of [-1, 1]) box(base, iron, K, H + 0.004, K, x * (w / 2 - K / 2 + P), H / 2, z * (d / 2 - K / 2 + P));
+  // The lock: a gold plate at the top of the front, with a keyhole.
+  box(base, gold, 0.13, 0.15, P * 1.6, 0, H - 0.085, d / 2 + P * 0.8);
+  box(base, keyhole, 0.026, 0.05, 0.004, 0, H - 0.09, d / 2 + P * 1.6 + 0.002);
 
-  // The lid pivots on its back edge (-z, away from the camera).
+  // The lid pivots on its back edge (-z, away from the camera): a short
+  // upright lip, then a dome (a half-cylinder along x, a little flattened).
   const hinge = new THREE.Group();
-  hinge.position.set(0, CHEST_HEIGHT, -d / 2);
-  const lidGeo = new THREE.BoxGeometry(w, LID_HEIGHT, d);
-  const lid = new THREE.Mesh(lidGeo, mat);
-  lid.position.set(0, LID_HEIGHT / 2, d / 2);
-  lid.add(new THREE.LineSegments(new THREE.EdgesGeometry(lidGeo), lines));
-  // The band wraps the lid just above its bottom edge. It must not share a
-  // plane with any lid face, or the open lid's underside flickers (z-fighting).
-  const strap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.02, 0.06, d + 0.02), band);
-  strap.position.y = -LID_HEIGHT / 2 + 0.03 + 0.012;
-  lid.add(strap);
+  hinge.position.set(0, H, -d / 2);
+  const lid = new THREE.Group();
+  lid.position.set(0, 0, d / 2);
+  const LIP = 0.05;
+  const DOME = 0.72; // the dome's height as a share of its half-depth
+  const lidMat = toonMaterial(C.chest, { map: chestTexture().clone() });
+  lidMat.map.rotation = Math.PI / 2; // the dome's planks run along it too
+  lidMat.map.center.set(0.5, 0.5);
+  const lip = box(lid, mat, w, LIP, d, 0, LIP / 2, 0);
+  lip.add(new THREE.LineSegments(new THREE.EdgesGeometry(lip.geometry), lines));
+  const domeGeo = new THREE.CylinderGeometry(d / 2, d / 2, w, 20, 1, false, Math.PI, Math.PI);
+  domeGeo.rotateZ(-Math.PI / 2);
+  domeGeo.scale(1, DOME, 1);
+  const dome = new THREE.Mesh(domeGeo, lidMat);
+  dome.position.y = LIP;
+  dome.add(new THREE.LineSegments(new THREE.EdgesGeometry(domeGeo, 40), lines));
+  lid.add(dome);
+  // Iron on the lid: a rim round the lip, and the two straps over the dome.
+  box(lid, iron, w + 2 * P, 0.035, P, 0, LIP / 2, d / 2 + P / 2);
+  box(lid, iron, w + 2 * P, 0.035, P, 0, LIP / 2, -d / 2 - P / 2);
+  box(lid, iron, P, 0.035, d, w / 2 + P / 2, LIP / 2, 0);
+  box(lid, iron, P, 0.035, d, -w / 2 - P / 2, LIP / 2, 0);
+  for (const x of [-sx, sx]) {
+    const g = new THREE.CylinderGeometry(d / 2 + P, d / 2 + P, S, 20, 1, true, Math.PI, Math.PI);
+    g.rotateZ(-Math.PI / 2);
+    g.scale(1, (d / 2 * DOME + P) / (d / 2 + P), 1);
+    const strap = new THREE.Mesh(g, iron);
+    strap.material.side = THREE.DoubleSide;
+    strap.position.set(x, LIP, 0);
+    lid.add(strap);
+    box(lid, iron, S, LIP, P, x, LIP / 2, d / 2 + P * 1.5); // down the lip's front, over the rim
+  }
   hinge.add(lid);
 
   group.add(base, hinge);
@@ -137,7 +182,7 @@ function chestMesh() {
   // a faded chest doesn't write depth, so a wall drawn after it would paint
   // over the parts of it that stand in front of that wall.
   group.traverse((o) => (o.renderOrder = 6));
-  return { group, hinge, fadeMaterials: [mat, band, lines, inner], opacity: 1 };
+  return { group, hinge, fadeMaterials: [mat, lidMat, iron, gold, keyhole, lines, inner], opacity: 1 };
 }
 
 export function createObjectsView(scene) {

@@ -47,16 +47,16 @@ function meshFrom(pos, col, material = flatMaterial) {
 /**
  * The exit (design doc: The exit): a stairway down into the dark. A square
  * opening framed in stone blocks, and steps going down the table (away from
- * the camera) into blue-lit darkness, the shaft's walls fading to black.
+ * the camera) into the dark, the shaft's walls fading to black.
  * Only the look: the whole tile is still the exit.
  */
 function stairsExit(col, row) {
   const X = CONFIG.render.stairs;
   const pos = [];
   const cols = [];
-  const blue = new THREE.Color(X.light);
+  const lit = new THREE.Color(X.light);
   const black = new THREE.Color(0x000000);
-  const shade = (k) => new THREE.Color().lerpColors(blue, black, Math.min(1, k));
+  const shade = (k) => new THREE.Color().lerpColors(lit, black, Math.min(1, k));
   const h = X.opening / 2;
   const cx = col + 0.5;
   const cz = row + 0.5;

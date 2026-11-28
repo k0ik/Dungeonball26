@@ -123,10 +123,10 @@ export function createLighting(scene) {
         const type = b.type && CONFIG.enemy.types[b.type];
         add(b.x, b.z, L.enemyPoolRadius, tmp.set(type?.color ?? CONFIG.colors.enemy), L.enemyPool);
       }
-      // The exit glows green, pulsing slowly, so you can spot it from afar.
+      // The exit can glow (exitPool), pulsing slowly, so you can spot it from afar.
       clock += dt;
       const pulse = 1 - L.exitPulseDepth * 0.5 * (1 - Math.cos(clock * L.exitPulseHz * Math.PI * 2));
-      for (const e of exits) add(e.col + 0.5, e.row + 0.5, L.exitPoolRadius, exitCol, L.exitPool * pulse);
+      if (L.exitPool > 0) for (const e of exits) add(e.col + 0.5, e.row + 0.5, L.exitPoolRadius, exitCol, L.exitPool * pulse);
       // Lava glows, flickering a little.
       for (const t of lavas) add(t.col + 0.5, t.row + 0.5, L.lavaPoolRadius, lavaCol, L.lavaPool * (0.85 + 0.15 * Math.sin(clock * 3.1 + t.col * 1.7 + t.row)));
       for (const s of statics) {
@@ -134,7 +134,7 @@ export function createLighting(scene) {
           // An opened chest's light goes out, fading over chestFadeSeconds.
           const g = s.opened ? Math.max(0, (chestGlow.get(s) ?? 1) - dt / L.chestFadeSeconds) : 1;
           chestGlow.set(s, g);
-          if (g > 0) add(s.x, s.z, L.chestPoolRadius, tmp.set(CONFIG.colors.chestBand), L.chestPool * g * g);
+          if (g > 0) add(s.x, s.z, L.chestPoolRadius, tmp.set(CONFIG.colors.chestGold), L.chestPool * g * g);
         }
         else if (s.kind === 'explosive') add(s.x, s.z, L.explosivePoolRadius, tmp.set(CONFIG.colors.explosive), L.explosivePool);
       }

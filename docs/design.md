@@ -465,7 +465,7 @@ Changes agreed during development that aren't built yet. (Trait cards are schedu
 One line per open item, grouped; the full entries are below (or in the named section). `?` = an idea not yet agreed.
 
 - **Polish and feedback:** artifacts light up when they act · enemy hit expression · shield blinks out when used · Seekers always look at you · tune the chase cam · hold the camera on an enemy's death · effects still to come (squash and stretch, motion trails, bloom, chest-lid debris, ice and goop shimmer) · swap in your sound effects · custom artifact icons (Artifacts table)
-- **HUD and menus:** lives counter · pause button and panel · keys stay on the key ring, in card-like frames · click an enemy to learn about it · accessibility pass · `?` map button
+- **HUD and menus:** Bonuses Earned: a long bonus name ("Bring a Sword to a Ball Fight") wraps and pushes its coin icon and value out of line; keep the coin and value together on one line, level with the name's first line, whatever the name's length · Bonuses Earned: your ball's shield icon (and sword) shows on top of the list; hide the gear icons while the screen is up · lives counter · pause button and panel · keys stay on the key ring, in card-like frames · click an enemy to learn about it · accessibility pass · `?` map button
 - **Rules and scoring:** the economy still to build: paid continues (Scorecard) ·  red barrel blast push · stackable artifacts (to explore, Artifacts)
 - **Tiles and level features:** portals · boost tiles · outdoor tiles (cobblestone, dirt, grass, mud, water) · `?` progressive reveal
 - **Enemies and tool balls** (Enemy ideas): Double · Slime · Zombie · Stink · Magnet (tool) · Key ball (tool)

@@ -45,6 +45,8 @@ export const CONFIG = {
 
   aim: {
     cancelRadius: 0.6, // releasing closer than this to the hero cancels the shot
+    fineAim: 0.2, // with Shift held, the drag (and an arrow nudge) moves at this share of the speed
+    nudgeDeg: 0.2, // while aiming, each left or right arrow turns the aim this far
     fullPowerDrag: 2.1, // drag distance that reaches max launch speed (about the screen's half-width at rest)
     // Power rises slowly near the ball and faster as you pull further:
     // power = (share of the drag range) ^ powerCurve. A shot's travel grows
@@ -69,7 +71,6 @@ export const CONFIG = {
     cancelXWidth: 0.035,
     cancelXBelow: 0.22, // tiles below the ring (toward the camera) to the x's centre
     cancelActiveOpacity: 0.85,
-    strokeOpacity: 0.35, // the drag stroke, from the press point to the pointer
     // Power ring: on the floor in the turn ring's place, filling clockwise from 12 o'clock with power.
     powerRingWidth: 0.06,
     powerRingTrackOpacity: 0.15, // the unfilled part

@@ -430,6 +430,8 @@ export function createGame(container, levels, startIndex = 0) {
     const rect = canvas.getBoundingClientRect();
     aimPx.pressX = e.clientX - rect.left;
     aimPx.pressY = e.clientY - rect.top;
+    aimPx.lastX = e.clientX;
+    aimPx.lastY = e.clientY;
     // The cancel zone is the turn ring round your ball: its radius on screen now.
     const c = tmp.set(hero.x, 0, hero.z).project(aimCamera).clone();
     const edge = tmp.set(hero.x + CONFIG.aim.cancelRadius, 0, hero.z).project(aimCamera);
@@ -452,15 +454,16 @@ export function createGame(container, levels, startIndex = 0) {
       return;
     }
     if (!state.aiming || (e.pointerId !== state.pointerId && !aimLocked)) return;
-    if (aimLocked) {
-      // Locked: the cursor stays put; the drag is the sum of the mouse's movements.
-      aimPx.x += e.movementX;
-      aimPx.y += e.movementY;
-    } else {
-      const rect = canvas.getBoundingClientRect();
-      aimPx.x = e.clientX - rect.left;
-      aimPx.y = e.clientY - rect.top;
-    }
+    // The drag is the sum of the pointer's movements (raw while locked, so
+    // the cursor stays put); with Shift held, at fineAim of the speed, for
+    // aim finer than a pixel.
+    const dx = aimLocked ? e.movementX : e.clientX - aimPx.lastX;
+    const dy = aimLocked ? e.movementY : e.clientY - aimPx.lastY;
+    aimPx.lastX = e.clientX;
+    aimPx.lastY = e.clientY;
+    const k = e.shiftKey ? CONFIG.aim.fineAim : 1;
+    aimPx.x += dx * k;
+    aimPx.y += dy * k;
     pointAt(groundPlane, aimPx.x, aimPx.y, state.pointer, aimCamera);
   });
 
@@ -1821,6 +1824,16 @@ export function createGame(container, levels, startIndex = 0) {
     if (e.key === 'd' || e.key === '`') debug.hidden = !debug.hidden;
     if (e.key === 'p') perfView.hidden = !perfView.hidden;
     if (e.key === 'Escape') cancelAim();
+    // While aiming, the left and right arrows turn the aim by a hair (aim.nudgeDeg).
+    if (state.aiming && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      e.preventDefault();
+      const a = THREE.MathUtils.degToRad(CONFIG.aim.nudgeDeg) * (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? CONFIG.aim.fineAim : 1);
+      const vx = aimPx.x - aimPx.pressX;
+      const vy = aimPx.y - aimPx.pressY;
+      aimPx.x = aimPx.pressX + vx * Math.cos(a) - vy * Math.sin(a);
+      aimPx.y = aimPx.pressY + vx * Math.sin(a) + vy * Math.cos(a);
+      pointAt(groundPlane, aimPx.x, aimPx.y, state.pointer, aimCamera);
+    }
     if (e.key === 'c' || e.key === 'C') {
       chaseOn = !chaseOn; // stands in for a setting until there's a settings panel
       hud.banner(chaseOn ? 'Push-in on' : 'Push-in off', '', 0.9);

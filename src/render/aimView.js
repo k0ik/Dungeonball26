@@ -8,7 +8,7 @@
 // sharp corner) to a ghost ring where it ends, whose disc grows with the
 // ball's speed on arrival; after a ball contact, dotted lines show where
 // both balls go, fading to nothing. A path into a pit or lava ends in a red
-// ring with an X. A faint stroke runs from where you pressed to the pointer.
+// ring with an X.
 
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
@@ -25,16 +25,13 @@ export function createAimView(yaw = 0) {
   const r = CONFIG.ball.diameter / 2;
 
   const lineMat = new THREE.MeshBasicMaterial({ color: CONFIG.colors.aim, transparent: true, opacity: 0.9, depthWrite: false });
-  const strokeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: A.strokeOpacity, depthWrite: false });
 
-  // Straight strips on the ground: the preview's segments and the drag stroke.
+  // Straight strips on the ground: the preview's segments.
   const stripGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const segments = new THREE.InstancedMesh(stripGeo, lineMat, MAX_SEGMENTS);
   segments.count = 0;
   segments.frustumCulled = false;
-  const stroke = new THREE.Mesh(stripGeo, strokeMat);
-  stroke.frustumCulled = false;
-  group.add(segments, stroke);
+  group.add(segments);
 
   // The "x" on the floor just below the ring while the drag is in the cancel zone.
   const cancelMat = new THREE.MeshBasicMaterial({ color: A.cancelColor, transparent: true, opacity: A.cancelActiveOpacity, depthWrite: false });
@@ -154,7 +151,7 @@ export function createAimView(yaw = 0) {
     showTurn(hero, dt) {
       group.visible = true;
       turnRing.show(hero, dt);
-      for (const o of [segments, stroke, xMark, powerMark, ghost, dots, fallMark]) o.visible = false;
+      for (const o of [segments, xMark, powerMark, ghost, dots, fallMark]) o.visible = false;
     },
     /**
      * shot: from shotFromDrag; path: from previewPath, or null (cancel);
@@ -162,9 +159,6 @@ export function createAimView(yaw = 0) {
      */
     show(hero, shot, path, drag, dt = 0) {
       group.visible = true;
-      // The faint drag stroke, from the press point to the pointer.
-      stroke.visible = true;
-      stripMatrix(drag.from, drag.to, A.lineWidth * 0.6).decompose(stroke.position, stroke.quaternion, stroke.scale);
       // In the cancel zone: the turn ring, light grey and still, with the "x" below it.
       const cancel = !path;
       if (cancel) turnRing.show(hero, dt, { tint: A.cancelColor, still: true });

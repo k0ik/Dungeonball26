@@ -23,6 +23,7 @@ import rollingBrute from './sounds/rolling-brute.wav?inline';
 // Recorded sounds: name -> its variants. They replace any synth of that name.
 const SAMPLES = {
   ball: [click1, click2, click3], // two balls meeting
+  hit: [click1, click2, click3], // your ball hitting an enemy (and a Jekyll's attack), for now
   wall: [wall1, wall2, wall3], // any ball hitting a wall
   goop: [goop1, goop2, goop3], // a Sticky Icky heaving along
 };

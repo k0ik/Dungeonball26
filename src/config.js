@@ -633,6 +633,10 @@ export const CONFIG = {
     // The mockup's walls stand a bit taller than the ball; kept lower here so a
     // ball just behind a wall stays visible. Raise toward 0.8 for the mockup look.
     wallHeight: 0.55,
+    // Past the level's edge, rings of wall-top brickwork, each a tile wide and
+    // darker than the last by this factor, so the level fades into the dark.
+    borderRings: 8,
+    borderFade: 0.78,
     heroFinish: 'ivory', // your ball: 'ivory' (a cue ball) or 'silver' (the old chrome)
     // Basic enemies wear a simple helmet: a grey cap (the top of a sphere a
     // little bigger than the ball) with a darker rim, rocked back away from

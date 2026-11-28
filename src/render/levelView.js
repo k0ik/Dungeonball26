@@ -196,6 +196,37 @@ function upward([a, b, c]) {
  * Half-walls: low blocks, one course of stone high (half a wall), coloured
  * and lit like the walls. A side only where the neighbour isn't solid.
  */
+// The surround's own material: the wall tops' stonework and light pools,
+// without the see-through fade (it never stands between you and the camera).
+const borderMaterial = litByPools(stoneSurface(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), 'wall'));
+
+/**
+ * The dungeon goes on past the level: rings of wall-top brickwork round its
+ * outline, each a tile wide and a step darker than the one inside it
+ * (render.borderRings, borderFade), so the level fades into the dark
+ * instead of stopping at a hard edge over black.
+ */
+function addBorderRings(group, level, h) {
+  const R = CONFIG.render;
+  const pos = [];
+  const col = [];
+  const top = new THREE.Color(C.wallTop);
+  const c = new THREE.Color();
+  const W = level.width;
+  const H = level.height;
+  const quad = (x0, z0, x1, z1) => pushQuad(pos, col, [x0, h, z1], [x1, h, z1], [x1, h, z0], [x0, h, z0], c);
+  for (let k = 1; k <= R.borderRings; k++) {
+    c.copy(top).multiplyScalar(R.borderFade ** k);
+    const i = k - 1; // the ring inside this one reaches this far out
+    quad(-k, -k, W + k, -i); // north
+    quad(-k, H + i, W + k, H + k); // south
+    quad(-k, -i, -i, H + i); // west
+    quad(W + i, -i, W + k, H + i); // east
+  }
+  const mesh = meshFrom(pos, col, borderMaterial);
+  group.add(mesh);
+}
+
 function addHalfWalls(group, level) {
   const h = CONFIG.render.wallHeight * CONFIG.render.halfWallShare;
   if (level.geometry) {
@@ -279,6 +310,7 @@ function slopeDecal(kind, col, row) {
 export function buildLevelView(level) {
   const group = new THREE.Group();
   const h = CONFIG.render.wallHeight;
+  addBorderRings(group, level, h);
 
   // Floor: one merged mesh, checkered by vertex colour. Walls get floor under them
   // too so there are no holes at the level edges.

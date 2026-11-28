@@ -741,6 +741,12 @@ export const CONFIG = {
     hitCount: 2.2,
     impactFlash: 1.6,
     impactFlashSeconds: 0.2,
+    // Splats: paint-like splatters on the floor in the ball's own colour,
+    // staying for the level (the oldest go past maxSplats per shape).
+    maxSplats: 120,
+    splatHitSize: 0.7, // tiles across, a hit
+    splatKillSize: 1.5, // a kill (plus a streak the way it was knocked)
+    splatOpacity: 0.85,
     hitStopHit: 0.035, // seconds the action freezes on a hit that does damage (a kill freezes longer)
     dustColor: 0xb8aa98,
     sparkColor: 0xffe2a0,

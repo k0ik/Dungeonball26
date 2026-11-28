@@ -174,9 +174,14 @@ export function createObjectsView(scene) {
       v.body.material.map = staveTexture(true);
       v.body.material.color.multiplyScalar(0.78);
       v.body.material.needsUpdate = true;
+      // The lid knocked half off: tipped steeply, slid toward one side and
+      // hanging over the rim, so a cracked barrel reads from above.
       v.lid.material.color.multiplyScalar(0.7);
-      v.lid.rotation.set(0.22, 0, 0.12);
-      v.lid.position.y -= 0.03;
+      const t = Math.random() * Math.PI * 2;
+      v.lid.rotation.set(Math.cos(t) * 0.55, Math.random() * Math.PI, Math.sin(t) * 0.55);
+      v.lid.position.x += Math.sin(t) * 0.1;
+      v.lid.position.z -= Math.cos(t) * 0.1;
+      v.lid.position.y += 0.03;
       // Lean in a random direction, pivoting at the base.
       const a = Math.random() * Math.PI * 2;
       v.group.rotation.set(Math.cos(a) * 0.1, 0, Math.sin(a) * 0.1);

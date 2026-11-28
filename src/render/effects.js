@@ -180,6 +180,97 @@ export function createEffects(scene) {
     return { sp, age: 0, size: 0 };
   });
   let nextFlash = 0;
+
+  // Splats (design doc: Splats): paint-like splatters on the floor in the
+  // ball's own colour, left by hits and kills, staying for the level. Four
+  // shapes drawn white in one texture (2×2), tinted per splat.
+  const splatTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const g = c.getContext('2d');
+    let seed = 17;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    g.fillStyle = '#fff';
+    const blob = (x, y, r) => {
+      g.beginPath();
+      for (let i = 0; i <= 20; i++) {
+        const a = (i / 20) * Math.PI * 2;
+        const rr = r * (0.8 + rnd() * 0.35);
+        g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+      }
+      g.fill();
+    };
+    for (let k = 0; k < 4; k++) {
+      const cx = (k % 2) * 128 + 64;
+      const cy = Math.floor(k / 2) * 128 + 64;
+      const streak = k === 3; // the last one is a streak, for a kill's direction
+      if (streak) {
+        // Thrown along +x: a fat head tapering into a tail, with droplets ahead.
+        g.beginPath();
+        g.moveTo(cx - 50, cy);
+        g.quadraticCurveTo(cx - 10, cy - 16, cx + 26, cy - 10);
+        g.quadraticCurveTo(cx + 40, cy, cx + 26, cy + 10);
+        g.quadraticCurveTo(cx - 10, cy + 16, cx - 50, cy);
+        g.fill();
+        for (let i = 0; i < 6; i++) blob(cx + 34 + i * 4 + rnd() * 4, cy + (rnd() - 0.5) * 16, 2 + rnd() * 3);
+      } else {
+        blob(cx, cy, 26 + k * 4);
+        // Arms flung out, ending in droplets.
+        const arms = 6 + k * 2;
+        for (let i = 0; i < arms; i++) {
+          const a = rnd() * Math.PI * 2;
+          const len = 30 + rnd() * 26;
+          g.beginPath();
+          g.moveTo(cx + Math.cos(a + 0.18) * 20, cy + Math.sin(a + 0.18) * 20);
+          g.lineTo(cx + Math.cos(a) * len, cy + Math.sin(a) * len);
+          g.lineTo(cx + Math.cos(a - 0.18) * 20, cy + Math.sin(a - 0.18) * 20);
+          g.fill();
+          blob(cx + Math.cos(a) * (len + 5), cy + Math.sin(a) * (len + 5), 2 + rnd() * 4);
+        }
+      }
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+  const splatGeos = [0, 1, 2, 3].map((k) => {
+    const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    const u0 = (k % 2) * 0.5;
+    const v0 = 0.5 - Math.floor(k / 2) * 0.5; // canvas y runs down, uv v up
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * 0.5, v0 + uv.getY(i) * 0.5);
+    return geo;
+  });
+  const splatMat = new THREE.MeshBasicMaterial({ map: splatTex, transparent: true, opacity: E.splatOpacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 });
+  const splatMeshes = splatGeos.map((geo) => {
+    const m = new THREE.InstancedMesh(geo, splatMat, E.maxSplats);
+    m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(E.maxSplats * 3), 3);
+    m.count = 0;
+    m.frustumCulled = false;
+    m.renderOrder = 1;
+    root.add(m);
+    return m;
+  });
+  const splatNext = [0, 0, 0, 0];
+  const splatM = new THREE.Matrix4();
+  const splatQ = new THREE.Quaternion();
+  const splatP = new THREE.Vector3();
+  const splatS = new THREE.Vector3();
+  const splatUp = new THREE.Vector3(0, 1, 0);
+  /** A splat of shape `k` (3 is the streak) at (x, z), `size` tiles across, turned to `angle`. */
+  function addSplat(k, x, z, size, angle, color) {
+    const m = splatMeshes[k];
+    const i = splatNext[k];
+    splatNext[k] = (i + 1) % E.maxSplats;
+    m.count = Math.max(m.count, i + 1);
+    splatP.set(x, 0.006 + 0.0004 * i / E.maxSplats, z); // a hair apart, so overlaps don't flicker
+    splatQ.setFromAxisAngle(splatUp, angle);
+    splatS.set(size * (k === 3 ? 2 : 1), 1, size);
+    m.setMatrixAt(i, splatM.compose(splatP, splatQ, splatS));
+    m.setColorAt(i, colorOf(color));
+    m.instanceMatrix.needsUpdate = true;
+    m.instanceColor.needsUpdate = true;
+  }
   const bolts = []; // Wizard's Staff lightning: { line, age }
   const daggers = []; // Rogue's Dagger: { mesh, x, z, target, t, seconds }
   // A dagger: a steel blade along +z with a dark hilt.
@@ -318,6 +409,26 @@ export function createEffects(scene) {
       fan(glow, x, 0.3, z, nz, -nx, n / 2, { color: E.sparkColor, speed: [2, 5 + 4 * k], life: [0.18, 0.4], size: [0.03 * S, 0.06 * S], cone: 0.7 });
       if (color != null) burst(glow, x, 0.3, z, Math.round((4 + 6 * k) * E.hitCount), { color, speed: [0.8, 3], up: [0.4, 1.8], life: [0.3, 0.6], size: [0.06 * S, 0.11 * S], gravity: 3, alpha: 0.95 });
     },
+    /**
+     * A splat on the floor: a ball of `color` was hit at (x, z), knocked
+     * along (dx, dz). `big` for a kill: a large splat and a streak flung the
+     * way it was going. `onFloor(x, z)` says whether there's floor there
+     * (no splats over pits, lava or walls).
+     */
+    splat(x, z, dx, dz, color, big, onFloor = () => true) {
+      if (!onFloor(x, z)) return;
+      const len = Math.hypot(dx, dz);
+      const a = len > 1e-6 ? Math.atan2(-dz, dx) : Math.random() * Math.PI * 2;
+      const size = big ? E.splatKillSize : E.splatHitSize;
+      addSplat(Math.floor(Math.random() * 3), x, z, size * (0.85 + Math.random() * 0.3), Math.random() * Math.PI * 2, color);
+      if (big && len > 1e-6) {
+        const ux = dx / len;
+        const uz = dz / len;
+        const sx = x + ux * size * 0.9;
+        const sz = z + uz * size * 0.9;
+        if (onFloor(sx, sz)) addSplat(3, sx, sz, size * 0.7, a, color);
+      }
+    },
     /** An enemy died at (x, z): a burst in its colour and a ring of sparkles. */
     kill(x, z, color) {
       burst(glow, x, 0.3, z, 22, { color, speed: [1.2, 3.5], up: [0.6, 2.4], life: [0.35, 0.75], size: [0.07, 0.14], gravity: 5, alpha: 0.95 });
@@ -426,6 +537,8 @@ export function createEffects(scene) {
       for (const d of daggers) root.remove(d.mesh);
       daggers.length = 0;
       for (const f of flashes) f.sp.visible = false;
+      for (const m of splatMeshes) m.count = 0;
+      splatNext.fill(0);
       glow.clear();
       soft.clear();
       debris.length = 0;

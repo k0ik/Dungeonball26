@@ -18,7 +18,7 @@
 
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
-import { parseLevel, tileCenter, tileAt } from './level.js';
+import { parseLevel, tileCenter, tileAt, isHazard } from './level.js';
 import { freeSpawn } from './spawn.js';
 import { createWorld, createBall, stepWorld, isAtRest, speedOf, overlapsSolid, applyBumperKicks, applyRubberRebound, lineClear } from './physics.js';
 import { predictKill } from './killPredict.js';
@@ -96,6 +96,11 @@ export function createGame(container, levels, startIndex = 0) {
   const combat = createCombat();
   const objectsView = createObjectsView(scene);
   const effects = createEffects(scene);
+  /** Plain floor at (x, z): no pit, lava or wall (where a splat can land). */
+  const onFloor = (x, z) => {
+    const t = tileAt(level, Math.floor(x), Math.floor(z));
+    return t !== 'wall' && t !== 'half' && !isHazard(t);
+  };
   const enemyColor = (b) => (b.type && CONFIG.enemy.types[b.type]?.color) ?? CONFIG.colors.enemy;
   const iceView = createIceView(scene);
   let ice = createIce(); // Ice balls' puddles (src/ice.js)
@@ -1429,6 +1434,7 @@ export function createGame(container, levels, startIndex = 0) {
         if (o.amount) floatAt(o.target, `-${o.amount}`, o.type === 'combo' ? 'combo' : ''); // (a golem's split does no damage)
         if (o.amount && o.target.hp > 0) enemyViews.get(o.target)?.ouch(CONFIG.render.enemyOuchSeconds); // >.<
         if (o.amount) hitStop(CONFIG.effects.hitStopHit); // a beat on the impact (hitStop keeps the longest)
+        if (o.amount && o.target.hp > 0) effects.splat(o.target.x, o.target.z, o.target.vx, o.target.vz, enemyColor(o.target), false, onFloor);
         if (o.type === 'hit' && state.phase === 'shot' && state.shotRec) {
           // Trick shots: Double Tap (two quick hits, the second kills) and
           // Boomerang (it bounced off another enemy since your last hit).
@@ -1503,6 +1509,7 @@ export function createGame(container, levels, startIndex = 0) {
         if (!o.fell) {
           enemyViews.get(o.target)?.die();
           effects.kill(o.target.x, o.target.z, enemyColor(o.target));
+          effects.splat(o.target.x, o.target.z, o.target.vx, o.target.vz, enemyColor(o.target), true, onFloor);
         }
         hitStop(CONFIG.effects.hitStopKill);
         overlay.removeBar(o.target);
@@ -1553,6 +1560,7 @@ export function createGame(container, levels, startIndex = 0) {
         const K = CONFIG.camera;
         rig.shake(o.event ? Math.min(1, K.shakeHit * (0.6 + (o.event.speed ?? 0) / 8)) : K.shakeBlast);
         heroView.flash();
+        effects.splat(hero.x, hero.z, hero.vx, hero.vz, CONFIG.effects.metalColor, false, onFloor); // ivory, like your chips
         state.ouch = CONFIG.render.heroOuchSeconds;
         floatAt(hero, `-${o.amount}`, 'hurt');
         // Hit by an enemy, you used to lose a share of your gold, part of it

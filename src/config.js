@@ -634,9 +634,10 @@ export const CONFIG = {
     // ball just behind a wall stays visible. Raise toward 0.8 for the mockup look.
     wallHeight: 0.55,
     // Past the level's edge, rings of wall-top brickwork, each a tile wide and
-    // darker than the last by this factor, so the level fades into the dark.
-    borderRings: 8,
-    borderFade: 0.78,
+    // darker than the last by this factor, until they're black, meeting the
+    // black beyond (colors.background) with no horizon.
+    borderRings: 24,
+    borderFade: 0.8,
     heroFinish: 'ivory', // your ball: 'ivory' (a cue ball) or 'silver' (the old chrome)
     // Basic enemies wear a simple helmet: a grey cap (the top of a sphere a
     // little bigger than the ball) with a darker rim, rocked back away from
@@ -772,7 +773,7 @@ export const CONFIG = {
   },
 
   colors: {
-    background: 0x2e2b2a, // warm dark
+    background: 0x000000, // black, where the rings round the level fade to (it was a warm dark grey, which showed a horizon past them)
     floorA: 0x45474a, // darkened from 0x55575a so half-wall tops stand out from it
     floorB: 0x45474a, // same as floorA: the mockup floor has no checker
     wallTop: 0x8a8c91, // darkened from 0xb5b8be with the higher-contrast lighting

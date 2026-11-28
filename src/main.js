@@ -5,12 +5,7 @@ import oneKey from './levels/one-key.txt?raw';
 import warrens from './levels/warrens.txt?raw';
 import crawlspace from './levels/crawlspace.txt?raw';
 import gauntlet02 from './levels/gauntlet02.txt?raw';
-import pitfalls from './levels/pitfalls.txt?raw';
-import roomRaider from './levels/room-raider.txt?raw';
-import facilities from './levels/facilities.txt?raw';
 import theOnion from './levels/the-onion.txt?raw';
-import arena from './levels/arena.txt?raw';
-import barracks from './levels/barracks.txt?raw';
 import billiards from './levels/billiards.txt?raw';
 import babyBilliards from './levels/baby-billiards.txt?raw';
 import barrelRun from './levels/barrel-run.txt?raw';
@@ -20,14 +15,9 @@ import tut01 from './levels/tut01.txt?raw';
 import floorIsLava from './levels/floor-is-lava.txt?raw';
 import enemytester01 from './levels/enemytester01.txt?raw';
 import castleClaude from './levels/castle-claude.txt?raw';
-import depot from './levels/depot.txt?raw';
 import hazardousMaterials from './levels/hazardous-materials.txt?raw';
 import lavaPark from './levels/lava-park.txt?raw';
-import simplex from './levels/simplex.txt?raw';
 import icky from './levels/icky.txt?raw';
-import chambers from './levels/chambers.txt?raw';
-import bobsled from './levels/bobsled.txt?raw';
-import locksNKeys from './levels/locks-n-keys.txt?raw';
 
 // The run, in order (design doc: "Levels"). Levels 4 and 5 arrive in M8.
 const LEVELS = [
@@ -46,22 +36,12 @@ const LEVELS = [
   { id: 'warrens', name: 'Warrens', text: warrens },
   { id: 'gauntlet02', name: 'The Gauntlet', text: gauntlet02 },
   { id: 'enemytester01', name: 'The Hallway', text: enemytester01 },
-  { id: 'room-raider', name: 'Room Raider', text: roomRaider },
-  { id: 'arena', name: 'Arena', text: arena },
   { id: 'the-onion', name: 'The Onion', text: theOnion },
-  { id: 'facilities', name: 'Facilities', text: facilities },
-  { id: 'pitfalls', name: 'Pitfalls', text: pitfalls, message: 'Knock enemies into the pits and lava. Divots pull, bumps push.' },
-  { id: 'barracks', name: 'Barracks', text: barracks }, // work in progress
   { id: 'crawlspace', name: 'Crawlspace', text: crawlspace },
   { id: 'castle-claude', name: 'Castle Claude', text: castleClaude },
-  { id: 'depot', name: 'Depot', text: depot },
   { id: 'hazardous-materials', name: 'Hazardous Materials', text: hazardousMaterials },
   { id: 'lava-park', name: 'Lava Park', text: lavaPark },
-  { id: 'simplex', name: 'Simplex', text: simplex },
   { id: 'icky', name: 'Icky', text: icky },
-  { id: 'chambers', name: 'Chambers', text: chambers },
-  { id: 'bobsled', name: 'Bobsled', text: bobsled },
-  { id: 'locks-n-keys', name: 'Locks n Keys', text: locksNKeys },
 ];
 
 // Start on a level with the URL hash, e.g. #one-key.

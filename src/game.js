@@ -68,11 +68,11 @@ export function createGame(container, levels, startIndex = 0) {
 
   const rig = createCameraRig();
   // The camera you see through: high, looking up the table; optionally pushed
-  // in behind your ball during your shots (camera.chase, off for now; C
-  // toggles it; never under reduce motion).
+  // in behind your ball during your shots (camera.chase, off for now; never
+  // under reduce motion).
   const viewCam = createViewCam();
   const overlay = createOverlay(container, viewCam.camera);
-  let chaseOn = CONFIG.camera.chase && !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const chaseOn = CONFIG.camera.chase && !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
   // The kill cam's frame: a vignette and letterbox bars, shown while the cut is on (CSS, .kill-cut).
   const cutFrame = document.createElement('div');
   cutFrame.className = 'cut-frame';
@@ -794,7 +794,10 @@ export function createGame(container, levels, startIndex = 0) {
     for (const ev of world.events) {
       if (ev.type !== 'fall') continue;
       const b = ev.ball;
-      sfx.play('down', 0.5, { pitch: 1.4 });
+      // A fall: the usual drop, but your skull's is a soft thud, not the
+      // knockout's sting again (it already died: it didn't die twice).
+      if (b === hero && hero.inert) sfx.play('blocked', 0.4, { pitch: 0.6 });
+      else sfx.play('down', 0.5, { pitch: 1.4 });
       if (b === hero) {
         heroView.fall();
         state.fellIn = true;
@@ -1846,10 +1849,6 @@ export function createGame(container, levels, startIndex = 0) {
       aimPx.x = aimPx.pressX + vx * Math.cos(a) - vy * Math.sin(a);
       aimPx.y = aimPx.pressY + vx * Math.sin(a) + vy * Math.cos(a);
       pointAt(groundPlane, aimPx.x, aimPx.y, state.pointer, aimCamera);
-    }
-    if (e.key === 'c' || e.key === 'C') {
-      chaseOn = !chaseOn; // stands in for a setting until there's a settings panel
-      hud.banner(chaseOn ? 'Push-in on' : 'Push-in off', '', 0.9);
     }
     if (e.key === 'r' && state.phase === 'aim' && !state.aiming) respawn();
     if (e.key === 'n') skipLevel();

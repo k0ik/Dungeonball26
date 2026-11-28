@@ -89,10 +89,21 @@ export function createEnemyView(ball) {
       group.add(blob);
     }
   }
-  // A basic enemy wears a helmet (render.helmet): its shape cue.
+  // A basic enemy is a goblin (design doc: Goblins): a floppy felt hat that
+  // stays upright on top while the ball rolls under it, and one floating fist
+  // beside it. The hat flies off when it dies (as a helmet would).
   let helmet = null;
   let helmetFly = null; // once it pops off: { vx, vy, vz, spin, t }
-  if (!ball.type && CONFIG.render.helmet && ball.hp >= 2) {
+  let hat = null;
+  let fist = null;
+  if (!ball.type && CONFIG.render.goblin) {
+    hat = goblinHat(r);
+    helmet = hat; // flies off on death like the helmet
+    group.add(hat);
+    fist = goblinFist(r, color);
+    group.add(fist);
+  }
+  if (!ball.type && CONFIG.render.helmet && ball.hp >= 2 && !hat) {
     const R = CONFIG.render;
     const hr = r * R.helmetScale;
     const cap = new THREE.SphereGeometry(hr, 28, 10, 0, Math.PI * 2, 0, R.helmetCover);
@@ -118,7 +129,7 @@ export function createEnemyView(ball) {
   const faceAt = new THREE.Vector3();
   let helmetPlaced = false;
   function rockHelmet(dt) {
-    if (!helmet || helmetFly || !face) return;
+    if (!helmet || helmetFly || !face || helmet === hat) return;
     const R = CONFIG.render;
     // The face's direction from the ball's centre: the helmet tips the other
     // way, as far as it takes to keep helmetClear between the face's middle
@@ -142,6 +153,37 @@ export function createEnemyView(ball) {
     group.parent.attach(helmet);
     const a = Math.random() * Math.PI * 2;
     helmetFly = { vx: Math.cos(a) * 1.2, vy: 3.2, vz: Math.sin(a) * 1.2, spin: 9 + Math.random() * 5, axis: new THREE.Vector3(Math.sin(a), 0, -Math.cos(a)), t: 0 };
+  }
+  // The hat leans back against the way the ball is going (on a spring), so
+  // it wobbles when the ball starts, stops or bounces.
+  const hatTilt = { x: 0, z: 0, vx: 0, vz: 0 };
+  function wobbleHat(dt) {
+    if (dt <= 0) return;
+    const G = CONFIG.render.goblin;
+    const tx = THREE.MathUtils.clamp(-ball.vz * G.hatLean, -0.35, 0.35); // about x: back from motion along z
+    const tz = THREE.MathUtils.clamp(ball.vx * G.hatLean, -0.35, 0.35); // about z: back from motion along x
+    for (const [k, v, t] of [['x', 'vx', tx], ['z', 'vz', tz]]) {
+      hatTilt[v] += ((t - hatTilt[k]) * G.hatSpring - hatTilt[v] * G.hatDamp) * dt;
+      hatTilt[k] += hatTilt[v] * dt;
+    }
+    hat.rotation.set(G.hatForward + hatTilt.x, 0, hatTilt.z);
+  }
+  // The fist floats at its side, bobbing; shakes when angry; drops when
+  // hurt; trails behind when the ball moves.
+  let fistT = Math.random() * 10;
+  const fistAt = new THREE.Vector3();
+  function moveFist(dt) {
+    const G = CONFIG.render.goblin;
+    fistT += dt;
+    const hurt = ouchLeft > 0 && ouchLeft < Infinity;
+    const shake = angry && !hurt ? Math.sin(fistT * 22) * 0.035 : 0;
+    fistAt.set(
+      r * G.fistOut - THREE.MathUtils.clamp(ball.vx * 0.03, -0.15, 0.15),
+      r * G.fistUp + Math.sin(fistT * 2.4) * 0.025 + (angry && !hurt ? 0.07 : 0) - (hurt ? 0.1 : 0) + shake,
+      r * 0.35 - THREE.MathUtils.clamp(ball.vz * 0.03, -0.15, 0.15),
+    );
+    fist.position.lerp(fistAt, 1 - Math.exp(-14 * dt));
+    fist.rotation.z = (angry ? -0.5 : -0.2) + shake * 4;
   }
   let ouchLeft = 0; // seconds left on the ouch face
   function showFace(tex) {
@@ -168,7 +210,9 @@ export function createEnemyView(ball) {
       rollFace?.(ball, ball.look, dt);
       // Down to its last HP: the helmet is knocked off, so you can tell at a
       // glance it goes down to one more hit.
-      if (helmet && !helmetFly && ball.hp <= 1 && ball.hp > 0 && dying < 0) popHelmet();
+      if (helmet && helmet !== hat && !helmetFly && ball.hp <= 1 && ball.hp > 0 && dying < 0) popHelmet();
+      if (hat && !helmetFly && hat.parent === group) wobbleHat(dt);
+      if (fist && dying < 0) moveFist(dt);
       rockHelmet(dt);
       if (ouchLeft > 0 && (ouchLeft -= dt) <= 0) showFace(angry ? angryFace() : calmFace());
       if (ball.type === 'gold' && dying < 0) {
@@ -321,3 +365,73 @@ export function createEnemyView(ball) {
     },
   };
 }
+
+/** A goblin's floppy felt hat: a drooping brim and a cone whose tip flops over. */
+function goblinHat(r) {
+  const G = CONFIG.render.goblin;
+  const hr = r * 0.9;
+  const h = r * 1.5;
+  const pts = [
+    new THREE.Vector2(hr * 1.35, -0.03),
+    new THREE.Vector2(hr * 1.28, 0.02),
+    new THREE.Vector2(hr * 1.0, 0.05),
+    new THREE.Vector2(hr * 0.9, 0.12),
+  ];
+  for (let i = 1; i <= 8; i++) {
+    const t = i / 8;
+    pts.push(new THREE.Vector2(hr * 0.9 * (1 - t) ** 1.15 + 0.01, 0.12 + (h - 0.12) * t));
+  }
+  const geo = new THREE.LatheGeometry(pts, 24);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    let x = pos.getX(i);
+    let y = pos.getY(i);
+    const z = pos.getZ(i);
+    const rad = Math.hypot(x, z);
+    // The brim droops at its edge...
+    if (y < 0.1 && rad > hr) y -= (rad - hr) * 0.45;
+    // ...and the cone's top flops over to one side.
+    const t = Math.max(0, (y - 0.15) / (h - 0.15));
+    x += G.hatFlop * h * t * t;
+    y -= G.hatFlop * 0.55 * h * t * t * t;
+    pos.setXYZ(i, x, y, z);
+  }
+  geo.computeVertexNormals();
+  const body = new THREE.Group();
+  const felt = new THREE.Mesh(geo, toonMaterial(G.hatColor, { side: THREE.DoubleSide }));
+  const hull = new THREE.Mesh(geo, outlineHullMaterial);
+  hull.scale.setScalar(1.05);
+  const band = new THREE.Mesh(new THREE.TorusGeometry(hr * 0.86, 0.025, 6, 24).rotateX(Math.PI / 2), toonMaterial(new THREE.Color(G.hatColor).multiplyScalar(0.6)));
+  band.position.y = 0.11;
+  body.add(hull, felt, band);
+  body.position.y = r * G.hatSeat;
+  // On a pivot at the ball's centre, tipped back: the camera looks down
+  // steeply, so a hat straight up on top would hide the face under its brim;
+  // tipped back it sits above the face as seen, as in the art.
+  const hat = new THREE.Group();
+  hat.position.y = r;
+  hat.rotation.x = G.hatForward;
+  hat.add(body);
+  return hat;
+}
+
+/** A goblin's fist: a round mitten with a thumb, floating at its side. */
+function goblinFist(r, color) {
+  const skin = toonMaterial(new THREE.Color(color).multiplyScalar(0.92));
+  const fist = new THREE.Group();
+  const s = r * 0.4;
+  const ball = new THREE.SphereGeometry(s, 16, 12);
+  const hand = new THREE.Mesh(ball, skin);
+  hand.scale.set(1.1, 0.95, 1);
+  const hull = new THREE.Mesh(ball, outlineHullMaterial);
+  hull.scale.set(1.1 * 1.12, 0.95 * 1.12, 1.12);
+  const thumb = new THREE.Mesh(new THREE.SphereGeometry(s * 0.42, 10, 8), skin);
+  thumb.position.set(-s * 0.55, s * 0.5, s * 0.55);
+  const thumbHull = new THREE.Mesh(thumb.geometry, outlineHullMaterial);
+  thumbHull.position.copy(thumb.position);
+  thumbHull.scale.setScalar(1.18);
+  fist.add(hull, thumbHull, hand, thumb);
+  fist.position.set(r * CONFIG.render.goblin.fistOut, r * CONFIG.render.goblin.fistUp, r * 0.35);
+  return fist;
+}
+

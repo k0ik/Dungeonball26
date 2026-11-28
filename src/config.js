@@ -147,7 +147,7 @@ export const CONFIG = {
         friction: 3, // of normal friction, once it's knocked out of its creep: it soon stops
         patrolRadius: 1.5, // tiles (half a basic enemy's): it doesn't get far in a move
         crawlMax: 3, // tiles at most it creeps in one move, attacking included (it may stop short of you)
-        color: 0x8fbf3a, // sickly green, with drips of goop as its shape cue
+        color: 0x2fb7a8, // teal goop (it was sickly green, now the goblins' colour), with drips of goop as its shape cue
         goopDrag: 6, // tiles/s² of extra deceleration while a ball is on goop (normal friction is ~1.3)
         puddleMoves: 1, // goop lasts the move it's laid in and this many more, like ice
       },
@@ -190,7 +190,7 @@ export const CONFIG = {
         // Passive until hurt; then enraged: on the next enemy move it lunges
         // at the nearest ball it can see (you or another enemy) and its hit
         // costs that ball 1 HP. Then it calms down until hurt again.
-        color: 0x8fc49a, // calm: sage green
+        color: 0xe8b8a0, // calm: pale peach (it was sage green, too near the goblins)
         enragedColor: 0x6b1f4f, // enraged: dark plum...
         enragedScale: 1.12, // ...and visibly swollen (a shape cue as well as colour)
       },
@@ -643,6 +643,20 @@ export const CONFIG = {
     // the face (following it as it looks around, and to the kill cam), so
     // the two never fight. It pops off and tumbles away when the enemy dies.
     helmet: false, // hidden for now: from the top-down views their orientation looks silly
+    // Basic enemies are goblins (green, colors.enemy): a floppy felt hat that
+    // stays upright while the ball rolls under it, and a floating fist.
+    goblin: {
+      hatColor: 0x6e4526, // brown felt
+      hatSeat: 0.72, // the brim's distance out from the ball's centre, in radii
+      hatForward: -0.8, // radians: tipped back, so it sits above the face as the camera sees it
+      hatFlop: 0.6, // how far the tip flops over, as a share of the cone's height
+      hatLean: 0.06, // radians of lean per tile/s of speed (back from the motion)
+      hatSpring: 90, // the lean's spring...
+      hatDamp: 9, // ...and damping (it wobbles a little, then settles)
+      fistOut: 1.35, // the fist's place: this many radii out to the right...
+      fistUp: 0.6, // ...and up
+      labelLift: 0.32, // tiles: its HP bar and "!" sit this much higher, clear of the hat
+    },
     helmetColor: 0x5f646d, // steel grey (lighter greys read beige under the torch)
     helmetRimColor: 0x3b3f46,
     helmetScale: 1.1, // of the ball's radius
@@ -799,7 +813,7 @@ export const CONFIG = {
     exit: 0x5fd08a,
     exitBeam: 0xffd27a, // the golden glow your ball is drawn up into at the exit
     exitSpark: 0xfff1b8, // the sparkles swirling up around it
-    enemy: 0xc8005f, // mockup magenta
+    enemy: 0x5fa83a, // goblin green (it was the mockup's magenta, 0xc8005f)
     enemyFace: 0x111111,
     hpFill: 0xe8336f,
     hpTrack: 0x2a2b2e,

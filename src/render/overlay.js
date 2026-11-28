@@ -70,7 +70,10 @@ export function createOverlay(container, camera) {
     side.setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(ball.radius);
     const e = toScreen(ball.x + side.x, ball.radius + side.y, ball.z + side.z);
     const radiusPx = Math.hypot(e.left - c.left, e.top - c.top);
-    return { left: c.left, top: c.top - radiusPx * (1 + tiles / ball.radius) };
+    // A goblin's hat stands above its ball: labels clear that too.
+    const G = CONFIG.render.goblin;
+    const extra = G && ball.kind === 'enemy' && !ball.type ? G.labelLift : 0;
+    return { left: c.left, top: c.top - radiusPx * (1 + (tiles + extra) / ball.radius) };
   }
 
   function placeAt(el, left, top) {

@@ -22,7 +22,9 @@ import shield from './sounds/shield.wav?inline';
 import swordBreak from './sounds/sword-break.wav?inline';
 import swordPickup from './sounds/sword-pickup.wav?inline';
 import swordKill from './sounds/sword-kill-01.wav?inline';
-import rolling1 from './sounds/rolling1.wav?inline';
+// (rolling1, in src/sounds, is set aside for now: trying rolling2.)
+import rolling2 from './sounds/rolling2.wav?inline';
+import potion1 from './sounds/potion1.wav?inline';
 import rollingBrute from './sounds/rolling-brute.wav?inline';
 
 const CLACKS = [clack1, clack2, clack3, clack4, clack5];
@@ -33,6 +35,7 @@ const SAMPLES = {
   wall: CLACKS, // any ball hitting a wall (trying the clacks; wall1 to 3 were first)
   hurt: CLACKS, // an enemy hitting you (trying the clacks; it was a synthesized thud)
   goop: [goop1, goop2, goop3], // a Sticky Icky heaving along
+  potion: [potion1], // picking up (and so drinking) a potion, or buying health
   dodge: [dodge], // Tap Shoes: an enemy passes through you
   shieldBlock: [shield], // your shield takes a hit
   swordBreak: [swordBreak], // your sword breaks as its shot ends
@@ -41,7 +44,7 @@ const SAMPLES = {
 };
 // Rolling loops: name -> file.
 const LOOPS = {
-  roll: rolling1,
+  roll: rolling2,
   rollBrute: rollingBrute, // Brutes
 };
 

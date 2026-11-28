@@ -1134,7 +1134,7 @@ export function createGame(container, levels, startIndex = 0) {
         state.gold -= it.price;
         if (it.heal) hero.hp = Math.min(hero.maxHp, hero.hp + heal(it));
         else collect({ kind: it.id }, hero, state);
-        sfx.play(it.id === 'sword' ? 'swordPickup' : 'gear', 0.8);
+        sfx.play(it.heal ? 'potion' : it.id === 'sword' ? 'swordPickup' : 'gear', 0.8);
         shop.update(model());
       },
       leave() {

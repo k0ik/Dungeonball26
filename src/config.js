@@ -648,11 +648,13 @@ export const CONFIG = {
     goblin: {
       hatColor: 0x6e4526, // brown felt
       hatSeat: 0.72, // the brim's distance out from the ball's centre, in radii
-      hatForward: -0.8, // radians: tipped back, so it sits above the face as the camera sees it
+      hatForward: -1.0, // radians: tipped back, so it sits above the face as the camera sees it
       hatFlop: 0.6, // how far the tip flops over, as a share of the cone's height
       hatLean: 0.06, // radians of lean per tile/s of speed (back from the motion)
       hatSpring: 90, // the lean's spring...
       hatDamp: 9, // ...and damping (it wobbles a little, then settles)
+      hatLook: 0.3, // radians the hat tilts toward a full look (with the face)
+      hatLookTurn: 0.45, // radians it turns toward a look to the side
       fistOut: 1.35, // the fist's place: this many radii out to the right...
       fistUp: 0.6, // ...and up
       labelLift: 0.32, // tiles: its HP bar and "!" sit this much higher, clear of the hat

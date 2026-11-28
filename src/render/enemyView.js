@@ -155,18 +155,31 @@ export function createEnemyView(ball) {
     helmetFly = { vx: Math.cos(a) * 1.2, vy: 3.2, vz: Math.sin(a) * 1.2, spin: 9 + Math.random() * 5, axis: new THREE.Vector3(Math.sin(a), 0, -Math.cos(a)), t: 0 };
   }
   // The hat leans back against the way the ball is going (on a spring), so
-  // it wobbles when the ball starts, stops or bounces.
-  const hatTilt = { x: 0, z: 0, vx: 0, vz: 0 };
+  // it wobbles when the ball starts, stops or bounces; and it follows the
+  // face's gaze (ball.look), tilting and turning toward it like a head.
+  const hatTilt = { x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0 };
   function wobbleHat(dt) {
     if (dt <= 0) return;
     const G = CONFIG.render.goblin;
-    const tx = THREE.MathUtils.clamp(-ball.vz * G.hatLean, -0.35, 0.35); // about x: back from motion along z
-    const tz = THREE.MathUtils.clamp(ball.vx * G.hatLean, -0.35, 0.35); // about z: back from motion along x
-    for (const [k, v, t] of [['x', 'vx', tx], ['z', 'vz', tz]]) {
+    // Where it looks, on the ground (screen right is +x, screen up is -z).
+    const L = ball.look;
+    let lx = 0;
+    let lz = 0;
+    if (L && L.amount > 0) {
+      const gx = L.sx ?? L.x;
+      const gz = L.sy != null ? -L.sy : L.z;
+      const len = Math.hypot(gx, gz) || 1;
+      lx = (gx / len) * Math.min(1, L.amount);
+      lz = (gz / len) * Math.min(1, L.amount);
+    }
+    const tx = THREE.MathUtils.clamp(-ball.vz * G.hatLean, -0.35, 0.35) + lz * G.hatLook; // about x: back from motion along z; back further looking up
+    const tz = THREE.MathUtils.clamp(ball.vx * G.hatLean, -0.35, 0.35) - lx * G.hatLook; // about z: back from motion along x; over toward a look to the side
+    const ty = lx * G.hatLookTurn; // and turned toward it (its front toward +x for a look right)
+    for (const [k, v, t] of [['x', 'vx', tx], ['z', 'vz', tz], ['y', 'vy', ty]]) {
       hatTilt[v] += ((t - hatTilt[k]) * G.hatSpring - hatTilt[v] * G.hatDamp) * dt;
       hatTilt[k] += hatTilt[v] * dt;
     }
-    hat.rotation.set(G.hatForward + hatTilt.x, 0, hatTilt.z);
+    hat.rotation.set(G.hatForward + hatTilt.x, hatTilt.y, hatTilt.z);
   }
   // The fist floats at its side, bobbing; shakes when angry; drops when
   // hurt; trails behind when the ball moves.

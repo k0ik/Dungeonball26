@@ -62,8 +62,14 @@ export const CONFIG = {
     previewBounces: 1,
     previewMaxTime: 10, // seconds of simulated travel, a safety cap (full power stops in ~8.3 s on open floor)
     lineWidth: 0.07, // the preview's solid line, and the drag stroke
-    exitFrameColor: 0xffd23f, // a preview that reaches the exit ends there and frames it in this
-    exitFrameWidth: 0.07,
+    // A preview that reaches the exit ends there: the opening is framed in
+    // bright green, "EXIT" and a down-pointing triangle stand over it, and
+    // the line runs on over the first step and down toward the back wall's
+    // middle, fading away (the way leads downstairs).
+    exitFrameColor: 0x8fe03a,
+    exitFrameWidth: 0.1,
+    exitLabelWidth: 1.6, // tiles across, the label ("EXIT" over its triangle)
+    exitLineSteps: 10, // pieces of the fading run down the stairs
     // Cancel zone: the green turn ring round your ball (radius cancelRadius).
     // While a drag is still inside its size on screen, the ring turns light
     // grey and still, with an "x" on the floor just below it.

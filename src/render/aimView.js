@@ -19,6 +19,37 @@ const Y = 0.02; // just above the floor
 const MAX_SEGMENTS = 64;
 const MAX_DOTS = 400;
 
+/** "EXIT" in bold green over a down-pointing triangle, drawn once. */
+let exitLabelTex = null;
+function exitLabelTexture() {
+  if (exitLabelTex) return exitLabelTex;
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 192;
+  const g = c.getContext('2d');
+  const green = '#' + new THREE.Color(A.exitFrameColor).getHexString();
+  g.font = '900 92px system-ui, -apple-system, "Segoe UI", sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'alphabetic';
+  g.lineJoin = 'round';
+  g.lineWidth = 12;
+  g.strokeStyle = 'rgba(10, 14, 6, 0.85)';
+  g.strokeText('EXIT', 128, 100);
+  g.fillStyle = green;
+  g.fillText('EXIT', 128, 100);
+  g.beginPath();
+  g.moveTo(104, 128);
+  g.lineTo(152, 128);
+  g.lineTo(128, 172);
+  g.closePath();
+  g.lineWidth = 8;
+  g.stroke();
+  g.fill();
+  exitLabelTex = new THREE.CanvasTexture(c);
+  exitLabelTex.colorSpace = THREE.SRGBColorSpace;
+  return exitLabelTex;
+}
+
 export function createAimView(yaw = 0) {
   const group = new THREE.Group();
   group.visible = false;
@@ -87,11 +118,13 @@ export function createAimView(yaw = 0) {
   group.add(dots);
 
   // A path into the exit ends there with no ghost ring: the exit's opening
-  // is framed in a bright, pulsing outline instead.
-  const exitMat = new THREE.MeshBasicMaterial({ color: A.exitFrameColor, transparent: true, opacity: 0.9, depthWrite: false });
+  // is framed in bright green, with "EXIT" over a triangle above it, and the
+  // line runs on down the stairs, fading (exitRun).
+  const S = CONFIG.render.stairs;
+  const exitMat = new THREE.MeshBasicMaterial({ color: A.exitFrameColor, depthWrite: false, depthTest: false });
   const exitMark = new THREE.Group();
   {
-    const h = CONFIG.render.stairs.opening / 2 + CONFIG.render.stairs.frame;
+    const h = S.opening / 2 + A.exitFrameWidth / 2;
     const w = A.exitFrameWidth;
     for (const [x, z, sx, sz] of [
       [0, -h, 2 * h + w, w],
@@ -101,12 +134,63 @@ export function createAimView(yaw = 0) {
     ]) {
       const bar = new THREE.Mesh(new THREE.PlaneGeometry(sx, sz).rotateX(-Math.PI / 2), exitMat);
       bar.position.set(x, 0, z);
+      bar.renderOrder = 20;
       exitMark.add(bar);
     }
   }
+  const exitLabel = new THREE.Sprite(new THREE.SpriteMaterial({ map: exitLabelTexture(), depthWrite: false, depthTest: false }));
+  exitLabel.center.set(0.5, 0); // the triangle's tip at its position
+  exitLabel.scale.set(A.exitLabelWidth, A.exitLabelWidth * 0.75, 1);
+  exitLabel.renderOrder = 21;
+  exitMark.add(exitLabel);
+  // The run down the stairs: a ribbon whose vertices carry their own alpha.
+  const N = A.exitLineSteps + 1;
+  const runGeo = new THREE.BufferGeometry();
+  runGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 2 * 3), 3));
+  const runCol = new Float32Array(N * 2 * 4);
+  runGeo.setAttribute('color', new THREE.BufferAttribute(runCol, 4));
+  const idx = [];
+  for (let i = 0; i + 1 < N; i++) idx.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
+  runGeo.setIndex(idx);
+  const exitRun = new THREE.Mesh(runGeo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide }));
+  exitRun.frustumCulled = false;
+  exitRun.renderOrder = 19;
+  const aimColor = new THREE.Color(CONFIG.colors.aim);
+  /** Lay the run: from the line's end, over the first step, then down to the back wall's middle. */
+  function layRun(end, dir) {
+    const cx = end.col + 0.5;
+    const cz = end.row + 0.5;
+    const h = S.opening / 2 - 0.06;
+    // Over the frame and the first step, kept inside the opening.
+    const inset = Math.max(Math.abs(end.x - cx), Math.abs(end.z - cz)) - S.opening / 2 + S.opening / S.steps;
+    const p1 = { x: Math.min(cx + h, Math.max(cx - h, end.x + dir.x * Math.max(0.1, inset))), z: Math.min(cz + h, Math.max(cz - h, end.z + dir.z * Math.max(0.1, inset))) };
+    const back = { x: cx, y: -S.depth * 0.95, z: cz - S.opening / 2 + 0.02 }; // the steps go down the table, north
+    const pts = [{ x: end.x, y: Y, z: end.z }, { x: p1.x, y: Y, z: p1.z }];
+    for (let i = 1; i < N - 1; i++) {
+      const t = i / (N - 2);
+      pts.push({ x: p1.x + (back.x - p1.x) * t, y: Y + (back.y - Y) * t, z: p1.z + (back.z - p1.z) * t });
+    }
+    const posA = runGeo.attributes.position.array;
+    for (let i = 0; i < N; i++) {
+      const a = pts[Math.max(0, i - 1)];
+      const b = pts[Math.min(N - 1, i + 1)];
+      let sx = -(b.z - a.z);
+      let sz = b.x - a.x;
+      const l = Math.hypot(sx, sz) || 1;
+      sx = (sx / l) * (A.lineWidth / 2);
+      sz = (sz / l) * (A.lineWidth / 2);
+      const p = pts[i];
+      posA.set([p.x + sx, p.y, p.z + sz, p.x - sx, p.y, p.z - sz], i * 6);
+      // Full over the first step, then fading to nothing at the back wall.
+      const alpha = 0.9 * (i <= 1 ? 1 : 1 - (i - 1) / (N - 2));
+      for (const k of [0, 1]) runCol.set([aimColor.r, aimColor.g, aimColor.b, alpha], (i * 2 + k) * 4);
+    }
+    runGeo.attributes.position.needsUpdate = true;
+    runGeo.attributes.color.needsUpdate = true;
+  }
   exitMark.visible = false;
-  group.add(exitMark);
-  let exitPulse = 0;
+  exitRun.visible = false;
+  group.add(exitMark, exitRun);
 
   // A path that ends in a pit or lava ends in a red warning: a ring with an X.
   const fallMat = new THREE.MeshBasicMaterial({ color: CONFIG.colors.fallWarning, transparent: true, opacity: 0.95, depthWrite: false });
@@ -176,7 +260,7 @@ export function createAimView(yaw = 0) {
     showTurn(hero, dt) {
       group.visible = true;
       turnRing.show(hero, dt);
-      for (const o of [exitMark, segments, stroke, xMark, powerMark, ghost, dots, fallMark]) o.visible = false;
+      for (const o of [exitMark, exitRun, segments, stroke, xMark, powerMark, ghost, dots, fallMark]) o.visible = false;
     },
     /**
      * shot: from shotFromDrag; path: from previewPath, or null (cancel);
@@ -196,7 +280,7 @@ export function createAimView(yaw = 0) {
 
       const on = !!path;
       for (const o of [segments, powerMark, ghost, dots]) o.visible = on;
-      exitMark.visible = false;
+      exitMark.visible = exitRun.visible = false;
       fallMark.visible = on && path.fell;
       if (!on) return;
 
@@ -225,11 +309,14 @@ export function createAimView(yaw = 0) {
       const end = path.end ?? { ...pts[pts.length - 1], kind: 'stop', arrival: 0 };
       const toExit = end.kind === 'exit';
       ghost.visible = !path.fell && !toExit;
-      exitMark.visible = toExit;
+      exitMark.visible = exitRun.visible = toExit;
       if (toExit) {
-        exitPulse += dt;
-        exitMark.position.set(end.col + 0.5, CONFIG.render.stairs.frameHeight + 0.01, end.row + 0.5);
-        exitMat.opacity = 0.65 + 0.35 * Math.sin(exitPulse * 7);
+        exitMark.position.set(end.col + 0.5, S.frameHeight + 0.01, end.row + 0.5);
+        // The label stands just beyond the frame's far side.
+        exitLabel.position.set(0, 0.05, -(S.opening / 2 + S.frame + 0.08));
+        const last = pts[pts.length - 2] ?? pts[0];
+        const l = Math.hypot(end.x - last.x, end.z - last.z) || 1;
+        layRun(end, { x: (end.x - last.x) / l, z: (end.z - last.z) / l });
       }
       ghost.position.set(end.x, Y + 0.001, end.z);
       ghostMat.opacity = end.kind === 'ball' ? A.ghostOpacity : A.ghostDimOpacity;

@@ -11,12 +11,20 @@ import { CONFIG } from './config.js';
 import click1 from './sounds/click1.wav?inline';
 import click2 from './sounds/click2.wav?inline';
 import click3 from './sounds/click3.wav?inline';
+import goop1 from './sounds/goop1.wav?inline';
+import goop2 from './sounds/goop2.wav?inline';
+import goop3 from './sounds/goop3.wav?inline';
+import wall1 from './sounds/wall1.wav?inline';
+import wall2 from './sounds/wall2.wav?inline';
+import wall3 from './sounds/wall3.wav?inline';
 import rolling1 from './sounds/rolling1.wav?inline';
 import rollingBrute from './sounds/rolling-brute.wav?inline';
 
 // Recorded sounds: name -> its variants. They replace any synth of that name.
 const SAMPLES = {
   ball: [click1, click2, click3], // two balls meeting
+  wall: [wall1, wall2, wall3], // any ball hitting a wall
+  goop: [goop1, goop2, goop3], // a Sticky Icky heaving along
 };
 // Rolling loops: name -> file.
 const LOOPS = {
@@ -65,8 +73,9 @@ const SYNTHS = {
       const body = Math.sin(2 * Math.PI * 140 * t) * Math.exp(-t * 40) * 0.35;
       return (click * 0.5 + tock + body) * 0.75; // peaks just under 1
     }),
-  // Knocky stone clack: a quick click on top of a low body.
-  wall: (ctx) =>
+  // A knock off a barrel or chest that doesn't crack it (it was the wall
+  // sound too, before your recorded walls).
+  bump: (ctx) =>
     synth(ctx, 0.12, (t) => {
       const click = (Math.random() * 2 - 1) * Math.exp(-t * 400);
       const body = Math.sin(2 * Math.PI * 170 * t) * Math.exp(-t * 45);

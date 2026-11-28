@@ -1457,7 +1457,7 @@ export function createGame(container, levels, startIndex = 0) {
       hitEffect(ev, damaging.has(ev));
       const bump = ev.type === 'wall' || (ev.type === 'static' && !objectHits.has(ev.obj));
       if (bump && ev.speed >= A.minWallSoundSpeed) {
-        sfx.play('wall', 0.25 + 0.75 * loud, { pitch: 0.9 + Math.random() * 0.2, minInterval: A.minWallSoundInterval });
+        sfx.play(ev.type === 'wall' ? 'wall' : 'bump', 0.25 + 0.75 * loud, { pitch: 0.9 + Math.random() * 0.2, minInterval: A.minWallSoundInterval });
       } else if (ev.type === 'ball' && !damaging.has(ev)) {
         sfx.play('ball', 0.3 + 0.7 * loud);
       }

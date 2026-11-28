@@ -105,6 +105,7 @@ export const CONFIG = {
     patrolRadius: 3,
     patrolShare: 0.5, // fraction of enemies (picked at random each round) that patrol; the rest stay put unless they can see you
     sightRange: 6,
+    keyClearance: 0.3, // tiles: enemies never patrol to a spot this close to a key (plus their radius), and move off one they've been knocked onto
     hpPerLevel: 2, // HP = 2 × level
     maxHp: 8, // no enemy has more
     // Impacts below this don't count. Just above the stop threshold, so any

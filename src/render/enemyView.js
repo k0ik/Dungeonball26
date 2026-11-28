@@ -433,10 +433,11 @@ function goblinHat(r) {
   }
   geo.computeVertexNormals();
   const body = new THREE.Group();
-  const felt = new THREE.Mesh(geo, toonMaterial(G.hatColor, { side: THREE.DoubleSide }));
+  // Like the ball, the hat and fist hide pickups behind them (they clear the x-ray mask).
+  const felt = new THREE.Mesh(geo, clearOccluder(toonMaterial(G.hatColor, { side: THREE.DoubleSide })));
   const hull = new THREE.Mesh(geo, outlineHullMaterial);
   hull.scale.setScalar(1.05);
-  const band = new THREE.Mesh(new THREE.TorusGeometry(hr * 0.86, 0.025, 6, 24).rotateX(Math.PI / 2), toonMaterial(new THREE.Color(G.hatColor).multiplyScalar(0.6)));
+  const band = new THREE.Mesh(new THREE.TorusGeometry(hr * 0.86, 0.025, 6, 24).rotateX(Math.PI / 2), clearOccluder(toonMaterial(new THREE.Color(G.hatColor).multiplyScalar(0.6))));
   band.position.y = 0.11;
   body.add(hull, felt, band);
   body.position.y = r * G.hatSeat;
@@ -452,7 +453,7 @@ function goblinHat(r) {
 
 /** A goblin's fist: a round mitten with a thumb, floating at its side. */
 function goblinFist(r, color) {
-  const skin = toonMaterial(new THREE.Color(color).multiplyScalar(0.92));
+  const skin = clearOccluder(toonMaterial(new THREE.Color(color).multiplyScalar(0.92)));
   const fist = new THREE.Group();
   const s = r * 0.4;
   const ball = new THREE.SphereGeometry(s, 16, 12);

@@ -145,6 +145,38 @@ export function createGame(container, levels, startIndex = 0) {
 
   const enemies = () => world.balls.filter((b) => b.kind === 'enemy');
   /** Tool balls (Bomb, Gold ball) share the enemies' list but have no will. */
+  /**
+   * How much wider the view must be for `points` (ground) to sit inside the
+   * aim margins as the real camera shows them: 1 when they fit already.
+   */
+  const fitProbe = new THREE.Vector3();
+  const fitBall = new THREE.Vector3();
+  function aimOverflow(points) {
+    const C = CONFIG.camera;
+    // The margins, in the camera's screen units (-1 to 1 each way).
+    const left = -(1 - 2 * C.aimFitSide);
+    const right = 1 - 2 * C.aimFitSide;
+    const top = 1 - 2 * C.aimFitTop;
+    const bottom = -(1 - 2 * C.aimFitBottom);
+    // Zooming out shrinks distances from the ball on screen (the view stays
+    // on it), so judge each point's distance from the ball against the room
+    // the ball has on that side.
+    fitBall.set(hero.x, 0.02, hero.z).project(viewCam.camera);
+    const fit = (d, room) => (d <= 0 ? 1 : room > 0.05 ? d / room : 1);
+    let k = 1;
+    for (const p of points) {
+      fitProbe.set(p.x, 0.02, p.z).project(viewCam.camera);
+      if (fitProbe.z > 1) continue; // behind the camera
+      const dx = fitProbe.x - fitBall.x;
+      const dy = fitProbe.y - fitBall.y;
+      k = Math.max(k, dx > 0 ? fit(dx, right - fitBall.x) : fit(-dx, fitBall.x - left));
+      k = Math.max(k, dy > 0 ? fit(dy, top - fitBall.y) : fit(-dy, fitBall.y - bottom));
+    }
+    return Math.min(k, 1.5); // grows over a few frames rather than leaping
+  }
+
+  /** Is `enemy` sitting on a key? */
+  const onKey = (enemy) => world.items.some((it) => it.kind === 'key' && Math.hypot(it.x - enemy.x, it.z - enemy.z) < enemy.radius + CONFIG.enemy.keyClearance);
   const isTool = (b) => b.type === 'bomb' || b.type === 'gold';
 
   /** Draw an enemy (and its HP bar); it must already be in world.balls. */
@@ -555,7 +587,9 @@ export function createGame(container, levels, startIndex = 0) {
     const patrollers = pickPatrollers(enemies().filter((e) => !isTool(e) && e.type !== 'jekyll' && e.type !== 'seeker'));
     let toHero = null; // walking distances to you, for Seekers (worked out once, if any need it)
     const moves = [];
-    const claimed = []; // patrol destinations already taken this round
+    // Spots taken: patrol targets already claimed, and every key, so no enemy
+    // ever chooses to stop on one (hiding it, and in your way).
+    const claimed = world.items.filter((it) => it.kind === 'key').map((k) => ({ x: k.x, z: k.z, radius: CONFIG.enemy.keyClearance })); // patrol destinations already taken this round
     for (const enemy of enemies()) {
       if (isTool(enemy)) continue; // a tool ball only moves when something knocks it
       const from = { x: enemy.x, z: enemy.z }; // where it stands as the phase starts (camera framing)
@@ -586,7 +620,8 @@ export function createGame(container, levels, startIndex = 0) {
         if (!move) continue;
         moves.push({ enemy, from, kind: 'patrol', ...move });
         claimed.push({ x: move.target.x, z: move.target.z, radius: enemy.radius });
-      } else if (patrollers.has(enemy)) {
+      } else if (patrollers.has(enemy) || onKey(enemy)) {
+        // (One knocked onto a key always moves off it.)
         const move = patrolMove(level, enemy, [...world.balls, ...claimed], Math.random, world.statics);
         if (!move) continue; // boxed in: it stays put
         moves.push({ enemy, from, kind: 'patrol', ...move });
@@ -2197,7 +2232,12 @@ export function createGame(container, levels, startIndex = 0) {
       const from = rig.aimStartWidth;
       // Out with shot power, and always far enough to show the whole path.
       const byPower = from + (Math.max(from, CONFIG.camera.aimMaxWidth) - from) * fill;
-      rig.aimZoom(hero, Math.max(byPower, fitPoints ? rig.aimFitWidth(hero, fitPoints) : 0), realDt);
+      // Wide enough for the whole preview: as the flat rig judges it, and as
+      // the real (perspective) camera shows it, so a line running down the
+      // screen never runs off the bottom.
+      let want = Math.max(byPower, fitPoints ? rig.aimFitWidth(hero, fitPoints) : 0);
+      if (fitPoints) want = Math.max(want, rig.viewWidth * aimOverflow(fitPoints));
+      rig.aimZoom(hero, Math.min(CONFIG.camera.aimFitMax, want), realDt);
     } else if (state.panned && state.phase !== 'aim') {
       state.panned = false; // you shot (or the turn moved on): follow the play again
     } else if (state.panned) {

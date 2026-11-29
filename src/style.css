@@ -1468,3 +1468,12 @@ body {
 .kill-cut .cut-bar {
   transform: none;
 }
+
+/* Paused (the game lost focus): a big word over the dimmed board. */
+.card-view-title {
+  margin: 0;
+  font: 900 56px/1 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  letter-spacing: 0.04em;
+  color: #fff;
+  text-transform: uppercase;
+}

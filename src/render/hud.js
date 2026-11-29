@@ -81,6 +81,14 @@ export function createHud(container) {
     view.classList.remove('on');
     paused = false;
   });
+  /** Paused with no card (the game lost focus): a click anywhere resumes. */
+  function showPausedView() {
+    if (paused) return; // already held (a card, an artifact pick)
+    view.innerHTML = '<p class="card-view-title">Paused</p><p class="card-view-hint">Click anywhere to continue</p>';
+    view.setAttribute('aria-label', 'Paused');
+    view.classList.add('on');
+    paused = true;
+  }
 
   // Callouts (bonuses, Combo Kill, Bonus turn): a stack above the board's middle.
   const callouts = document.createElement('div');
@@ -147,6 +155,8 @@ export function createHud(container) {
 
   return {
     /** True while a card is open (the game holds still). */
+    /** Pause the game (it lost focus) until a click. */
+    pause: showPausedView,
     get paused() {
       return paused;
     },

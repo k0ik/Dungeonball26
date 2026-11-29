@@ -181,9 +181,15 @@ export function createEnemyView(ball) {
     const tx = THREE.MathUtils.clamp(-ball.vz * G.hatLean, -0.35, 0.35) + lz * G.hatLook; // about x: back from motion along z; back further looking up
     const tz = THREE.MathUtils.clamp(ball.vx * G.hatLean, -0.35, 0.35) - lx * G.hatLook; // about z: back from motion along x; over toward a look to the side
     const ty = lx * G.hatLookTurn; // and turned toward it (its front toward +x for a look right)
-    for (const [k, v, t] of [['x', 'vx', tx], ['z', 'vz', tz], ['y', 'vy', ty]]) {
-      hatTilt[v] += ((t - hatTilt[k]) * G.hatSpring - hatTilt[v] * G.hatDamp) * dt;
-      hatTilt[k] += hatTilt[v] * dt;
+    // In small steps: one long frame (back from another window or tab) in a
+    // single step threw the stiff spring into a spin.
+    const n = Math.ceil(dt / (1 / 120));
+    const h = dt / n;
+    for (let i = 0; i < n; i++) {
+      for (const [k, v, t] of [['x', 'vx', tx], ['z', 'vz', tz], ['y', 'vy', ty]]) {
+        hatTilt[v] += ((t - hatTilt[k]) * G.hatSpring - hatTilt[v] * G.hatDamp) * h;
+        hatTilt[k] += hatTilt[v] * h;
+      }
     }
     hat.rotation.set(G.hatForward + hatTilt.x, hatTilt.y, hatTilt.z);
   }

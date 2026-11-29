@@ -1912,6 +1912,19 @@ export function createGame(container, levels, startIndex = 0) {
   debug.hidden = !new URLSearchParams(location.search).has('debug');
   container.appendChild(debug);
 
+  // Away from the game (another window or tab): pause until you click back
+  // in, so nothing happens unseen (and the frame after a long gap can't jolt
+  // anything). An aim in progress is cancelled.
+  function pauseAway() {
+    if (document.body.classList.contains('editing')) return;
+    cancelAim();
+    hud.pause();
+  }
+  window.addEventListener('blur', pauseAway);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pauseAway();
+  });
+
   window.addEventListener('keydown', (e) => {
     if (document.body.classList.contains('editing')) return; // the level editor has the keyboard
     if (e.key === 'd' || e.key === '`') debug.hidden = !debug.hidden;

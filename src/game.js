@@ -2025,6 +2025,23 @@ export function createGame(container, levels, startIndex = 0) {
     return Math.max(0, Math.min(1, (A.rollFar - d) / (A.rollFar - A.rollNear)));
   }
 
+  /**
+   * An enemy that becomes aware of you (its "!" comes up) makes a sound:
+   * goblins have theirs; the others stay silent for now. Only when it has
+   * lost sight of you for a while first (audio.awareRearmSeconds), so a
+   * line of sight flickering past balls mid-shot doesn't set it off again.
+   */
+  function noticeYou(enemy, aware) {
+    if (aware === !!enemy.aware) return;
+    enemy.aware = aware;
+    if (!aware) {
+      enemy.lostSight = world.time;
+      return;
+    }
+    if (world.time - (enemy.lostSight ?? -Infinity) < CONFIG.audio.awareRearmSeconds) return;
+    if (!enemy.type) sfx.play('goblinAware', 1, { pitch: 0.95 + Math.random() * 0.1, minInterval: CONFIG.audio.awareMinInterval });
+  }
+
   function frame(now) {
     // The level editor covers the game: stop simulating and drawing it
     // meanwhile (rendering the 3D board unseen behind the editor cost a phone
@@ -2299,6 +2316,7 @@ export function createGame(container, levels, startIndex = 0) {
       const aware = lunging || canSee(level, enemy, hero, world.balls, world.statics);
       if (aware && state.lvl && state.phase !== 'exiting' && state.phase !== 'score') state.lvl.seen = true; // spotted: no "Never seen" bonus
       enemy.watching = aware ? hero : null;
+      noticeYou(enemy, aware);
       overlay.setAlert(enemy, aware, lunging);
       enemyViews.get(enemy)?.setAngry(aware);
     }

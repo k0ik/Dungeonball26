@@ -2013,12 +2013,21 @@ export function createGame(container, levels, startIndex = 0) {
         const speed = Math.hypot(b.vx, b.vz);
         if (speed < 0.02) continue;
         const gain = Math.min(1, speed / A.rollFullSpeed) * nearYou(b);
-        if (gain > 0) rollTargets.push({ key: b, name: b.type === 'brute' ? 'rollBrute' : 'roll', gain });
+        // On ice, anyone's roll turns to the ice loop (a crossfade: each has its own voice).
+        const onIce = ice.get(`${Math.floor(b.x)},${Math.floor(b.z)}`)?.kind === 'ice';
+        if (gain > 0) rollTargets.push(onIce ? { key: iceKey(b), name: 'rollIce', gain } : { key: b, name: b.type === 'brute' ? 'rollBrute' : 'roll', gain });
       }
     }
     sfx.roll(rollTargets, dt);
   }
   /** 1 within audio.rollNear tiles of your ball, fading to 0 at rollFar. */
+  const iceKeys = new WeakMap();
+  /** A ball's second rolling voice, for ice. */
+  function iceKey(b) {
+    let k = iceKeys.get(b);
+    if (!k) iceKeys.set(b, (k = {}));
+    return k;
+  }
   function nearYou(b) {
     const A = CONFIG.audio;
     const d = Math.hypot(b.x - hero.x, b.z - hero.z);

@@ -35,6 +35,7 @@ import goblinAware1 from './sounds/goblin-aware1.wav?inline';
 import goblinAware2 from './sounds/goblin-aware2.wav?inline';
 import goblinAware3 from './sounds/goblin-aware3.wav?inline';
 import rolling2 from './sounds/rolling2.wav?inline';
+import rollingIce from './sounds/rolling-ice.wav?inline';
 import potion1 from './sounds/potion1.wav?inline';
 import rollingBrute from './sounds/rolling-brute.wav?inline';
 
@@ -61,6 +62,11 @@ const SAMPLES = {
 const LOOPS = {
   roll: rolling2,
   rollBrute: rollingBrute, // Brutes
+  rollIce: rollingIce, // anyone rolling over an ice puddle
+};
+// A loop recorded quieter than the others is boosted to match (a gain).
+const LOOP_GAIN = {
+  rollIce: 3, // about 9.5 dB quieter than rolling2
 };
 
 const VOICES = 6;
@@ -317,7 +323,7 @@ export function createAudio(camera) {
             voice.offset = Math.random() * loops[name].duration; // so loops don't play in step
             voice.setVolume(0);
             voice.play();
-            r = { voice, level: 0, target: 0 };
+            r = { voice, level: 0, target: 0, gain: LOOP_GAIN[name] ?? 1 };
             rolls.set(key, r);
           }
           r.target = Math.min(1, gain);
@@ -331,7 +337,7 @@ export function createAudio(camera) {
           rolls.delete(key);
           continue;
         }
-        r.voice.setVolume(r.level * A.rollVolume);
+        r.voice.setVolume(r.level * A.rollVolume * r.gain);
       }
     },
   };

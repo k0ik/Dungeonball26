@@ -34,11 +34,7 @@ import goblinDeath3 from './sounds/goblin-death3.wav?inline';
 import goblinAware1 from './sounds/goblin-aware1.wav?inline';
 import goblinAware2 from './sounds/goblin-aware2.wav?inline';
 import goblinAware3 from './sounds/goblin-aware3.wav?inline';
-import playerAttack1 from './sounds/player-attack1.wav?inline';
-import playerAttack2 from './sounds/player-attack2.wav?inline';
-import playerAttack3 from './sounds/player-attack3.wav?inline';
-import playerAttack4 from './sounds/player-attack4.wav?inline';
-import playerAttack5 from './sounds/player-attack5.wav?inline';
+// (player-attack1 to 5, in src/sounds, are set aside until better versions come: shots don't grunt for now.)
 import goblinHit1 from './sounds/goblin-hit1.wav?inline';
 import goblinHit2 from './sounds/goblin-hit2.wav?inline';
 import goblinHit3 from './sounds/goblin-hit3.wav?inline';
@@ -59,7 +55,6 @@ const SAMPLES = {
   pain: [pain1, pain2, pain3, pain4], // an enemy wounded (hurt but still standing)
   goblinDeath: [goblinDeath1, goblinDeath2, goblinDeath3], // a goblin (the basic enemy) killed
   goblinAware: [goblinAware1, goblinAware2, goblinAware3], // a goblin spots you
-  attack: [playerAttack1, playerAttack2, playerAttack3, playerAttack4, playerAttack5], // your grunt on a strong shot
   goblinHit: [goblinHit1, goblinHit2, goblinHit3], // a goblin wounded (other enemies: pain)
   lavaDeath: [lavaDeath], // a ball falling into lava
   dodge: [dodge], // Tap Shoes: an enemy passes through you

@@ -1575,7 +1575,11 @@ export function createGame(container, levels, startIndex = 0) {
           sfx.play('pain', 0.8, { pitch: 0.95 + Math.random() * 0.1, minInterval: 0.08 });
         }
       } else if (o.type === 'kill') {
-        sfx.play(swordHits.has(o.target) ? 'swordKill' : 'kill', 0.9);
+        // A goblin (the basic enemy) dies with its own cry; your sword adds its own sound.
+        const goblin = !o.target.type;
+        if (goblin) sfx.play('goblinDeath', 0.9, { pitch: 0.96 + Math.random() * 0.08 });
+        if (swordHits.has(o.target)) sfx.play('swordKill', 0.9);
+        else if (!goblin) sfx.play('kill', 0.9);
         // Kill cam: hold tight on it in slow motion (longer for a combo).
         const K = CONFIG.camera;
         // During your shot the kill cam (killCut) already slowed time ahead

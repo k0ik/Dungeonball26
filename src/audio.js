@@ -28,6 +28,9 @@ import pain1 from './sounds/pain1.wav?inline';
 import pain2 from './sounds/pain2.wav?inline';
 import pain3 from './sounds/pain3.wav?inline';
 import pain4 from './sounds/pain4.wav?inline';
+import goblinDeath1 from './sounds/goblin-death1.wav?inline';
+import goblinDeath2 from './sounds/goblin-death2.wav?inline';
+import goblinDeath3 from './sounds/goblin-death3.wav?inline';
 import rolling2 from './sounds/rolling2.wav?inline';
 import potion1 from './sounds/potion1.wav?inline';
 import rollingBrute from './sounds/rolling-brute.wav?inline';
@@ -42,6 +45,7 @@ const SAMPLES = {
   goop: [goop1, goop2, goop3], // a Sticky Icky heaving along
   potion: [potion1], // picking up (and so drinking) a potion, or buying health
   pain: [pain1, pain2, pain3, pain4], // an enemy wounded (hurt but still standing)
+  goblinDeath: [goblinDeath1, goblinDeath2, goblinDeath3], // a goblin (the basic enemy) killed
   lavaDeath: [lavaDeath], // a ball falling into lava
   dodge: [dodge], // Tap Shoes: an enemy passes through you
   shieldBlock: [shield], // your shield takes a hit

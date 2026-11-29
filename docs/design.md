@@ -452,6 +452,8 @@ Sound is MVP scope, not a later pass — a game about impacts needs impacts to s
 - **Walls:** the clacks too, at random, for any ball hitting a wall (a try: wall1 to 3 came first and are kept in src/sounds; rubber and sticky balls will get their own later).
 - **You're hit:** an enemy hitting you plays the clacks too (`hurt`, a try; it was a synthesized thud). A knock off a barrel or chest that doesn't crack it keeps the old synthesized knock (`bump`) for now.
 - **Gear and dodges** (one file each): dodge as an enemy passes through you (Tap Shoes; it was a pitched-up clang), shield as your shield blocks a hit, sword-break as your sword breaks at the end of its shot, sword-pickup as you pick up or buy a sword (a shield's pickup keeps the synthesized shing), and sword-kill-01 for a kill made by your sword's hit, in place of the usual kill sound. The synthesized clang (`blocked`) still plays elsewhere: the Bonuses Earned lines, the skull's soft landing in a pit.
+- **Enemies in pain:** pain1 to 4, at random, as an enemy is wounded (it takes damage and survives: your hit, a combo, a blast, a Jekyll's attack), on top of the hit's clack; a killing blow plays the kill sound instead (or sword-kill, for your sword).
+- **Lava:** lava-death as any ball falls into lava (you, an enemy, a tool ball, your skull too). A fall into a bottomless pit keeps the old synthesized drop (and your skull's soft thud).
 - **Potions:** potion1 as you pick up a potion or super potion (it's drunk at once) and as you buy health from the peddler (it was a synthesized bubbly rise).
 - **Goop:** goop1 to 3, at random, with each heave of a Sticky Icky's creep, quieter the farther it is from your ball (by the same distances as rolling).
 

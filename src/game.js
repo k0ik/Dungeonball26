@@ -863,7 +863,8 @@ export function createGame(container, levels, startIndex = 0) {
       const b = ev.ball;
       // A fall: the usual drop, but your skull's is a soft thud, not the
       // knockout's sting again (it already died: it didn't die twice).
-      if (b === hero && hero.inert) sfx.play('blocked', 0.4, { pitch: 0.6 });
+      if (ev.kind === 'lava') sfx.play('lavaDeath', 0.9); // anything into lava, your skull included
+      else if (b === hero && hero.inert) sfx.play('blocked', 0.4, { pitch: 0.6 });
       else sfx.play('down', 0.5, { pitch: 1.4 });
       if (b === hero) {
         heroView.fall();
@@ -1510,6 +1511,7 @@ export function createGame(container, levels, startIndex = 0) {
         }
         if (o.amount) floatAt(o.target, `-${o.amount}`, o.type === 'combo' ? 'combo' : ''); // (a golem's split does no damage)
         if (o.amount && o.target.hp > 0) enemyViews.get(o.target)?.ouch(CONFIG.render.enemyOuchSeconds); // >.<
+        if (o.amount && o.target.hp > 0) sfx.play('pain', 0.8, { pitch: 0.95 + Math.random() * 0.1 }); // it cries out
         if (o.amount) hitStop(CONFIG.effects.hitStopHit); // a beat on the impact (hitStop keeps the longest)
         if (o.amount && o.target.hp > 0) effects.splat(o.target.x, o.target.z, o.target.vx, o.target.vz, enemyColor(o.target), false, onFloor, wallHit);
         if (o.type === 'hit' && state.phase === 'shot' && state.shotRec) {
@@ -1565,9 +1567,13 @@ export function createGame(container, levels, startIndex = 0) {
         sfx.play('hit', 0.9, { pitch: 0.8 });
         floatAt(o.target, `-${o.amount}`, 'hurt');
         if (o.target.hp > 0) enemyViews.get(o.target)?.ouch(CONFIG.render.enemyOuchSeconds);
+        if (o.target.hp > 0) sfx.play('pain', 0.8, { pitch: 0.95 + Math.random() * 0.1 });
       } else if (o.type === 'blast') {
         if (o.amount) floatAt(o.target, `-${o.amount}`, 'hurt');
-        if (o.amount && o.target !== hero && o.target.hp > 0) enemyViews.get(o.target)?.ouch(CONFIG.render.enemyOuchSeconds);
+        if (o.amount && o.target !== hero && o.target.hp > 0) {
+          enemyViews.get(o.target)?.ouch(CONFIG.render.enemyOuchSeconds);
+          sfx.play('pain', 0.8, { pitch: 0.95 + Math.random() * 0.1, minInterval: 0.08 });
+        }
       } else if (o.type === 'kill') {
         sfx.play(swordHits.has(o.target) ? 'swordKill' : 'kill', 0.9);
         // Kill cam: hold tight on it in slow motion (longer for a combo).

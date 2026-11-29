@@ -23,6 +23,11 @@ import swordBreak from './sounds/sword-break.wav?inline';
 import swordPickup from './sounds/sword-pickup.wav?inline';
 import swordKill from './sounds/sword-kill-01.wav?inline';
 // (rolling1, in src/sounds, is set aside for now: trying rolling2.)
+import lavaDeath from './sounds/lava-death.wav?inline';
+import pain1 from './sounds/pain1.wav?inline';
+import pain2 from './sounds/pain2.wav?inline';
+import pain3 from './sounds/pain3.wav?inline';
+import pain4 from './sounds/pain4.wav?inline';
 import rolling2 from './sounds/rolling2.wav?inline';
 import potion1 from './sounds/potion1.wav?inline';
 import rollingBrute from './sounds/rolling-brute.wav?inline';
@@ -36,6 +41,8 @@ const SAMPLES = {
   hurt: CLACKS, // an enemy hitting you (trying the clacks; it was a synthesized thud)
   goop: [goop1, goop2, goop3], // a Sticky Icky heaving along
   potion: [potion1], // picking up (and so drinking) a potion, or buying health
+  pain: [pain1, pain2, pain3, pain4], // an enemy wounded (hurt but still standing)
+  lavaDeath: [lavaDeath], // a ball falling into lava
   dodge: [dodge], // Tap Shoes: an enemy passes through you
   shieldBlock: [shield], // your shield takes a hit
   swordBreak: [swordBreak], // your sword breaks as its shot ends

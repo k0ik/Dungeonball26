@@ -919,9 +919,12 @@ export function createGame(container, levels, startIndex = 0) {
     state.lives--;
     if (state.lives > 0) {
       if (state.lvl) state.lvl.deaths++;
-      // A do-over: back where you took your latest shot from (the board
-      // carries on as it is), or at the start if you hadn't shot yet.
-      respawn({ heal: true, from: state.shotFrom ?? start });
+      // Back where your skull came to rest (the board carries on as it is).
+      // If it fell into a pit or lava, or stopped on the exit, back where
+      // you took your latest shot from instead (or the start, before any).
+      const tile = tileAt(level, Math.floor(hero.x), Math.floor(hero.z));
+      const rested = !state.fellIn && !['exit', 'pit', 'lava', 'wall'].includes(tile);
+      respawn({ heal: true, from: rested ? { x: hero.x, z: hero.z } : state.shotFrom ?? start });
     } else {
       // Game over: the level starts from scratch, at full HP (as any respawn
       // is: you could have entered on 1 HP and been doomed to die again on
@@ -1650,7 +1653,8 @@ export function createGame(container, levels, startIndex = 0) {
           if (state.phase === 'shot' && state.shotRec?.cleanStart && state.lvl.enemies >= 2) bonus('One-Hit Wonder', CONFIG.bonuses.oneHitWonder);
         }
       } else if (o.type === 'hurt') {
-        sfx.play('hurt', 1);
+        sfx.play('hurt', 1); // a punch...
+        if (o.event) sfx.play('ball', 0.8); // ...and the balls' clack, when an enemy hit you (not a blast)
         // Rattle the view: blasts hard, enemy hits by how hard they landed.
         const K = CONFIG.camera;
         rig.shake(o.event ? Math.min(1, K.shakeHit * (0.6 + (o.event.speed ?? 0) / 8)) : K.shakeBlast);

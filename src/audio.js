@@ -39,6 +39,9 @@ import playerAttack2 from './sounds/player-attack2.wav?inline';
 import playerAttack3 from './sounds/player-attack3.wav?inline';
 import playerAttack4 from './sounds/player-attack4.wav?inline';
 import playerAttack5 from './sounds/player-attack5.wav?inline';
+import goblinHit1 from './sounds/goblin-hit1.wav?inline';
+import goblinHit2 from './sounds/goblin-hit2.wav?inline';
+import goblinHit3 from './sounds/goblin-hit3.wav?inline';
 import rolling2 from './sounds/rolling2.wav?inline';
 import rollingIce from './sounds/rolling-ice.wav?inline';
 import potion1 from './sounds/potion1.wav?inline';
@@ -57,6 +60,7 @@ const SAMPLES = {
   goblinDeath: [goblinDeath1, goblinDeath2, goblinDeath3], // a goblin (the basic enemy) killed
   goblinAware: [goblinAware1, goblinAware2, goblinAware3], // a goblin spots you
   attack: [playerAttack1, playerAttack2, playerAttack3, playerAttack4, playerAttack5], // your grunt on a strong shot
+  goblinHit: [goblinHit1, goblinHit2, goblinHit3], // a goblin wounded (other enemies: pain)
   lavaDeath: [lavaDeath], // a ball falling into lava
   dodge: [dodge], // Tap Shoes: an enemy passes through you
   shieldBlock: [shield], // your shield takes a hit

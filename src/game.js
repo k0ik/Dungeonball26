@@ -605,6 +605,9 @@ export function createGame(container, levels, startIndex = 0) {
     // A new shot: the coin streak and the coin tick's pitch start over.
     state.shotCoins = 0;
     sfx.play('launch', 0.4 + 0.6 * shot.fill, { pitch: 0.9 + 0.2 * shot.fill });
+    // A grunt with a strong shot only: on a gentle tap it would feel out of place.
+    const A = CONFIG.audio;
+    if (shot.fill >= A.attackMinPower) sfx.play('attack', 0.6 + 0.4 * (shot.fill - A.attackMinPower) / (1 - A.attackMinPower));
   }
   canvas.addEventListener('pointerup', (e) => endAim(e, true));
   canvas.addEventListener('pointercancel', (e) => endAim(e, false));

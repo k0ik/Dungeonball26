@@ -895,6 +895,7 @@ export const CONFIG = {
     // Rolling (a loop per moving ball, src/audio.js roll): louder with speed,
     // and only near you: full within rollNear tiles of your ball, fading to
     // nothing at rollFar.
+    attackMinPower: 0.6, // a shot this strong or stronger (share of full power) makes you grunt
     awareRearmSeconds: 1.5, // an enemy cries out on spotting you only after this long out of sight
     awareMinInterval: 0.35, // seconds between two such cries (several spotting you at once)
     rollVolume: 0.7,

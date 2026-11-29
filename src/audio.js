@@ -24,10 +24,12 @@ import swordPickup from './sounds/sword-pickup.wav?inline';
 import swordKill from './sounds/sword-kill-01.wav?inline';
 // (rolling1, in src/sounds, is set aside for now: trying rolling2.)
 import lavaDeath from './sounds/lava-death.wav?inline';
-import pain1 from './sounds/pain1.wav?inline';
-import pain2 from './sounds/pain2.wav?inline';
-import pain3 from './sounds/pain3.wav?inline';
-import pain4 from './sounds/pain4.wav?inline';
+// (pain1 to 4, in src/sounds, are set aside: punches replaced them.)
+import punch1 from './sounds/punch1.wav?inline';
+import punch2 from './sounds/punch2.wav?inline';
+import punch3 from './sounds/punch3.wav?inline';
+import punch4 from './sounds/punch4.wav?inline';
+import levelEnd from './sounds/level-end.wav?inline';
 import goblinDeath1 from './sounds/goblin-death1.wav?inline';
 import goblinDeath2 from './sounds/goblin-death2.wav?inline';
 import goblinDeath3 from './sounds/goblin-death3.wav?inline';
@@ -43,16 +45,18 @@ import rollingIce from './sounds/rolling-ice.wav?inline';
 import potion1 from './sounds/potion1.wav?inline';
 import rollingBrute from './sounds/rolling-brute.wav?inline';
 
+const PUNCHES = [punch1, punch2, punch3, punch4];
 const CLACKS = [clack1, clack2, clack3, clack4, clack5];
 // Recorded sounds: name -> its variants. They replace any synth of that name.
 const SAMPLES = {
   ball: CLACKS, // two balls meeting
   hit: CLACKS, // your ball hitting an enemy (and a Jekyll's attack), for now
   wall: CLACKS, // any ball hitting a wall (trying the clacks; wall1 to 3 were first)
-  hurt: CLACKS, // an enemy hitting you (trying the clacks; it was a synthesized thud)
+  hurt: PUNCHES, // an enemy hitting you (it was the clacks, and a synthesized thud before)
   goop: [goop1, goop2, goop3], // a Sticky Icky heaving along
   potion: [potion1], // picking up (and so drinking) a potion, or buying health
-  pain: [pain1, pain2, pain3, pain4], // an enemy wounded (hurt but still standing)
+  pain: PUNCHES, // an enemy wounded, a goblin aside (it was pain1 to 4, vocal)
+  exit: [levelEnd], // you reach the exit tile
   goblinDeath: [goblinDeath1, goblinDeath2, goblinDeath3], // a goblin (the basic enemy) killed
   goblinAware: [goblinAware1, goblinAware2, goblinAware3], // a goblin spots you
   goblinHit: [goblinHit1, goblinHit2, goblinHit3], // a goblin wounded (other enemies: pain)

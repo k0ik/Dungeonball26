@@ -1514,7 +1514,12 @@ export function createGame(container, levels, startIndex = 0) {
         }
         if (o.amount) floatAt(o.target, `-${o.amount}`, o.type === 'combo' ? 'combo' : ''); // (a golem's split does no damage)
         if (o.amount && o.target.hp > 0) enemyViews.get(o.target)?.ouch(CONFIG.render.enemyOuchSeconds); // >.<
-        if (o.amount && o.target.hp > 0) sfx.play(o.target.type ? 'pain' : 'goblinHit', 0.8, { pitch: 0.95 + Math.random() * 0.1 }); // it cries out (a goblin its own way)
+        if (o.amount && o.target.hp > 0) {
+          // A goblin cries out (over your hit's punch); another enemy takes
+          // a punch, unless it was your hit, which already punched.
+          if (!o.target.type) sfx.play('goblinHit', 0.8, { pitch: 0.95 + Math.random() * 0.1 });
+          else if (o.type !== 'hit') sfx.play('pain', 0.8, { pitch: 0.95 + Math.random() * 0.1 });
+        }
         if (o.amount) hitStop(CONFIG.effects.hitStopHit); // a beat on the impact (hitStop keeps the longest)
         if (o.amount && o.target.hp > 0) effects.splat(o.target.x, o.target.z, o.target.vx, o.target.vz, enemyColor(o.target), false, onFloor, wallHit);
         if (o.type === 'hit' && state.phase === 'shot' && state.shotRec) {

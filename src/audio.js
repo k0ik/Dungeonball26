@@ -50,9 +50,9 @@ const CLACKS = [clack1, clack2, clack3, clack4, clack5];
 // Recorded sounds: name -> its variants. They replace any synth of that name.
 const SAMPLES = {
   ball: CLACKS, // two balls meeting
-  hit: CLACKS, // your ball hitting an enemy (and a Jekyll's attack), for now
+  hit: PUNCHES, // your ball hitting an enemy (a goblin's cry stacks on it; it was the clacks)
   wall: CLACKS, // any ball hitting a wall (trying the clacks; wall1 to 3 were first)
-  hurt: PUNCHES, // an enemy hitting you (it was the clacks, and a synthesized thud before)
+  hurt: CLACKS, // an enemy hitting you (it was the punches for a while, and a synthesized thud first)
   goop: [goop1, goop2, goop3], // a Sticky Icky heaving along
   potion: [potion1], // picking up (and so drinking) a potion, or buying health
   pain: PUNCHES, // an enemy wounded, a goblin aside (it was pain1 to 4, vocal)

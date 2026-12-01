@@ -110,10 +110,19 @@ export function createCameraRig() {
     if (!trip) return false;
     trip.t += dt;
     const e = easeInOut(Math.min(1, trip.t / trip.seconds));
-    target.x = trip.from.x + (goal.x - trip.from.x) * e;
-    target.z = trip.from.z + (goal.z - trip.from.z) * e;
-    viewWidth = trip.from.w + (goal.width - trip.from.w) * e;
-    if (trip.t >= trip.seconds) trip = null;
+    // The trip heads for a smoothed copy of the goal: set straight from a
+    // goal that moved about frame to frame, the view jumped with it (seen
+    // at 60 fps as the map flickering between two framings).
+    const g = trip.goal;
+    if (!g.set) Object.assign(g, { x: goal.x, z: goal.z, w: goal.width, set: true });
+    const k = 1 - Math.exp(-K.tripGoalRate * dt);
+    g.x += (goal.x - g.x) * k;
+    g.z += (goal.z - g.z) * k;
+    g.w += (goal.width - g.w) * k;
+    target.x = trip.from.x + (g.x - trip.from.x) * e;
+    target.z = trip.from.z + (g.z - trip.from.z) * e;
+    viewWidth = trip.from.w + (g.w - trip.from.w) * e;
+    if (trip.t >= trip.seconds) trip = null; // (then the usual smoothing carries on toward the goal)
     return true;
   }
 
@@ -173,7 +182,7 @@ export function createCameraRig() {
     /** True once the camera has (nearly) reached its current framing. */
     /** Start a trip (see travel): an eased move over `seconds` to the next goals. */
     startTrip(seconds) {
-      trip = { t: 0, seconds, from: { x: target.x, z: target.z, w: viewWidth } };
+      trip = { t: 0, seconds, from: { x: target.x, z: target.z, w: viewWidth }, goal: { set: false } };
     },
     get settled() {
       return (

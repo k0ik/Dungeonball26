@@ -194,7 +194,8 @@ export function createGame(container, levels, startIndex = 0) {
    * overshot to four times too wide.
    */
   let fitOver = 0; // > 1 while some framed point is off the real screen
-  function enemyFit(points) {
+  let fitNeed = 0; // the width asked for, smoothed (see below)
+  function enemyFit(points, dt) {
     const C = CONFIG.camera;
     let over = 0;
     for (const p of points) {
@@ -203,8 +204,15 @@ export function createGame(container, levels, startIndex = 0) {
       over = Math.max(over, Math.abs(fitProbe.x) / (1 - 2 * C.aimFitSide), fitProbe.y > 0 ? fitProbe.y / (1 - 2 * C.aimFitTop) : -fitProbe.y / (1 - 2 * C.aimFitBottom));
     }
     fitOver = over;
-    state.fitDebug = { over, n: points.length }; // debugging
-    return rig.viewWidth * over * 1.04;
+    // Smoothed, at a rate that doesn't depend on the frame rate: asked for
+    // raw, each frame's width (measured on the last frame's view) fed the
+    // next one's, and near the end of a trip (which follows its goal almost
+    // directly) that loop swung between two framings every frame at 60 fps
+    // (your "double vision": the map at two sizes).
+    const raw = rig.viewWidth * over * 1.04;
+    fitNeed = fitNeed ? fitNeed + (raw - fitNeed) * (1 - Math.exp(-CONFIG.camera.enemyFitRate * dt)) : raw;
+    state.fitDebug = { over, raw, need: fitNeed, n: points.length }; // debugging
+    return fitNeed;
   }
 
   function aimOverflow(points) {
@@ -692,6 +700,7 @@ export function createGame(container, levels, startIndex = 0) {
     }
     state.moves = moves;
     if (moves.length) rig.startTrip(CONFIG.camera.enemyTripSeconds); // one eased trip out to frame them
+    fitNeed = 0; // the real-view fit starts afresh
     if (!moves.length) {
       state.phase = 'aim';
       newRound();
@@ -2500,7 +2509,7 @@ export function createGame(container, levels, startIndex = 0) {
           // it can; nothing moving, back to you.
           const points = enemyFraming(realDt);
           state.framePoints = points; // debugging: what the camera is fitting
-          if (points.length) rig.frame(points, Math.max(tight, enemyFit(points)), realDt, 1, C.enemyMaxWidth);
+          if (points.length) rig.frame(points, Math.max(tight, enemyFit(points, realDt)), realDt, 1, C.enemyMaxWidth);
           else rig.focus(hero, tight, realDt, C.restZoomRate);
         } else {
           // Your shot (and the rest): centred on you, widening (fast) to keep

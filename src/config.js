@@ -504,6 +504,8 @@ export const CONFIG = {
     enemyTripSeconds: 2.2,
     returnTripSeconds: 1.5,
     enemyFollowShare: 0.5,
+    tripGoalRate: 5, // 1/s: a trip heads for a smoothed copy of its goal, so a goal that jitters can't make the view flicker
+    enemyFitRate: 3, // 1/s: how fast the real-view fit's asked-for width follows its measurement (smoothed, or it fed back and flickered)
     returnBoostSeconds: 2, // (the trip itself is returnTripSeconds)
     // The enemies wait for the camera to arrive before they move (at most enemyTurnMaxWait).
     settleDistance: 0.6, // tiles from the framing goal that count as arrived

@@ -495,7 +495,8 @@ export function createGame(container, levels, startIndex = 0) {
   function stopPanning() {
     if (!state.panned) return;
     state.panned = false;
-    state.returnBoost = CONFIG.camera.returnBoostSeconds; // glide back briskly
+    state.returnBoost = CONFIG.camera.returnBoostSeconds; // back to you briskly
+    rig.startTrip(CONFIG.camera.returnTripSeconds);
   }
   overlay.setHeroMarker(hero, stopPanning);
 
@@ -690,6 +691,7 @@ export function createGame(container, levels, startIndex = 0) {
       }
     }
     state.moves = moves;
+    if (moves.length) rig.startTrip(CONFIG.camera.enemyTripSeconds); // one eased trip out to frame them
     if (!moves.length) {
       state.phase = 'aim';
       newRound();
@@ -2259,7 +2261,8 @@ export function createGame(container, levels, startIndex = 0) {
           endMoveForGold();
           state.phase = 'aim';
           newRound();
-          state.returnBoost = CONFIG.camera.returnBoostSeconds; // snap back to you quickly
+          state.returnBoost = CONFIG.camera.returnBoostSeconds; // back to you
+          rig.startTrip(CONFIG.camera.returnTripSeconds); // one eased trip
         }
         break;
       case 'down': {
@@ -2452,7 +2455,7 @@ export function createGame(container, levels, startIndex = 0) {
         // Your turn, at rest: on your ball at the baseline zoom
         // (baseViewWidth; no zooming in on you); aiming zooms out from here
         // with power.
-        rig.focus(hero, C.baseViewWidth, realDt, C.restZoomRate, 1, state.returnBoost > 0 ? C.returnGlide : 0); // back to you: a glide
+        rig.focus(hero, C.baseViewWidth, realDt, C.restZoomRate, boost); // back to you: a trip (startTrip) first
       } else {
         const fast = Math.min(1, speedOf(hero) / CONFIG.aim.maxLaunchSpeed);
         const tight = C.baseViewWidth; // the baseline: shots and the enemy turn widen from it and come back to it

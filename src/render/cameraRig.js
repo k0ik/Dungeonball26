@@ -97,31 +97,26 @@ export function createCameraRig() {
   let box = { minX: -Infinity, maxX: Infinity, minY: -Infinity, maxY: Infinity };
   let aspect = 9 / 16;
   let viewWidth = K.baseViewWidth;
-  // Gliding (the enemy turn's framing, and the trip back to you): a
-  // critically damped spring on the look point and the width, so a move
-  // starts gently, speeds up and eases slowly into place, instead of the
-  // plain smoothing's jump off the mark. Velocities start from rest
-  // whenever a glide begins (no glide in the last 0.1 s).
-  const glideVel = { x: 0, z: 0, w: 0 };
-  let lastGlide = -Infinity;
-  function glide(omega, dt) {
-    const now = performance.now();
-    if (now - lastGlide > 100) glideVel.x = glideVel.z = glideVel.w = 0;
-    lastGlide = now;
-    const n = Math.max(1, Math.ceil(dt / (1 / 120)));
-    const h = dt / n;
-    for (let i = 0; i < n; i++) {
-      for (const [k, get, set] of [
-        ['x', () => target.x, (v) => (target.x = v)],
-        ['z', () => target.z, (v) => (target.z = v)],
-        ['w', () => viewWidth, (v) => (viewWidth = v)],
-      ]) {
-        const to = k === 'w' ? goal.width : goal[k];
-        glideVel[k] += (omega * omega * (to - get()) - 2 * omega * glideVel[k]) * h;
-        set(get() + glideVel[k] * h);
-      }
-    }
+  // Travelling (into the enemy turn, and back to you): one smooth trip on
+  // an ease-in-out curve over a fixed time, from where the view was toward
+  // wherever the goal is now (it may still move; the curve just follows
+  // it). No spring: a spring tracking a moving goal swayed (too busy).
+  let trip = null; // { t, seconds, from: { x, z, w } }
+  // Sine ease-in-out: gentle at both ends, and at its fastest only about
+  // 1.6 times its average speed (a cubic peaked at 3 times: a lurch mid-trip).
+  const easeInOut = (u) => (1 - Math.cos(Math.PI * u)) / 2;
+  /** Step a trip, if one is under way. Returns false once there's none. */
+  function travel(dt) {
+    if (!trip) return false;
+    trip.t += dt;
+    const e = easeInOut(Math.min(1, trip.t / trip.seconds));
+    target.x = trip.from.x + (goal.x - trip.from.x) * e;
+    target.z = trip.from.z + (goal.z - trip.from.z) * e;
+    viewWidth = trip.from.w + (goal.width - trip.from.w) * e;
+    if (trip.t >= trip.seconds) trip = null;
+    return true;
   }
+
   // While aiming: the width at the press, and where the ball sat on screen
   // then, as a fraction of the view width from its centre.
   const aim = { width: K.baseViewWidth, fx: 0, fy: 0 };
@@ -176,8 +171,13 @@ export function createCameraRig() {
       return viewWidth;
     },
     /** True once the camera has (nearly) reached its current framing. */
+    /** Start a trip (see travel): an eased move over `seconds` to the next goals. */
+    startTrip(seconds) {
+      trip = { t: 0, seconds, from: { x: target.x, z: target.z, w: viewWidth } };
+    },
     get settled() {
       return (
+        !trip &&
         Math.hypot(goal.x - target.x, goal.z - target.z) < K.settleDistance &&
         Math.abs(goal.width - viewWidth) < goal.width * K.settleZoom
       );
@@ -224,12 +224,10 @@ export function createCameraRig() {
      * Ease toward centring `center` at exactly `width` (kept inside the level),
      * with `zoomRate` (1/s) for the zoom: the turn-start push-in and the plan view.
      */
-    focus(center, width, dt, zoomRate, boost = 1, glideOmega = 0) {
+    focus(center, width, dt, zoomRate, boost = 1) {
       Object.assign(goal, { x: center.x, z: center.z, width });
       clampGoal();
-      if (glideOmega) {
-        // The trip back to you: a glide (see glide) rather than a snap.
-        glide(glideOmega, dt);
+      if (travel(dt)) {
         applyFrustum();
         place();
         return;
@@ -279,7 +277,16 @@ export function createCameraRig() {
     frame(points, minWidth, dt, boost = 1, maxWidth = K.maxFrameWidth) {
       Object.assign(goal, computeFraming(points, { yaw, elevation, aspect, minWidth, maxWidth, padding: K.framePadding }));
       clampGoal();
-      glide(K.enemyGlide * boost, dt); // eased in and out (see glide)
+      if (!travel(dt)) {
+        // Following the movers: plain smoothing, unhurried (enemyFollowShare
+        // of the usual rates), so it never lurches.
+        const s = K.enemyFollowShare * boost;
+        const k = 1 - Math.exp(-K.followRate * s * dt);
+        target.x += (goal.x - target.x) * k;
+        target.z += (goal.z - target.z) * k;
+        const rate = goal.width > viewWidth ? K.zoomOutRate : K.zoomInRate;
+        viewWidth += (goal.width - viewWidth) * (1 - Math.exp(-rate * s * dt));
+      }
       applyFrustum();
       place();
     },

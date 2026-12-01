@@ -497,13 +497,14 @@ export const CONFIG = {
     // Back to your turn: the camera returns to you this many times faster than
     // it normally follows, until it has arrived (at most returnBoostSeconds).
     returnBoost: 3,
-    // Glides (cameraRig glide): the enemy turn's framing and the trip back to
-    // you move on a critically damped spring of this stiffness (1/s): they
-    // ease in and ease out. About twice as slow as the old smoothing: the
-    // enemy framing takes some 2.5 s to settle, the return to you about 1.6 s.
-    enemyGlide: 2.4,
-    returnGlide: 3,
-    returnBoostSeconds: 2, // (it's a glide now: returnGlide)
+    // Trips (cameraRig startTrip): into the enemy turn and back to you, the
+    // view travels on one ease-in-out curve over a fixed time (a spring was
+    // tried: too busy, it swayed). Then, while enemies move, it follows them
+    // with plain smoothing at enemyFollowShare of the usual rates.
+    enemyTripSeconds: 2.2,
+    returnTripSeconds: 1.5,
+    enemyFollowShare: 0.5,
+    returnBoostSeconds: 2, // (the trip itself is returnTripSeconds)
     // The enemies wait for the camera to arrive before they move (at most enemyTurnMaxWait).
     settleDistance: 0.6, // tiles from the framing goal that count as arrived
     settleZoom: 0.12, // fraction of the goal width that counts as arrived

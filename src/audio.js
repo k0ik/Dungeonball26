@@ -317,7 +317,7 @@ export function createAudio(camera) {
     },
     /** For tests: which recorded sounds have loaded, and the rolling loops playing (key -> level). */
     get debug() {
-      return { loaded, loops: Object.keys(loops), rolling: [...rolls.values()].map((r) => r.level) };
+      return { loaded, loops: Object.keys(loops), rolling: [...rolls.values()].map((r) => r.level), voices: [...rolls.values()].map((r) => ({ name: r.name, level: +r.level.toFixed(2), gain: +r.voice.gain.gain.value.toFixed(2), playing: r.voice.isPlaying })) };
     },
     /**
      * Rolling sounds, once a frame: `targets` lists the balls that should
@@ -339,7 +339,7 @@ export function createAudio(camera) {
             voice.offset = Math.random() * loops[name].duration; // so loops don't play in step
             voice.setVolume(0);
             voice.play();
-            r = { voice, level: 0, target: 0, gain: LOOP_GAIN[name] ?? 1 };
+            r = { voice, name, level: 0, target: 0, gain: LOOP_GAIN[name] ?? 1 };
             rolls.set(key, r);
           }
           r.target = Math.min(1, gain);

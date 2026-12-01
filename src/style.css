@@ -279,6 +279,33 @@ body {
   box-shadow: 0 0 0 2px #ffd23f;
 }
 
+/* Lost sight of you: a white "?" for a second, then it fades away. */
+.alert.lost {
+  color: #fff;
+  text-shadow:
+    0 0 2px #1a1c22,
+    0 1px 0 #1a1c22,
+    0 -1px 0 #1a1c22,
+    1px 0 0 #1a1c22,
+    -1px 0 0 #1a1c22;
+  animation: alert-lost 1.4s linear forwards;
+}
+
+.alert.lost.edge {
+  background: rgba(26, 28, 34, 0.85);
+  box-shadow: 0 0 0 2px #fff;
+}
+
+@keyframes alert-lost {
+  0%,
+  71% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
 @keyframes alert-pulse {
   to {
     scale: 1.35;

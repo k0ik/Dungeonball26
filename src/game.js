@@ -2099,6 +2099,7 @@ export function createGame(container, levels, startIndex = 0) {
     enemy.aware = aware;
     if (!aware) {
       enemy.lostSight = world.time;
+      overlay.lostSight(enemy); // its "!" turns to a "?" for a second, then fades
       return;
     }
     if (world.time - (enemy.lostSight ?? -Infinity) < CONFIG.audio.awareRearmSeconds) return;
@@ -2352,6 +2353,7 @@ export function createGame(container, levels, startIndex = 0) {
         // cool off too), but its eyes follow your rolling skull.
         enemy.watching = hero;
         enemy.enraged = false;
+        enemy.aware = false; // quietly (no "?"): you're out of it, not out of sight
         overlay.setAlert(enemy, false, false);
         enemyViews.get(enemy)?.setAngry(false);
         continue;

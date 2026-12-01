@@ -2,8 +2,8 @@
 #########
 #########
 ##EEEEE##
-#ECOOO1E#
-#EOOXOOE#
+#EOOOOOE#
+#ECOXO1E#
 #EOOOOOE#
 #EOOOOOE#
 #EOO.OOE#

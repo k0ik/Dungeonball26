@@ -9,7 +9,7 @@ import theOnion from './levels/the-onion.txt?raw';
 import billiards from './levels/billiards.txt?raw';
 import babyBilliards from './levels/baby-billiards.txt?raw';
 import barrelRun from './levels/barrel-run.txt?raw';
-import lineOfSight from './levels/line-of-sight.txt?raw';
+import doubleTap from './levels/double-tap.txt?raw';
 import fight from './levels/fight.txt?raw';
 import tut01 from './levels/tut01.txt?raw';
 import floorIsLava from './levels/floor-is-lava.txt?raw';
@@ -26,9 +26,9 @@ const LEVELS = [
   // `message` (optional): shown in a panel at the bottom while you're on the level.
   { id: 'tut01', name: 'Welcome to Dungeonball', text: tut01, message: 'Press on the ball and drag to aim. Release to shoot. Reach the exit.' },
   { id: 'floor-is-lava', name: 'The Floor is Lava', text: floorIsLava, message: 'Be careful! Sometimes full power is dangerous.' },
-  { id: 'line-of-sight', name: 'Line of Sight', text: lineOfSight, message: 'Enemies only attack if they can see you.' },
-  { id: 'fight', name: 'Fight!', text: fight, message: "You're tougher than you think." },
-  { id: 'barrel-run', name: 'Barrel Run', text: barrelRun, message: 'Wooden barrels contain loot. Red barrels contain explosives.' },
+  { id: 'double-tap', name: 'Double Tap', text: doubleTap, message: 'Knock enemies into walls and hit them again on rebound.' },
+  { id: 'fight', name: 'Fight!', text: fight, message: 'Knock enemies into each other!' },
+  { id: 'barrel-run', name: 'Barrel Run', text: barrelRun, message: 'Break barrels open to find health potions, shields and more.' },
   { id: 'baby-billiards', name: 'Baby Billiards', text: babyBilliards },
   { id: 'billiards', name: 'Billiards', text: billiards },
   { id: 'long-hall', name: 'Long Hall', text: longHall },

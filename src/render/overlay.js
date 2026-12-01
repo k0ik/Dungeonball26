@@ -23,7 +23,15 @@ export function createOverlay(container, camera) {
   container.appendChild(layer);
 
   const bars = new Map(); // ball -> { el, fill, shown }
-  const alerts = new Map(); // ball -> { el, on, acting }
+  const alerts = new Map(); // ball -> { el, on, acting, lost }
+  /** The "?" is over: back to a (hidden, unless it sees you) "!". */
+  function endLost(a) {
+    a.lost = false;
+    a.el.classList.remove('lost');
+    a.el.style.visibility = '';
+    a.el.firstChild.textContent = '!';
+    a.el.hidden = !a.on;
+  }
   const floats = new Set(); // { el, x, y, z }: re-placed each frame so they stay on the world spot
   const v = new THREE.Vector3();
   const side = new THREE.Vector3();
@@ -138,17 +146,35 @@ export function createOverlay(container, camera) {
         el.innerHTML = '<span>!</span>';
         el.hidden = true;
         layer.appendChild(el);
-        a = { el, on: false, acting: false };
+        a = { el, on: false, acting: false, lost: false };
+        el.addEventListener('animationend', (e) => {
+          if (e.animationName === 'alert-lost') endLost(a);
+        });
         alerts.set(ball, a);
       }
+      if (on && a.lost) endLost(a); // it sees you again: back to the "!"
       if (a.on !== on) {
         a.on = on;
-        a.el.hidden = !on;
+        a.el.hidden = !on && !a.lost;
       }
       if (a.acting !== acting) {
         a.acting = acting;
         a.el.classList.toggle('acting', acting);
       }
+    },
+    /**
+     * An enemy lost sight of you: its "!" turns into a white "?" that stays a
+     * second, then fades away (the CSS animation; overlay.lostSeconds).
+     */
+    lostSight(ball) {
+      const a = alerts.get(ball);
+      if (!a) return;
+      a.lost = true;
+      a.el.hidden = false;
+      a.el.firstChild.textContent = '?';
+      a.el.classList.remove('lost');
+      void a.el.offsetWidth; // restart the fade if it was already running
+      a.el.classList.add('lost');
     },
     /**
      * Rising, fading label at a world point, e.g. "-1". With `follow` (a ball),
@@ -244,12 +270,16 @@ export function createOverlay(container, camera) {
         }
       }
       for (const [ball, a] of alerts) {
-        if (!a.on) continue;
+        if (!a.on && !a.lost) continue;
         const p = aboveBall(ball, ALERT_HEIGHT);
         // Off screen: pin to the nearest edge so the watcher is never a surprise.
         const left = Math.min(w - EDGE_MARGIN, Math.max(EDGE_MARGIN, p.left));
         const top = Math.min(h - EDGE_MARGIN, Math.max(TOP_RESERVED + EDGE_MARGIN, p.top));
         const pinned = left !== p.left || top !== p.top;
+        if (a.lost && !a.on) {
+          a.el.style.visibility = pinned ? 'hidden' : ''; // a "?" off screen isn't pinned to the edge
+          if (pinned) continue;
+        }
         a.el.classList.toggle('edge', pinned);
         placeAt(a.el, left, pinned ? top + 12 : top);
       }

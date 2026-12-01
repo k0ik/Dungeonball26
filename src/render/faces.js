@@ -1,0 +1,512 @@
+// Face textures for the balls: drawn once on a 128px canvas and cached. The
+// face is a camera-facing sprite set just in front of its sphere, so it always
+// looks at you whichever way the ball rolls.
+
+import * as THREE from 'three';
+import { CONFIG } from '../config.js';
+
+const cache = {};
+
+function faceTexture(name, draw) {
+  if (cache[name]) return cache[name];
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const g = canvas.getContext('2d');
+  g.fillStyle = g.strokeStyle = `#${CONFIG.colors.enemyFace.toString(16).padStart(6, '0')}`;
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  draw(g);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.userData.face = name;
+  return (cache[name] = tex);
+}
+
+// Blinking (design doc: Blinking): each open-eyed face has a closed-eye twin.
+// For most, the eyes are erased (the ball's own colour shows) and a closed
+// lid drawn in their place: eye centres and sizes on the 128px canvas. The
+// goblin's brows overlap its eyes, so it draws its own closed eyes.
+const EYES = {
+  calm: [[46, 50, 8, 13], [80, 50, 8, 13]],
+  angry: [[45, 56, 11, 13], [83, 56, 11, 13]],
+  confident: [[46, 54, 8, 12], [82, 54, 8, 12]],
+  determined: [[46, 52, 9, 12], [82, 52, 9, 12]],
+  worried: [[46, 56, 8, 13], [82, 56, 8, 13]],
+};
+const blinkCache = {};
+/** The closed-eye twin of face texture `tex`, or null for a face that doesn't blink (ouch, dead). */
+export function blinkOf(tex) {
+  const name = tex?.userData.face;
+  if (!name) return null;
+  if (name in blinkCache) return blinkCache[name];
+  if (name === 'goblinCalm' || name === 'goblinAngry') return (blinkCache[name] = faceTexture(`${name}Blink`, (g) => goblinFace(g, name === 'goblinAngry', true)));
+  const eyes = EYES[name];
+  if (!eyes) return (blinkCache[name] = null);
+  const t = faceTexture(`${name}Blink`, (g) => {
+    g.drawImage(tex.image, 0, 0);
+    g.globalCompositeOperation = 'destination-out';
+    for (const [x, y, rx, ry] of eyes) {
+      g.beginPath();
+      g.ellipse(x, y, rx + 2, ry + 2, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.globalCompositeOperation = 'source-over';
+    g.lineWidth = 6;
+    for (const [x, y, rx] of eyes) {
+      g.beginPath();
+      g.moveTo(x - rx - 2, y + 2);
+      g.quadraticCurveTo(x, y + rx + 2, x + rx + 2, y + 2);
+      g.stroke();
+    }
+  });
+  return (blinkCache[name] = t);
+}
+
+// --- Enemies ---------------------------------------------------------------
+
+/**
+ * A goblin's face (after the reference art): big yellow eyes with dark
+ * pupils, heavy brows and a frown with two small fangs poking up from it.
+ * `angry` lowers the brows hard over narrowed eyes and opens the mouth.
+ */
+function goblinFace(g, angry, closed = false) {
+  const ink = g.fillStyle;
+  // Drawn big, filling more of the ball, so it reads at play distance.
+  g.translate(64, 66);
+  g.scale(1.28, 1.28);
+  g.translate(-64, -66);
+  const eyeY = angry ? 56 : 52;
+  for (const [x, side] of [
+    [45, -1],
+    [83, 1],
+  ]) {
+    if (closed) {
+      // Blinking: a closed lid, curved down, where the eye was.
+      g.strokeStyle = ink;
+      g.lineWidth = 6;
+      g.beginPath();
+      g.moveTo(x - 13, eyeY);
+      g.quadraticCurveTo(x, eyeY + 10, x + 13, eyeY);
+      g.stroke();
+    } else {
+      // The eye: a yellow ellipse, outlined, with a dark pupil.
+      g.beginPath();
+      g.ellipse(x, eyeY, 14, angry ? 10 : 13, 0, 0, Math.PI * 2);
+      g.fillStyle = '#ffd92e';
+      g.fill();
+      g.lineWidth = 5;
+      g.strokeStyle = ink;
+      g.stroke();
+      g.beginPath();
+      g.arc(x + side * -1.5, eyeY + 1, angry ? 6 : 7, 0, Math.PI * 2);
+      g.fillStyle = ink;
+      g.fill();
+    }
+    // The brow: a heavy wedge, sloping down to the middle (hard when angry).
+    const inner = x - side * 15;
+    const outer = x + side * 15;
+    const drop = angry ? 14 : 6;
+    g.beginPath();
+    g.moveTo(outer, eyeY - 17);
+    g.lineTo(inner, eyeY - 17 + drop);
+    g.lineTo(inner, eyeY - 10 + drop);
+    g.lineTo(outer, eyeY - 11);
+    g.closePath();
+    g.fill();
+    // Angry: the brow cuts across the top of the eye.
+    if (angry) {
+      g.beginPath();
+      g.moveTo(outer, eyeY - 12);
+      g.lineTo(inner, eyeY - 9 + drop);
+      g.lineTo(inner, eyeY - 30);
+      g.lineTo(outer, eyeY - 30);
+      g.closePath();
+      g.globalCompositeOperation = 'destination-out';
+      g.fill();
+      g.globalCompositeOperation = 'source-over';
+      g.beginPath();
+      g.moveTo(outer, eyeY - 17);
+      g.lineTo(inner, eyeY - 17 + drop);
+      g.lineTo(inner, eyeY - 9 + drop);
+      g.lineTo(outer, eyeY - 11);
+      g.closePath();
+      g.fill();
+    }
+  }
+  // The mouth: a frown (open when angry), with two fangs poking up at its corners.
+  g.strokeStyle = ink;
+  g.fillStyle = ink;
+  g.lineWidth = 8;
+  if (angry) {
+    g.beginPath();
+    g.moveTo(42, 98);
+    g.quadraticCurveTo(64, 80, 86, 98);
+    g.quadraticCurveTo(64, 92, 42, 98);
+    g.fill();
+    g.stroke();
+  } else {
+    g.beginPath();
+    g.moveTo(44, 96);
+    g.quadraticCurveTo(64, 84, 84, 96);
+    g.stroke();
+  }
+  g.fillStyle = '#f4f1e4';
+  g.lineWidth = 3;
+  for (const x of [50, 78]) {
+    g.beginPath();
+    g.moveTo(x - 6, 97);
+    g.lineTo(x, 82);
+    g.lineTo(x + 6, 97);
+    g.closePath();
+    g.fill();
+    g.stroke();
+  }
+}
+
+/** A goblin unaware of you. */
+export const goblinCalmFace = () => faceTexture('goblinCalm', (g) => goblinFace(g, false));
+/** A goblin that sees you. */
+export const goblinAngryFace = () => faceTexture('goblinAngry', (g) => goblinFace(g, true));
+
+/** Unaware: the mockup's calm, slightly dumb face: tall oval eyes, a wobbly mouth. */
+export const calmFace = () =>
+  faceTexture('calm', (g) => {
+    for (const x of [46, 80]) {
+      g.beginPath();
+      g.ellipse(x, 50, 7, 12, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.lineWidth = 7;
+    g.beginPath();
+    g.moveTo(42, 90);
+    g.quadraticCurveTo(66, 78, 88, 96);
+    g.stroke();
+  });
+
+/** Sees you: the mockup's angry face: slanted eyes under hard brows, a bared grimace. */
+export const angryFace = () =>
+  faceTexture('angry', (g) => {
+    for (const [x, tilt] of [
+      [45, 0.55],
+      [83, -0.55],
+    ]) {
+      g.beginPath();
+      g.ellipse(x, 56, 8, 11, tilt, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.lineWidth = 8;
+    g.beginPath();
+    g.moveTo(30, 34);
+    g.lineTo(56, 46);
+    g.moveTo(98, 34);
+    g.lineTo(72, 46);
+    g.stroke();
+    // Open, snarling mouth: flat top, rounded bottom.
+    g.beginPath();
+    g.moveTo(40, 84);
+    g.lineTo(90, 80);
+    g.quadraticCurveTo(70, 112, 44, 96);
+    g.closePath();
+    g.fill();
+  });
+
+// --- Hero ------------------------------------------------------------------
+
+/** At rest: confident: one brow cocked, one eye a little narrowed, a lopsided smirk. */
+const confidentFace = () =>
+  faceTexture('confident', (g) => {
+    g.beginPath();
+    g.ellipse(46, 54, 7, 11, 0, 0, Math.PI * 2);
+    g.fill();
+    // Right eye with a lowered, flat lid.
+    g.beginPath();
+    g.ellipse(82, 54, 7, 11, 0, 0, Math.PI * 2);
+    g.save();
+    g.clip();
+    g.fillRect(70, 50, 24, 20);
+    g.restore();
+    g.lineWidth = 6;
+    g.beginPath();
+    g.moveTo(36, 36);
+    g.quadraticCurveTo(46, 26, 56, 34); // raised, arched brow
+    g.moveTo(72, 40);
+    g.lineTo(92, 40); // level brow
+    g.stroke();
+    g.lineWidth = 7;
+    g.beginPath();
+    g.moveTo(44, 84);
+    g.quadraticCurveTo(70, 100, 92, 76); // smirk, higher on the right
+    g.stroke();
+  });
+
+/** Aiming and on the move: determined: brows down, eyes narrowed, lips set. */
+const determinedFace = () =>
+  faceTexture('determined', (g) => {
+    for (const x of [46, 82]) {
+      g.beginPath();
+      g.ellipse(x, 52, 8, 11, 0, 0, Math.PI); // lower half: a flat, focused lid
+      g.fill();
+    }
+    g.lineWidth = 7;
+    g.beginPath();
+    g.moveTo(32, 36);
+    g.lineTo(57, 45);
+    g.moveTo(96, 36);
+    g.lineTo(71, 45);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(48, 90);
+    g.lineTo(82, 87);
+    g.stroke();
+  });
+
+/** Hit: ouch: eyes squeezed shut, mouth open in a yelp (you, and enemies when they're hurt). */
+export const ouchFace = () =>
+  faceTexture('ouch', (g) => {
+    g.lineWidth = 7;
+    g.beginPath();
+    g.moveTo(35, 40);
+    g.lineTo(54, 51);
+    g.lineTo(35, 62);
+    g.moveTo(93, 40);
+    g.lineTo(74, 51);
+    g.lineTo(93, 62);
+    g.stroke();
+    g.beginPath();
+    g.ellipse(64, 91, 11, 13, 0, 0, Math.PI * 2);
+    g.fill();
+  });
+
+/** Enemy turn: worried: brows pinched up in the middle, wide eyes, a wobbly mouth, a bead of sweat. */
+const worriedFace = () =>
+  faceTexture('worried', (g) => {
+    for (const x of [46, 82]) {
+      g.beginPath();
+      g.ellipse(x, 56, 7, 12, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.lineWidth = 6;
+    g.beginPath();
+    g.moveTo(33, 40);
+    g.lineTo(56, 31); // inner ends raised: the opposite of the angry slant
+    g.moveTo(95, 40);
+    g.lineTo(72, 31);
+    g.stroke();
+    g.lineWidth = 6;
+    g.beginPath();
+    g.moveTo(46, 94);
+    g.bezierCurveTo(52, 86, 58, 86, 64, 92);
+    g.bezierCurveTo(70, 98, 76, 98, 82, 90);
+    g.stroke();
+    // Sweat drop at the temple.
+    g.fillStyle = '#6ec6ff';
+    g.beginPath();
+    g.moveTo(106, 30);
+    g.quadraticCurveTo(114, 44, 106, 48);
+    g.quadraticCurveTo(98, 44, 106, 30);
+    g.fill();
+  });
+
+/** Knocked out: a skull: XX eyes, a grin of teeth. */
+function drawDead(g) {
+    g.lineWidth = 7;
+    g.beginPath();
+    for (const x of [46, 82]) {
+      g.moveTo(x - 9, 45);
+      g.lineTo(x + 9, 63);
+      g.moveTo(x + 9, 45);
+      g.lineTo(x - 9, 63);
+    }
+    g.stroke();
+    g.lineWidth = 5;
+    g.beginPath();
+    g.moveTo(42, 88);
+    g.lineTo(86, 88); // the jaw line
+    for (const x of [51, 60, 69, 78]) {
+      g.moveTo(x, 81);
+      g.lineTo(x, 95); // teeth
+    }
+    g.stroke();
+}
+export const deadFace = () => faceTexture('dead', drawDead);
+
+let skullTex = null;
+/**
+ * The skull's face painted onto the ball itself (an equirectangular map for
+ * a SphereGeometry), so it rolls and tumbles with the body instead of
+ * turning to the camera: helpless, not in control. The face sits on the
+ * sphere's local -z side (u = 0.75, on the equator), covering about 90°.
+ */
+export function skullTexture() {
+  if (skullTex) return skullTex;
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 256;
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#ffffff'; // white: the material's colour tints it bone
+  g.fillRect(0, 0, 512, 256);
+  // Old bone: grime in soft brown blotches, darker specks, and a hairline
+  // crack across the crown. Seeded, so it's the same skull every time.
+  let seed = 9;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 70; i++) {
+    const x = rand() * 512;
+    const y = 30 + rand() * 196;
+    const r = 6 + rand() * 26;
+    const grad = g.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0, `rgba(${110 + rand() * 40},${85 + rand() * 30},${55 + rand() * 20},${0.12 + rand() * 0.22})`);
+    grad.addColorStop(1, 'rgba(110,85,55,0)');
+    g.fillStyle = grad;
+    g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 260; i++) {
+    g.fillStyle = `rgba(70,55,40,${0.15 + rand() * 0.35})`;
+    g.fillRect(rand() * 512, rand() * 256, 1 + rand() * 2.5, 1 + rand() * 2.5);
+  }
+  g.strokeStyle = 'rgba(60,45,35,0.7)';
+  g.lineWidth = 2;
+  g.beginPath();
+  let cx = 330;
+  let cy = 40;
+  g.moveTo(cx, cy);
+  for (let i = 0; i < 9; i++) {
+    cx += 8 + rand() * 10;
+    cy += (rand() - 0.35) * 14;
+    g.lineTo(cx, cy);
+  }
+  g.stroke();
+  g.fillStyle = g.strokeStyle = `#${CONFIG.colors.enemyFace.toString(16).padStart(6, '0')}`;
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  // The 128-unit face drawing, centred at u = 0.75, scaled to match the
+  // living face's size on the ball.
+  g.translate(384, 128);
+  g.scale(1.06, 1.06);
+  g.translate(-64, -64);
+  drawDead(g);
+  skullTex = new THREE.CanvasTexture(canvas);
+  skullTex.colorSpace = THREE.SRGBColorSpace;
+  return skullTex;
+}
+
+export const heroFaces = { confident: confidentFace, determined: determinedFace, ouch: ouchFace, worried: worriedFace, dead: deadFace };
+
+// Which way faces turn: toward the active camera, along its view direction
+// (the usual camera's, or the kill cam's while it's on). `from` (a camera
+// position, each face turning to it from its own ball) is supported but
+// unused: a face sprite lies flat to the screen, so off the middle of a
+// close perspective view it would tilt into its own sphere.
+const faceView = { dir: null, from: null };
+const tmpPos = new THREE.Vector3();
+const tmpDir = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
+
+/** Point every face at a camera: a fixed direction (`dir`, toward the camera), or, with `from`, the camera's position. */
+export function setFaceView(dir, from = null) {
+  (faceView.dir ??= new THREE.Vector3()).copy(dir);
+  faceView.from = from ? (faceView.fromV ??= new THREE.Vector3()).copy(from) : null;
+}
+
+/**
+ * A face painted on its ball (design doc: Faces roll with the ball): a thin
+ * cap of a sphere just outside the ball, textured with the face, on a pivot
+ * at the ball's centre that faceRoller turns. Returns { pivot, face }: add the
+ * pivot to the ball's group; `face` is the mesh (swap `face.material.map` for
+ * expressions).
+ */
+export function faceCap(texture, r) {
+  const size = r * 1.7; // the face drawing's width, as the camera-facing sprite had it
+  const R = r * 1.012; // just off the ball, so the sphere never cuts it
+  const geo = new THREE.SphereGeometry(R, 32, 12, 0, Math.PI * 2, 0, THREE.MathUtils.degToRad(CONFIG.look.capAngle)).rotateX(Math.PI / 2); // a cap round +z
+  // The drawing laid straight on from the front (+z), as it reads face on.
+  const pos = geo.attributes.position;
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) uv.setXY(i, 0.5 + pos.getX(i) / size, 0.5 + pos.getY(i) / size);
+  uv.needsUpdate = true;
+  // alphaTest: the drawing's empty corners must not write depth, or a wall
+  // drawn after it (walls are in the transparent pass) is cut away there.
+  const face = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: texture, transparent: true, alphaTest: 0.1 }));
+  const pivot = new THREE.Group();
+  pivot.position.y = r;
+  pivot.add(face);
+  return { pivot, face };
+}
+
+/**
+ * Turn a face cap (from faceCap) with its ball: returns update(ball, look, dt).
+ * Rolling, the face rolls with the ball, round the back and over the top,
+ * and stays wherever it falls as the ball comes to rest. After a beat at rest
+ * (look.restBeat) it turns round to face the active camera, upright, and
+ * there it tilts toward
+ * where its ball looks (`look` from src/look.js: { x, z, amount } on the
+ * ground, { sx, sy, amount } on screen, or null for straight ahead), so the
+ * sphere's curve turns the face as a head would.
+ */
+export function faceRoller(pivot, r, startX, startZ) {
+  const L = CONFIG.look;
+  let lastX = startX;
+  let lastZ = startZ;
+  let placed = false;
+  let still = 0; // seconds at rest
+  const axis = new THREE.Vector3();
+  const roll = new THREE.Quaternion();
+  const goal = new THREE.Quaternion();
+  const tilt = new THREE.Quaternion();
+  const m = new THREE.Matrix4();
+  const origin = new THREE.Vector3();
+  const forward = new THREE.Vector3();
+  const right = new THREE.Vector3();
+  const up = new THREE.Vector3();
+  const dir = new THREE.Vector3();
+  const restDir = new THREE.Vector3();
+  return (ball, look, dt) => {
+    // Toward the active camera, from this ball (see setFaceView).
+    let toCam = faceView.dir ?? UP;
+    if (faceView.from && pivot.parent) {
+      pivot.getWorldPosition(tmpPos);
+      toCam = tmpDir.subVectors(faceView.from, tmpPos).normalize();
+    }
+    // At rest the face looks out across the room, toward the camera's side
+    // but lower than the camera itself (look.restElevationDeg): pointed
+    // straight at a high camera, every face stared up at the sky.
+    const hl = Math.hypot(toCam.x, toCam.z);
+    if (hl > 0.2) {
+      const e = THREE.MathUtils.degToRad(L.restElevationDeg);
+      restDir.set((toCam.x / hl) * Math.cos(e), Math.sin(e), (toCam.z / hl) * Math.cos(e));
+    } else restDir.copy(toCam); // a camera looking straight down (a kill cut): face it
+    // Front and upright, tilted toward the look.
+    m.lookAt(restDir, origin, UP);
+    goal.setFromRotationMatrix(m);
+    if (look) {
+      forward.copy(restDir).negate();
+      right.crossVectors(forward, UP).normalize();
+      up.crossVectors(right, forward).normalize();
+      if (look.sx != null) dir.copy(right).multiplyScalar(look.sx).addScaledVector(up, look.sy);
+      else dir.set(look.x, 0, look.z);
+      axis.crossVectors(restDir, dir);
+      if (axis.lengthSq() > 1e-9 && look.amount > 0) {
+        tilt.setFromAxisAngle(axis.normalize(), THREE.MathUtils.degToRad(L.tilt) * Math.min(1, look.amount));
+        goal.premultiply(tilt);
+      }
+    }
+    if (!placed) {
+      pivot.quaternion.copy(goal);
+      placed = true;
+    }
+    // Roll by the distance moved (axis: up × motion).
+    const dx = ball.x - lastX;
+    const dz = ball.z - lastZ;
+    const dist = Math.hypot(dx, dz);
+    if (dist > 1e-6 && dist < 2) {
+      axis.set(dz, 0, -dx).divideScalar(dist);
+      roll.setFromAxisAngle(axis, dist / r);
+      pivot.quaternion.premultiply(roll);
+    }
+    lastX = ball.x;
+    lastZ = ball.z;
+    // At rest for a beat: round to the front (and on with the look).
+    still = Math.hypot(ball.vx ?? 0, ball.vz ?? 0) < L.restSpeed ? still + dt : 0;
+    if (still >= L.restBeat && dt > 0) pivot.quaternion.slerp(goal, 1 - Math.exp(-L.frontRate * dt));
+  };
+}
+

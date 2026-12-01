@@ -1,0 +1,479 @@
+// Enemy ball: a magenta toon sphere with an outline and a face that always
+// looks at the camera, like the mockup. Enemies don't show rolling; the face
+// is a camera-facing sprite set just in front of the sphere. It's calm while
+// the enemy can't see the hero and turns angry while it can.
+
+import * as THREE from 'three';
+import { CONFIG } from '../config.js';
+import { toonMaterial, outlineHullMaterial, clearOccluder } from './materials.js';
+import { createBreather } from './breathe.js';
+import { createBlinker } from './blink.js';
+import { calmFace, angryFace, goblinCalmFace, goblinAngryFace, ouchFace, deadFace, faceCap, faceRoller } from './faces.js';
+
+const shadowMaterial = new THREE.MeshBasicMaterial({
+  color: CONFIG.colors.shadow,
+  transparent: true,
+  opacity: 0.3,
+  depthWrite: false,
+});
+
+export function createEnemyView(ball) {
+  const r = ball.radius;
+  const group = new THREE.Group();
+
+  const color = (ball.type && CONFIG.enemy.types[ball.type].color) ?? CONFIG.colors.enemy;
+  let poisonShown = false;
+  const body = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 20), clearOccluder(toonMaterial(color)));
+  body.position.y = r;
+  const outline = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), outlineHullMaterial);
+  outline.scale.setScalar(CONFIG.render.outlineScale);
+  outline.position.y = r;
+
+  // A bomb has no face: it's a thing, not a creature (it never attacks).
+  // Its face is painted on the ball and rolls with it, then comes round to the
+  // front as it comes to rest, and looks about (faces.js faceRoller).
+  // A goblin (the basic enemy) has its own faces.
+  const goblin = !ball.type && !!CONFIG.render.goblin;
+  const calm = goblin ? goblinCalmFace : calmFace;
+  const angryLook = goblin ? goblinAngryFace : angryFace;
+  const cap = ball.type === 'bomb' || ball.type === 'gold' ? null : faceCap(calm(), r);
+  const face = cap?.face ?? null;
+  let angry = false;
+  const rollFace = cap ? faceRoller(cap.pivot, r, ball.x, ball.z) : null;
+
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(r * 0.95, 24), shadowMaterial);
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.005;
+
+  group.add(shadow, outline, body);
+  if (cap) group.add(cap.pivot);
+
+  // A bomb has a fuse on top (its shape cue, not just its colour). Once lit
+  // the body turns red and a spark flickers at the fuse's tip; the fuse
+  // burns shorter with each step, so the countdown reads without colour.
+  let spark = null;
+  let fuse = null;
+  const FUSE_LEN = 0.22;
+  if (ball.type === 'bomb') {
+    fuse = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, FUSE_LEN, 8).translate(0, FUSE_LEN / 2, 0), toonMaterial(0xc9b48a));
+    fuse.position.set(0, r * 2 - 0.05, 0);
+    fuse.rotation.z = -0.35;
+    spark = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd23f }));
+    spark.visible = false;
+    fuse.add(spark);
+    group.add(fuse);
+  }
+  let sparkT = 0;
+
+  // A Seeker has an antenna on top (its shape cue, not just its colour).
+  if (ball.type === 'seeker') {
+    const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.2, 6), toonMaterial(0x0b3a6e));
+    stalk.position.set(0, r * 2 + 0.08, 0);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), toonMaterial(0x9fd4ff));
+    tip.position.set(0, r * 2 + 0.2, 0);
+    group.add(stalk, tip);
+  }
+  // An Ice ball wears a crown of ice crystals (its shape cue, not just its colour).
+  if (ball.type === 'ice') {
+    const crystal = toonMaterial(0xf2fbff);
+    for (const [ang, tilt, h] of [[0, 0, 0.28], [2.1, 0.5, 0.21], [4.2, 0.5, 0.19], [1.05, 0.55, 0.15]]) {
+      const c = new THREE.Mesh(new THREE.ConeGeometry(0.06, h, 5).translate(0, h / 2, 0), crystal);
+      c.position.set(Math.cos(ang) * 0.06 * Math.sign(tilt), r * 2 - 0.03, Math.sin(ang) * 0.06 * Math.sign(tilt));
+      c.rotation.set(Math.sin(ang) * tilt, 0, -Math.cos(ang) * tilt);
+      group.add(c);
+    }
+  }
+  // A Sticky Icky has blobs of goop stuck on it (its shape cue).
+  if (ball.type === 'sticky') {
+    const goop = toonMaterial(0x5a7d1e);
+    for (const [ang, h, s] of [[0.4, 0.55, 0.085], [2.3, 0.35, 0.07], [4.1, 0.7, 0.075], [5.4, 0.25, 0.06], [1.2, 0.9, 0.065]]) {
+      const blob = new THREE.Mesh(new THREE.SphereGeometry(r * s * 4, 10, 8), goop);
+      const y = r * (0.3 + h * 1.4);
+      const rr = Math.sqrt(Math.max(0, r * r - (y - r) ** 2)) * 0.97;
+      blob.position.set(Math.cos(ang) * rr, y, Math.sin(ang) * rr);
+      blob.scale.set(1, 1.3, 1); // a little drippy
+      group.add(blob);
+    }
+  }
+  // A basic enemy is a goblin (design doc: Goblins): a floppy felt hat that
+  // stays upright on top while the ball rolls under it, and one floating fist
+  // beside it. The hat flies off when it dies (as a helmet would).
+  let helmet = null;
+  let helmetFly = null; // once it pops off: { vx, vy, vz, spin, t }
+  let hat = null;
+  let fist = null;
+  if (!ball.type && CONFIG.render.goblin) {
+    hat = goblinHat(r);
+    helmet = hat; // flies off on death like the helmet
+    group.add(hat);
+    fist = goblinFist(r, color);
+    group.add(fist);
+  }
+  if (!ball.type && CONFIG.render.helmet && ball.hp >= 2 && !hat) {
+    const R = CONFIG.render;
+    const hr = r * R.helmetScale;
+    const cap = new THREE.SphereGeometry(hr, 28, 10, 0, Math.PI * 2, 0, R.helmetCover);
+    helmet = new THREE.Group();
+    const shell = new THREE.Mesh(cap, toonMaterial(R.helmetColor, { side: THREE.DoubleSide }));
+    // The outline: a slightly bigger back-faced copy, which also darkens the inside of the cap.
+    const hull = new THREE.Mesh(cap, outlineHullMaterial);
+    hull.scale.setScalar(CONFIG.render.outlineScale);
+    const rimR = hr * Math.sin(R.helmetCover);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(rimR, hr * 0.07, 6, 28), toonMaterial(R.helmetRimColor));
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = hr * Math.cos(R.helmetCover);
+    helmet.add(hull, shell, rim);
+    helmet.position.y = r;
+    group.add(helmet);
+  }
+  // Rocks the helmet back, away from wherever the face sits on the ball now
+  // (toward the camera, slid by where it looks), easing so it wobbles rather
+  // than snaps. The first call places it outright.
+  const UP = new THREE.Vector3(0, 1, 0);
+  const helmetUp = new THREE.Vector3();
+  const helmetGoal = new THREE.Quaternion();
+  const faceAt = new THREE.Vector3();
+  let helmetPlaced = false;
+  function rockHelmet(dt) {
+    if (!helmet || helmetFly || !face || helmet === hat) return;
+    const R = CONFIG.render;
+    // The face's direction from the ball's centre: the helmet tips the other
+    // way, as far as it takes to keep helmetClear between the face's middle
+    // and its crown, so the higher the face (looking up), the further back.
+    faceAt.set(0, 0, 1).applyQuaternion(cap.pivot.quaternion);
+    const fx = faceAt.x;
+    const fy = faceAt.y;
+    const fz = faceAt.z;
+    const len = Math.hypot(fx, fz) || 1;
+    const faceAngle = Math.atan2(len, fy); // from straight up
+    const tilt = Math.min(R.helmetTiltMax, Math.max(R.helmetTiltMin, R.helmetClear - faceAngle));
+    helmetUp.set(-fx / len, 0, -fz / len).multiplyScalar(Math.sin(tilt)).addScaledVector(UP, Math.cos(tilt)).normalize();
+    helmetGoal.setFromUnitVectors(UP, helmetUp);
+    if (!helmetPlaced || dt <= 0) helmet.quaternion.copy(helmetGoal);
+    else helmet.quaternion.slerp(helmetGoal, 1 - Math.exp(-R.helmetRockRate * dt));
+    helmetPlaced = true;
+  }
+  /** The helmet pops off (into the scene, so it outlives a shrinking ball): up, away and tumbling. */
+  function popHelmet() {
+    if (!helmet || helmetFly || !group.parent) return;
+    group.parent.attach(helmet);
+    const a = Math.random() * Math.PI * 2;
+    helmetFly = { vx: Math.cos(a) * 1.2, vy: 3.2, vz: Math.sin(a) * 1.2, spin: 9 + Math.random() * 5, axis: new THREE.Vector3(Math.sin(a), 0, -Math.cos(a)), t: 0 };
+  }
+  // The hat leans back against the way the ball is going (on a spring), so
+  // it wobbles when the ball starts, stops or bounces; and it follows the
+  // face's gaze (ball.look), tilting and turning toward it like a head.
+  const hatTilt = { x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0 };
+  function wobbleHat(dt) {
+    if (dt <= 0) return;
+    const G = CONFIG.render.goblin;
+    // Where it looks, on the ground (screen right is +x, screen up is -z).
+    const L = ball.look;
+    let lx = 0;
+    let lz = 0;
+    if (L && L.amount > 0) {
+      const gx = L.sx ?? L.x;
+      const gz = L.sy != null ? -L.sy : L.z;
+      const len = Math.hypot(gx, gz) || 1;
+      lx = (gx / len) * Math.min(1, L.amount);
+      lz = (gz / len) * Math.min(1, L.amount);
+    }
+    const tx = THREE.MathUtils.clamp(-ball.vz * G.hatLean, -0.35, 0.35) + lz * G.hatLook; // about x: back from motion along z; back further looking up
+    const tz = THREE.MathUtils.clamp(ball.vx * G.hatLean, -0.35, 0.35) - lx * G.hatLook; // about z: back from motion along x; over toward a look to the side
+    const ty = lx * G.hatLookTurn; // and turned toward it (its front toward +x for a look right)
+    // In small steps: one long frame (back from another window or tab) in a
+    // single step threw the stiff spring into a spin.
+    const n = Math.ceil(dt / (1 / 120));
+    const h = dt / n;
+    for (let i = 0; i < n; i++) {
+      for (const [k, v, t] of [['x', 'vx', tx], ['z', 'vz', tz], ['y', 'vy', ty]]) {
+        hatTilt[v] += ((t - hatTilt[k]) * G.hatSpring - hatTilt[v] * G.hatDamp) * h;
+        hatTilt[k] += hatTilt[v] * h;
+      }
+    }
+    hat.rotation.set(G.hatForward + hatTilt.x, hatTilt.y, hatTilt.z);
+  }
+  // The fist floats at its side, bobbing; shakes when angry; drops when
+  // hurt; trails behind when the ball moves.
+  let fistT = Math.random() * 10;
+  const fistAt = new THREE.Vector3();
+  function moveFist(dt) {
+    const G = CONFIG.render.goblin;
+    fistT += dt;
+    const hurt = ouchLeft > 0 && ouchLeft < Infinity;
+    const shake = angry && !hurt ? Math.sin(fistT * 22) * 0.035 : 0;
+    fistAt.set(
+      r * G.fistOut - THREE.MathUtils.clamp(ball.vx * 0.03, -0.15, 0.15),
+      r * G.fistUp + Math.sin(fistT * 2.4) * 0.025 + (angry && !hurt ? 0.07 : 0) - (hurt ? 0.1 : 0) + shake,
+      r * 0.35 - THREE.MathUtils.clamp(ball.vz * 0.03, -0.15, 0.15),
+    );
+    fist.position.lerp(fistAt, 1 - Math.exp(-14 * dt));
+    fist.rotation.z = (angry ? -0.5 : -0.2) + shake * 4;
+  }
+  let ouchLeft = 0; // seconds left on the ouch face
+  // The face it's wearing (open-eyed); what shows can be its blink.
+  let faceTex = face?.material.map ?? null;
+  const blink = createBlinker();
+  function showFace(tex) {
+    faceTex = tex;
+    setMap(tex);
+  }
+  function setMap(tex) {
+    if (face.material.map === tex) return;
+    face.material.map = tex;
+    face.material.needsUpdate = true;
+  }
+  let ghostOpacity = ball.phased ? CONFIG.enemy.types.ghost.fadedOpacity : 1;
+  let frontFade = 1; // see-through in front of your skull's close-up (fadeFront)
+  let fadingFront = false;
+  let shownOpacity = 1;
+
+  let dying = -1;
+  let falling = false;
+
+  // Breathing (breathe.js): everything of the ball's, hat and fist included,
+  // in a group that swells and settles at rest.
+  const breath = new THREE.Group();
+  const breathe = createBreather();
+  for (const o of [...group.children]) breath.add(o);
+  group.add(breath);
+
+  return {
+    object: group,
+    /** See-through (on) while it stands in front of your skull's close-up; eases back after. */
+    fadeFront(on) {
+      fadingFront = on;
+    },
+    update(dt) {
+      group.position.set(ball.x, 0, ball.z);
+      rollFace?.(ball, ball.look, dt);
+      // Down to its last HP: the helmet is knocked off, so you can tell at a
+      // glance it goes down to one more hit.
+      if (helmet && helmet !== hat && !helmetFly && ball.hp <= 1 && ball.hp > 0 && dying < 0) popHelmet();
+      if (hat && !helmetFly && helmet === hat) wobbleHat(dt);
+      if (fist && dying < 0) moveFist(dt);
+      if (dying < 0) breathe(breath, dt, Math.hypot(ball.vx, ball.vz), angry);
+      if (face && dying < 0) setMap(blink(faceTex, dt));
+      rockHelmet(dt);
+      if (ouchLeft > 0 && (ouchLeft -= dt) <= 0) showFace(angry ? angryLook() : calm());
+      if (ball.type === 'gold' && dying < 0) {
+        // It shrinks as it wears down (its physics radius shrinks with it).
+        const s = group.scale.x + (ball.radius / r - group.scale.x) * Math.min(1, dt * 6);
+        group.scale.setScalar(s);
+      }
+      // A Ghost fades while it's faded; any enemy fades in front of your
+      // skull's close-up. Both ease, and multiply.
+      if (ball.type === 'ghost') {
+        const target = ball.phased ? CONFIG.enemy.types.ghost.fadedOpacity : 1;
+        ghostOpacity += (target - ghostOpacity) * Math.min(1, dt * 8);
+      }
+      frontFade += ((fadingFront ? CONFIG.objects.chestFadeOpacity : 1) - frontFade) * Math.min(1, dt * 10);
+      if (!fadingFront && frontFade > 0.995) frontFade = 1;
+      const opacity = ghostOpacity * frontFade;
+      if (opacity < 1 || shownOpacity < 1) {
+        shownOpacity = opacity;
+        // See-through (its face too); solid otherwise.
+        const see = opacity < 0.99;
+        for (const m of [body.material, face?.material]) {
+          if (!m) continue;
+          if (m.transparent !== see) {
+            m.transparent = see;
+            m.depthWrite = !see;
+            m.needsUpdate = true; // switching to see-through needs a recompile
+          }
+          m.opacity = opacity;
+        }
+        // The black outline is a shell behind the ball: through a see-through
+        // body it would read as a dark blob, so it goes while faded.
+        outline.visible = !see;
+      }
+      if (ball.type === 'sticky' && dying < 0) {
+        // Creeping: it heaves along like a blob, squashing and stretching in
+        // time with its pace; it settles back round once it stops.
+        const c = ball.crawl;
+        const s = c ? Math.sin(c.t * c.hz * Math.PI * 2) : 0;
+        const k = Math.min(1, dt * 12);
+        group.scale.x += (1 + 0.1 * s - group.scale.x) * k;
+        group.scale.z += (1 + 0.1 * s - group.scale.z) * k;
+        group.scale.y += (1 - 0.16 * s - group.scale.y) * k;
+      }
+      if (ball.type === 'jekyll' && dying < 0) {
+        // Enraged (or mid-attack): dark plum and swollen; calm: sage green.
+        const J = CONFIG.enemy.types.jekyll;
+        const hyde = angry;
+        body.material.color.setHex(hyde ? J.enragedColor : color);
+        const s = group.scale.x + ((hyde ? J.enragedScale : 1) - group.scale.x) * Math.min(1, dt * 10);
+        group.scale.setScalar(s);
+      }
+      if (ball.type !== 'jekyll' && ball.type !== 'bomb' && dying < 0 && !!ball.poisoned !== poisonShown) {
+        // Poisoned (the Poisoned Pen): tinted sickly green.
+        poisonShown = !!ball.poisoned;
+        body.material.color.setHex(color);
+        if (poisonShown) body.material.color.lerp(new THREE.Color(CONFIG.cards.poisonColor), CONFIG.cards.poisonTint);
+      }
+      if (spark) {
+        const lit = ball.fuse != null;
+        spark.visible = lit;
+        sparkT += dt;
+        spark.scale.setScalar(1 + 0.35 * Math.sin(sparkT * 18)); // a steady flicker, not a flash
+        // Full length until lit, shorter once lit, a stub once it has come to rest (about to blow).
+        fuse.scale.y = !lit ? 1 : ball.fuse > 0 ? 0.6 : 0.3;
+        spark.position.set(0, FUSE_LEN, 0);
+        spark.scale.y /= fuse.scale.y; // keep the spark round on the squashed fuse
+        // Lit: blinking red, faster once it has stopped and is about to go off.
+        const blink = !lit || Math.sin(sparkT * (ball.fuse > 0 ? 10 : 26)) > -0.3;
+        body.material.color.setHex(lit && blink ? CONFIG.enemy.types.bomb.litColor : color);
+      }
+      if (dying >= 0 && falling) {
+        // Fell in a pit or lava: it slides on into the middle of the hole
+        // (it's out of the physics by now) and drops out of sight, shrinking.
+        if (ball.fallTo) {
+          const k = 1 - Math.exp(-CONFIG.physics.fallSlide * dt);
+          ball.x += (ball.fallTo.x - ball.x) * k;
+          ball.z += (ball.fallTo.z - ball.z) * k;
+        }
+        dying += dt * (0.25 / CONFIG.render.fallSeconds);
+        const t = Math.min(1, dying / 0.25);
+        group.position.y = -t * t * 1.2;
+        group.scale.setScalar(Math.max(0.001, 1 - t * 0.6));
+        if (t >= 1) group.visible = false;
+      }
+      if (helmetFly) {
+        // The helmet, knocked off: up, away and tumbling, then it drops and fades.
+        const f = helmetFly;
+        f.t += dt;
+        f.vy -= 9 * dt;
+        helmet.position.x += f.vx * dt;
+        helmet.position.y = Math.max(0.05, helmet.position.y + f.vy * dt);
+        helmet.position.z += f.vz * dt;
+        helmet.rotateOnWorldAxis(f.axis, f.spin * dt);
+        const fade = Math.max(0, 1 - Math.max(0, f.t - 0.6) / 0.4);
+        helmet.scale.setScalar(fade);
+        if (fade <= 0) {
+          helmet.parent?.remove(helmet);
+          helmetFly = null;
+          helmet = null; // gone for good
+        }
+      }
+      if (dying >= 0 && !falling) {
+        // Pop: a quick swell, then shrink away.
+        dying += dt;
+        const t = dying / 0.25;
+        const s = t < 0.3 ? 1 + t : Math.max(0, 1.3 * (1 - (t - 0.3) / 0.7));
+        group.scale.setScalar(s);
+        if (t >= 1) group.visible = false;
+      }
+    },
+    /** Angry while it can see the hero, calm (and a bit dumb) otherwise. */
+    setAngry(on) {
+      if (on === angry || !face) return;
+      angry = on;
+      if (ouchLeft <= 0) showFace(on ? angryLook() : calm());
+    },
+    /** Seconds left on the ouch face (debugging). */
+    get ouching() {
+      return ouchLeft;
+    },
+    /** Hurt: the ouch face (>.<) for `seconds`, then back to calm or angry. */
+    ouch(seconds) {
+      if (!face) return;
+      ouchLeft = seconds;
+      showFace(ouchFace());
+    },
+    die() {
+      if (dying < 0) dying = 0;
+      // Killed: it wears your death face (XX eyes) as it pops, which the kill cam's slow motion shows.
+      if (face && !falling) {
+        ouchLeft = Infinity;
+        showFace(deadFace());
+      }
+      if (!falling) popHelmet();
+    },
+    /** Fell in a pit or lava: drops out of sight (CONFIG.render.fallSeconds). */
+    fall() {
+      falling = true;
+      if (dying < 0) dying = 0;
+    },
+    get gone() {
+      return dying >= 0.25 && !helmetFly; // (its knocked-off helmet still flying: not yet)
+    },
+    dispose() {
+      body.geometry.dispose();
+      body.material.dispose();
+      outline.geometry.dispose();
+      face?.material.dispose();
+      helmet?.parent?.remove(helmet);
+    },
+  };
+}
+
+/** A goblin's floppy felt hat: a drooping brim and a cone whose tip flops over. */
+function goblinHat(r) {
+  const G = CONFIG.render.goblin;
+  const hr = r * 0.9;
+  const h = r * 1.5;
+  const pts = [
+    new THREE.Vector2(hr * 1.35, -0.03),
+    new THREE.Vector2(hr * 1.28, 0.02),
+    new THREE.Vector2(hr * 1.0, 0.05),
+    new THREE.Vector2(hr * 0.9, 0.12),
+  ];
+  for (let i = 1; i <= 8; i++) {
+    const t = i / 8;
+    pts.push(new THREE.Vector2(hr * 0.9 * (1 - t) ** 1.15 + 0.01, 0.12 + (h - 0.12) * t));
+  }
+  const geo = new THREE.LatheGeometry(pts, 24);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    let x = pos.getX(i);
+    let y = pos.getY(i);
+    const z = pos.getZ(i);
+    const rad = Math.hypot(x, z);
+    // The brim droops at its edge...
+    if (y < 0.1 && rad > hr) y -= (rad - hr) * 0.45;
+    // ...and the cone's top flops over to one side.
+    const t = Math.max(0, (y - 0.15) / (h - 0.15));
+    x += G.hatFlop * h * t * t;
+    y -= G.hatFlop * 0.55 * h * t * t * t;
+    pos.setXYZ(i, x, y, z);
+  }
+  geo.computeVertexNormals();
+  const body = new THREE.Group();
+  // Like the ball, the hat and fist hide pickups behind them (they clear the x-ray mask).
+  const felt = new THREE.Mesh(geo, clearOccluder(toonMaterial(G.hatColor, { side: THREE.DoubleSide })));
+  const hull = new THREE.Mesh(geo, outlineHullMaterial);
+  hull.scale.setScalar(1.05);
+  const band = new THREE.Mesh(new THREE.TorusGeometry(hr * 0.86, 0.025, 6, 24).rotateX(Math.PI / 2), clearOccluder(toonMaterial(new THREE.Color(G.hatColor).multiplyScalar(0.6))));
+  band.position.y = 0.11;
+  body.add(hull, felt, band);
+  body.position.y = r * G.hatSeat;
+  // On a pivot at the ball's centre, tipped back: the camera looks down
+  // steeply, so a hat straight up on top would hide the face under its brim;
+  // tipped back it sits above the face as seen, as in the art.
+  const hat = new THREE.Group();
+  hat.position.y = r;
+  hat.rotation.x = G.hatForward;
+  hat.add(body);
+  return hat;
+}
+
+/** A goblin's fist: a round mitten with a thumb, floating at its side. */
+function goblinFist(r, color) {
+  const skin = clearOccluder(toonMaterial(new THREE.Color(color).multiplyScalar(0.92)));
+  const fist = new THREE.Group();
+  const s = r * 0.4;
+  const ball = new THREE.SphereGeometry(s, 16, 12);
+  const hand = new THREE.Mesh(ball, skin);
+  hand.scale.set(1.1, 0.95, 1);
+  const hull = new THREE.Mesh(ball, outlineHullMaterial);
+  hull.scale.set(1.1 * 1.12, 0.95 * 1.12, 1.12);
+  const thumb = new THREE.Mesh(new THREE.SphereGeometry(s * 0.42, 10, 8), skin);
+  thumb.position.set(-s * 0.55, s * 0.5, s * 0.55);
+  const thumbHull = new THREE.Mesh(thumb.geometry, outlineHullMaterial);
+  thumbHull.position.copy(thumb.position);
+  thumbHull.scale.setScalar(1.18);
+  fist.add(hull, thumbHull, hand, thumb);
+  fist.position.set(r * CONFIG.render.goblin.fistOut, r * CONFIG.render.goblin.fistUp, r * 0.35);
+  return fist;
+}
+

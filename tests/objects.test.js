@@ -155,9 +155,10 @@ test('loot rolls follow the table, and barrels never hold gold', () => {
   }
   const share = (k) => counts[k] / 4000;
   assert.ok(!counts.gold, 'no gold');
-  assert.ok(Math.abs(share('empty') - 0.43) < 0.04, JSON.stringify(counts));
+  assert.ok(Math.abs(share('empty') - 0.46) < 0.04, JSON.stringify(counts));
   assert.ok(Math.abs(share('potion') - 0.32) < 0.04, JSON.stringify(counts)); // the super potion's share folded in
-  assert.ok(counts.oneUp > 0 && counts.sword > 0 && counts.shield > 0);
+  assert.ok(counts.sword > 0 && counts.shield > 0);
+  assert.ok(!counts.oneUp, 'no 1-ups');
   assert.ok(!counts.superPotion, 'no super potions for now');
 });
 

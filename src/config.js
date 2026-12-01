@@ -271,13 +271,13 @@ export const CONFIG = {
     itemScale: 2, // coins and potions are drawn this much bigger than their first size: game pieces beside the balls, not props
     table: [
       // No gold any more (coins are earned, not found): its share went to the gear and potions.
-      { kind: 'empty', weight: 43 }, // nothing inside
+      { kind: 'empty', weight: 46 }, // nothing inside (43, plus the 1-up's 3: it's gone)
       { kind: 'potion', weight: 32 }, // 24, plus the super potion's 8 while it's out
       // Out of the game for a while (may come back): the super potion (3 HP).
       // { kind: 'superPotion', weight: 8 },
       { kind: 'shield', weight: 14 },
       { kind: 'sword', weight: 8 },
-      { kind: 'oneUp', weight: 3 },
+      // { kind: 'oneUp', weight: 3 }, // removed: no more 1-ups (lives come back by paying to continue)
     ],
     goldMin: 1,
     goldMax: 5,
@@ -375,12 +375,13 @@ export const CONFIG = {
   // levels (artifacts come only from chests). heal is HP, as the potions.
   peddler: {
     items: [
-      { id: 'smallHealth', name: 'Small health', icon: '🧪', price: 50, heal: 1 }, // HP, as a health potion
+      { id: 'smallHealth', name: 'Health Potion', icon: '🧪', price: 50, heal: 1 }, // HP, as a health potion
       // Out for a while (may come back), with the super potion:
       // { id: 'largeHealth', name: 'Large health', icon: '⚗️', price: 125, heal: 3 }, // HP, as a super health potion
-      { id: 'shield', name: 'Shield', icon: '🛡️', price: 90, text: 'Blocks the next hit.' },
-      { id: 'sword', name: 'Sword', icon: '🗡️', price: 90, text: '+3 ATK for your next shot.' },
-      { id: 'oneUp', name: '1-up', icon: '❤️', price: 400, text: 'An extra life.' },
+      { id: 'shield', name: 'Cracked Shield', icon: '🛡️', price: 90, text: 'Blocks the next hit.' },
+      { id: 'sword', name: 'Rusty Sword', icon: '🗡️', price: 90, text: '+3 ATK for your next shot.' },
+      // Removed: no more 1-ups.
+      // { id: 'oneUp', name: '1-up', icon: '❤️', price: 400, text: 'An extra life.' },
     ],
   },
 

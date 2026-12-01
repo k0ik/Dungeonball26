@@ -129,7 +129,7 @@ You have 3 lives. Reaching 0 HP costs one life and puts you back at the level st
 - **Respawn spot:** after a knockout with a life left, you come back where your skull came to rest, at full HP, and the board carries on exactly as it is (enemies, barrels and everything else stay where they ended up). If the skull fell into a pit or lava, or stopped on the exit, you come back where you took your latest shot from instead (or at the start, if you hadn't shot yet on the level). (Before: always where you took your latest shot from, a do-over of the shot that went wrong; before that, always the level's start.) If something has come to rest on that spot, you come back at the nearest free spot instead (searched outward tile by tile, never across a wall). A game over still restarts the level from scratch. (Before: always back at the level's start.)
 - **Board state persists:** dead enemies stay dead, damaged enemies stay damaged, broken barrels stay broken, opened chests and doors stay open, and keys you hold stay with you.
 - **Respawn is safe:** enemies only act after your shot, so you always get the first move after respawning.
-- **Extra lives** come only from a rare barrel drop (a 1-up).
+- **Extra lives:** none to find or buy any more (the 1-up, a rare barrel drop and a peddler item, is removed); at game over you can pay to continue instead (see Planned: the economy, Continues).
 - **Game over** at 0 lives restarts the current level from scratch with 3 lives and full HP (like any respawn; it used to be the HP you entered the level with, which could leave you restarting on 1 HP), but no sword, shield or artifacts.
 - **Between levels:** reaching the exit loads the next level at once (even mid-roll), with a short banner naming it ("One Key, Level 3 of 3"). HP, gear bonuses, lives and score carry over. Unused keys do not.
 - **Run complete:** the exit of the last level darkens the screen with "Run Complete!" and your gold for 4 seconds, then a fresh run starts at level 1 (full HP, no gear, 3 lives, no gold).
@@ -227,11 +227,11 @@ Agreed direction, not built yet. The aim is emergent, improvised play rather tha
 
   | Item | Price | Effect |
   |---|---|---|
-  | 🧪 Small health | 50 | Heals 1 HP, as a health potion |
+  | 🧪 Health Potion (was Small health) | 50 | Heals 1 HP, as a health potion |
   | ~~⚗️ Large health~~ | ~~125~~ | **Out for a while** (may come back), with the super potion: heals 3 HP (a full heal) |
-  | 🛡️ Shield | 90 | A shield, as if picked up |
-  | 🗡️ Sword | 90 | A sword (+3 ATK for your next shot that hits), as if picked up |
-  | ❤️ 1-up | 400 | An extra life |
+  | 🛡️ Cracked Shield (was Shield) | 90 | A shield, as if picked up |
+  | 🗡️ Rusty Sword (was Sword) | 90 | A sword (+3 ATK for your next shot that hits), as if picked up |
+  | ~~❤️ 1-up~~ | ~~400~~ | **Removed** (no more 1-ups) |
 
   Click one to buy it at once; you can buy as many as you can use and afford. An item is greyed out when it would be useless (health at full HP, a shield or sword while you hold one) or you can't afford it (its price in red). Gear you buy carries into the next level like any gear. Gold carries over. Continue loads the next level. Not modelled as a character or placed in the level for now. (It sold 3 artifacts at 40 gold first, with a 5-gold reroll and a 5-gold sell-back.)
 - **Continues:** at game over you can pay to carry on instead: 100 coins the first time in a run, then 200, then 300 and so on. It keeps the continue a lifeline rather than a crutch. (Possibly an in-app purchase one day; if so, mark continued runs on the scoreboard so purchases don't buy rank.)
@@ -289,12 +289,12 @@ A barrel may be empty; otherwise what it drops is left on the floor where the ba
 
 | Result | Chance | Effect |
 | --- | --- | --- |
-| Empty | 43% | Nothing (barrels no longer hold gold: its 30% went to the gear and potions, doubling them) |
+| Empty | 46% | Nothing (43%, plus the removed 1-up's 3%; barrels no longer hold gold: its 30% went to the gear and potions, doubling them) |
 | Health potion | 32% | +1 HP, capped at max (24%, plus the super potion's 8% while it's out) |
 | ~~Super health potion~~ | ~~8%~~ | **Out of the game for a while** (may come back): +3 HP, capped at max (a full heal) |
 | Shield | 14% | You now hold a shield: it cancels the next enemy hit or red-barrel blast on you, then is used up. Shields don't stack |
 | Sword | 8% | +3 ATK (ATK 4). It's spent by the first shot of yours that hits an enemy: every hit in that shot gets the +3, and it breaks as that shot comes to rest ("Sword broke!"). Shots that hit no enemy don't touch it |
-| 1-up | 3% | +1 life |
+| ~~1-up~~ | ~~3%~~ | **Removed** (its 3% went to Empty, now 46%) |
 
 There is no inventory. Each pickup floats above the hero, for example "+1 HP", "+3 HP", "+3", "Shield", "Sword" or "1-up". Like every floating value (damage numbers, "Combo!", labels), it's set large (about twice the HUD text size), rises for about half a second and then holds still for another half second before fading, so it can be read. Anything about you (gold, including a chest's, health, gear, "Blocked!", damage you take) floats above your ball and rides along with it; labels about an enemy stay where they were earned. (A config switch, `render.heroLabelsFollowBall`, leaves your labels in place instead, if that reads better.) Floating values are always kept inside the visible screen. While you hold gear, its icon sits beside your ball: the sword to the right, the shield to the left. Barrels crack from any ball, so knocking an enemy into one breaks it too; only the hero opens chests.
 

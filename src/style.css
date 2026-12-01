@@ -1360,6 +1360,26 @@ body {
 .pick-pair .card.new {
   box-shadow: 0 0 0 3px rgba(255, 210, 63, 0.35), 0 8px 30px rgba(0, 0, 0, 0.5);
 }
+/* The prize-wheel spin: dimmed while it flicks, then a pop as it lands. */
+.pick-pair .card.new.spinning {
+  filter: saturate(0.6) brightness(0.85);
+}
+.pick-pair .card.new.landed {
+  animation: card-land 0.35s ease-out;
+}
+@keyframes card-land {
+  0% {
+    transform: scale(1.12);
+    box-shadow: 0 0 0 6px rgba(255, 210, 63, 0.9), 0 0 40px rgba(255, 210, 63, 0.6);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.confirm-row button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
 .card-pick h2 {
   margin-top: 8px;
 }

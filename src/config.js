@@ -628,6 +628,13 @@ export const CONFIG = {
     exitDescendSeconds: 1.0, // your ball goes down the steps, shrinking into the dark
     exitGlideSeconds: 0.45,
     calloutSeconds: 1.3, // how long a callout (bonus, Combo Kill, Bonus turn) stays
+    // Finding an artifact spins like a prize wheel: the new card flicks
+    // through others, the first after pickSpinStart seconds, each wait
+    // pickSpinGrow times the last, landing once a wait would reach
+    // pickSpinEnd (about 2 s, a dozen flicks, in all).
+    pickSpinStart: 0.045,
+    pickSpinGrow: 1.22,
+    pickSpinEnd: 0.45,
     cardTossSeconds: 1.15, // a knockout: your artifacts tossed up and falling off the screen...
     cardTossHeight: 1.1, // ...first rising this many card heights
     bonusLineSeconds: 0.33, // Bonuses Earned: a line about three times a second

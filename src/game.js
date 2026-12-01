@@ -1124,10 +1124,19 @@ export function createGame(container, levels, startIndex = 0) {
     state.pendingPicks.shift();
     const [id] = offerCards(state.cards, Math.random, 1); // one card, not yet held
     if (!id) return;
-    hud.showCardFind(id, state.cards, (replace) => {
-      if (replace === false) return; // skipped
-      takeArtifact(id, replace);
-    });
+    hud.showCardFind(
+      id,
+      state.cards,
+      (replace) => {
+        if (replace === false) return; // skipped
+        takeArtifact(id, replace);
+      },
+      {
+        // The prize-wheel spin: a tick per flick (rising as it slows), a bright jingle as it lands (taking it then shings).
+        onTick: (slow) => sfx.play('tick', 0.5, { pitch: 1.25 - 0.35 * slow }),
+        onLand: () => sfx.play('key', 0.8),
+      },
+    );
   }
 
   /** Put artifact `id` in your hand (in place of `replace`, if given). Returns false if there was no room. */

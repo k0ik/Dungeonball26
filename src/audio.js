@@ -167,6 +167,13 @@ const SYNTHS = {
     }),
   // Combo kill: a quick bright rising arpeggio.
   comboKill: (ctx) => notes(ctx, [523, 659, 784, 1047], 0.08, 0.45),
+  // The artifact spin's tick: a short dry click, like a prize wheel's pointer.
+  tick: (ctx) =>
+    synth(ctx, 0.05, (t) => {
+      const click = (Math.random() * 2 - 1) * Math.exp(-t * 600);
+      const knock = Math.sin(2 * Math.PI * 1800 * t) * Math.exp(-t * 120);
+      return (click * 0.5 + knock * 0.5) * 0.7;
+    }),
   // Knocked out: three falling notes.
   down: (ctx) => notes(ctx, [523, 392, 262], 0.16, 0.5),
   // Back at the start: two soft rising notes.

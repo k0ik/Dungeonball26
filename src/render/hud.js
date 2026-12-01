@@ -6,7 +6,7 @@
 
 import { CONFIG } from '../config.js';
 import { keyIcon } from './icons.js';
-import { cardById } from '../cards.js';
+import { cardById, CARDS } from '../cards.js';
 
 export function createHud(container) {
   const bar = document.createElement('div');
@@ -322,7 +322,7 @@ export function createHud(container) {
      * A skipped artifact is gone. done(replace) gets null (taken into the
      * empty slot), the swapped-out card's id, or false for a skip.
      */
-    showCardFind(id, held, done, { kicker = 'New artifact' } = {}) {
+    showCardFind(id, held, done, { kicker = 'New artifact', onTick = null, onLand = null } = {}) {
       paused = true; // the game holds still while you choose
       const finish = (answer) => {
         pick.classList.remove('on');
@@ -352,14 +352,57 @@ export function createHud(container) {
         pair.append(col);
       };
       if (old) side('Yours', cardFace(old, 'held'));
-      side(old ? 'New' : '', cardFace(id, 'new'));
+      const face = cardFace(id, 'new');
+      side(old ? 'New' : '', face);
       pair.classList.toggle('two', !!old);
-      pick.querySelector('.no').textContent = old ? 'Keep yours' : 'Skip';
-      pick.querySelector('.yes').textContent = old ? 'Swap' : 'Take';
-      pick.querySelector('.no').addEventListener('click', () => finish(false));
-      pick.querySelector('.yes').addEventListener('click', () => finish(old));
+      const no = pick.querySelector('.no');
+      const yes = pick.querySelector('.yes');
+      no.textContent = old ? 'Keep yours' : 'Skip';
+      yes.textContent = old ? 'Swap' : 'Take';
+      no.addEventListener('click', () => finish(false));
+      yes.addEventListener('click', () => finish(old));
       pick.classList.add('on');
-      pick.querySelector('.yes').focus();
+      // Like a prize wheel: the new card flicks through other artifacts, fast
+      // at first, slowing to a dramatic stop on the one you found. The
+      // choices wait until it lands.
+      const R = CONFIG.render;
+      const show = (cid) => {
+        const c = cardById(cid);
+        face.querySelector('.card-icon').textContent = c.icon;
+        face.querySelector('.card-name').textContent = c.name;
+        face.querySelector('.card-text').textContent = c.text;
+      };
+      const others = CARDS.map((c) => c.id).filter((cid) => cid !== id && !held.includes(cid));
+      const land = () => {
+        show(id);
+        face.classList.remove('spinning');
+        face.classList.add('landed');
+        no.disabled = yes.disabled = false;
+        yes.focus();
+        onLand?.();
+      };
+      if (!others.length) {
+        land();
+        return;
+      }
+      no.disabled = yes.disabled = true;
+      face.classList.add('spinning');
+      let wait = R.pickSpinStart;
+      let last = null;
+      const step = () => {
+        if (wait >= R.pickSpinEnd) {
+          land();
+          return;
+        }
+        let next = others[Math.floor(Math.random() * others.length)];
+        if (next === last && others.length > 1) next = others[(others.indexOf(next) + 1) % others.length];
+        last = next;
+        show(next);
+        onTick?.(wait / R.pickSpinEnd);
+        setTimeout(step, wait * 1000);
+        wait *= R.pickSpinGrow;
+      };
+      step();
     },
     /**
      * Your artifacts are lost (a knockout): each held card is tossed up out

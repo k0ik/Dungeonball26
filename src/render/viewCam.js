@@ -16,6 +16,7 @@ export function createViewCam() {
   const camera = new THREE.PerspectiveCamera(K.viewFov, 9 / 16, 0.05, 300);
   let aspect = 9 / 16;
   let blend = 0; // 0: the high view, 1: pushed in on your ball
+  let leadShare = 1; // how much of the lead applies (0 while framing the enemy turn)
   const highPos = new THREE.Vector3();
   const highLook = new THREE.Vector3();
   const chasePos = new THREE.Vector3();
@@ -47,7 +48,9 @@ export function createViewCam() {
      * Push in while `chasing`, else pull back out, and place the camera.
      * `rig` is the usual camera rig (where to look, how wide).
      */
-    update(chasing, ball, rig, dt) {
+    update(chasing, ball, rig, dt, leadOn = true) {
+      // The lead (below) eases off while a group is framed (the enemy turn).
+      leadShare += ((leadOn ? 1 : 0) - leadShare) * Math.min(1, dt * 4);
       blend = chasing ? Math.min(1, blend + dt / K.chaseSwoopSeconds) : Math.max(0, blend - dt / K.chaseReturnSeconds);
       const e = ease(blend);
       // The high view: on the rig's look point, far enough back along its
@@ -63,7 +66,7 @@ export function createViewCam() {
       highLook.copy(rig.camera.position).addScaledVector(rig.toCamera, -K.distance);
       // A little up the table, so the ball sits low; in proportion to the
       // zoom, so a close-up (your skull, a close call) stays centred on it.
-      const lead = K.viewLead * (rig.viewWidth / K.baseViewWidth);
+      const lead = K.viewLead * (rig.viewWidth / K.baseViewWidth) * leadShare;
       highLook.x -= sx * lead;
       highLook.z -= sz * lead;
       highPos.copy(highLook).addScaledVector(rig.toCamera, d);

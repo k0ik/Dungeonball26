@@ -183,6 +183,33 @@ export function createGame(container, levels, startIndex = 0) {
    */
   const fitProbe = new THREE.Vector3();
   const fitBall = new THREE.Vector3();
+  /**
+   * The enemy turn's framing is worked out on the flat (orthographic) rig,
+   * but you see a tilted perspective view, which can leave the near edge
+   * (often you and whoever is attacking you) off screen. Measure the real
+   * view: while any framed point is outside it (with a margin for the HUD),
+   * widen the framing, and ease back once everything sits well inside.
+   * Returns the scale to apply to the rig's framing width.
+   */
+  let fitScale = 1;
+  let fitOver = 0; // > 1 while some framed point is off the real screen
+  function enemyFit(points, dt) {
+    const C = CONFIG.camera;
+    let over = 0;
+    for (const p of points) {
+      fitProbe.set(p.x, 0.25, p.z).project(viewCam.camera);
+      if (fitProbe.z > 1) {
+        over = Math.max(over, 2);
+        continue;
+      }
+      over = Math.max(over, Math.abs(fitProbe.x) / (1 - 2 * C.aimFitSide), fitProbe.y > 0 ? fitProbe.y / (1 - 2 * C.aimFitTop) : -fitProbe.y / (1 - 2 * C.aimFitBottom));
+    }
+    fitOver = over;
+    if (over > 1) fitScale = Math.min(4, fitScale * (1 + Math.min(0.5, over - 1) * Math.min(1, dt * 8)));
+    else if (over < 0.8) fitScale += (1 - fitScale) * Math.min(1, dt * 0.6);
+    return fitScale;
+  }
+
   function aimOverflow(points) {
     const C = CONFIG.camera;
     // The margins, in the camera's screen units (-1 to 1 each way).
@@ -619,6 +646,7 @@ export function createGame(container, levels, startIndex = 0) {
   // After a short telegraph (red rings, "!"), they all launch together, and
   // it's your turn again once everything is at rest.
   function startEnemyPhase() {
+    fitScale = 1; // the framing's perspective correction starts afresh
     const patrollers = pickPatrollers(enemies().filter((e) => !isTool(e) && e.type !== 'jekyll' && e.type !== 'seeker'));
     let toHero = null; // walking distances to you, for Seekers (worked out once, if any need it)
     const moves = [];
@@ -2191,7 +2219,7 @@ export function createGame(container, levels, startIndex = 0) {
         // enemyTurnMaxWait); then its red ring (and "!", for a lunge) stays
         // on screen for its telegraph before it moves.
         state.waited += dt;
-        if (rig.settled || state.waited >= CONFIG.enemy.enemyTurnMaxWait) state.timer -= dt;
+        if ((rig.settled && fitOver <= 1) || state.waited >= CONFIG.enemy.enemyTurnMaxWait) state.timer -= dt; // every mover truly on screen
         if (state.timer <= 0) launchEnemies();
         break;
       case 'enemyMove':
@@ -2410,7 +2438,7 @@ export function createGame(container, levels, startIndex = 0) {
           // it can; nothing moving, back to you.
           const points = enemyFraming(realDt);
           state.framePoints = points; // debugging: what the camera is fitting
-          if (points.length) rig.frame(points, tight, realDt, 1, C.enemyMaxWidth);
+          if (points.length) rig.frame(points, tight, realDt, 1, C.enemyMaxWidth, enemyFit(points, realDt));
           else rig.focus(hero, tight, realDt, C.restZoomRate);
         } else {
           // Your shot (and the rest): centred on you, widening (fast) to keep
@@ -2432,7 +2460,7 @@ export function createGame(container, levels, startIndex = 0) {
     lighting.setCut(cutting);
     if (cutting) aimCutCam(realDt);
     // The view: pushed in behind your ball while your shot rolls, high otherwise.
-    viewCam.update(chaseOn && state.phase === 'shot' && !hero.inert, hero, rig, realDt);
+    viewCam.update(chaseOn && state.phase === 'shot' && !hero.inert, hero, rig, realDt, !(state.phase === 'enemyWait' || state.phase === 'enemyMove'));
     if (viewCam.blend > 0 && !state.aiming) setSeeThrough(hero, [], viewCam.camera.getWorldDirection(viewDir), realDt); // walls between it and your ball fade
     const view = cutting ? cutCam : viewCam.camera;
     renderer.render(scene, view);
@@ -2488,6 +2516,7 @@ export function createGame(container, levels, startIndex = 0) {
     effects,
     state,
     rig,
+    viewCam, // debugging
     renderer,
     enemyViews, // debugging
     respawn,

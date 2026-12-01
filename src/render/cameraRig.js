@@ -244,8 +244,11 @@ export function createCameraRig() {
      * (the speed-based zoom); the framing only ever widens beyond it.
      */
     /** `boost` multiplies the follow and zoom rates (the snappy return to your turn). */
-    frame(points, minWidth, dt, boost = 1, maxWidth = K.maxFrameWidth) {
+    frame(points, minWidth, dt, boost = 1, maxWidth = K.maxFrameWidth, scale = 1) {
       Object.assign(goal, computeFraming(points, { yaw, elevation, aspect, minWidth, maxWidth, padding: K.framePadding }));
+      // `scale` widens it further: the real view is a tilted perspective, which
+      // the flat framing above can under-fit (the caller measures that).
+      goal.width = Math.min(maxWidth, goal.width * scale);
       clampGoal();
       const k = 1 - Math.exp(-K.followRate * boost * dt);
       target.x += (goal.x - target.x) * k;

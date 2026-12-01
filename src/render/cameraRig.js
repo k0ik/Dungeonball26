@@ -97,6 +97,31 @@ export function createCameraRig() {
   let box = { minX: -Infinity, maxX: Infinity, minY: -Infinity, maxY: Infinity };
   let aspect = 9 / 16;
   let viewWidth = K.baseViewWidth;
+  // Gliding (the enemy turn's framing, and the trip back to you): a
+  // critically damped spring on the look point and the width, so a move
+  // starts gently, speeds up and eases slowly into place, instead of the
+  // plain smoothing's jump off the mark. Velocities start from rest
+  // whenever a glide begins (no glide in the last 0.1 s).
+  const glideVel = { x: 0, z: 0, w: 0 };
+  let lastGlide = -Infinity;
+  function glide(omega, dt) {
+    const now = performance.now();
+    if (now - lastGlide > 100) glideVel.x = glideVel.z = glideVel.w = 0;
+    lastGlide = now;
+    const n = Math.max(1, Math.ceil(dt / (1 / 120)));
+    const h = dt / n;
+    for (let i = 0; i < n; i++) {
+      for (const [k, get, set] of [
+        ['x', () => target.x, (v) => (target.x = v)],
+        ['z', () => target.z, (v) => (target.z = v)],
+        ['w', () => viewWidth, (v) => (viewWidth = v)],
+      ]) {
+        const to = k === 'w' ? goal.width : goal[k];
+        glideVel[k] += (omega * omega * (to - get()) - 2 * omega * glideVel[k]) * h;
+        set(get() + glideVel[k] * h);
+      }
+    }
+  }
   // While aiming: the width at the press, and where the ball sat on screen
   // then, as a fraction of the view width from its centre.
   const aim = { width: K.baseViewWidth, fx: 0, fy: 0 };
@@ -199,9 +224,16 @@ export function createCameraRig() {
      * Ease toward centring `center` at exactly `width` (kept inside the level),
      * with `zoomRate` (1/s) for the zoom: the turn-start push-in and the plan view.
      */
-    focus(center, width, dt, zoomRate, boost = 1) {
+    focus(center, width, dt, zoomRate, boost = 1, glideOmega = 0) {
       Object.assign(goal, { x: center.x, z: center.z, width });
       clampGoal();
+      if (glideOmega) {
+        // The trip back to you: a glide (see glide) rather than a snap.
+        glide(glideOmega, dt);
+        applyFrustum();
+        place();
+        return;
+      }
       const k = 1 - Math.exp(-K.followRate * boost * dt);
       target.x += (goal.x - target.x) * k;
       target.z += (goal.z - target.z) * k;
@@ -247,11 +279,7 @@ export function createCameraRig() {
     frame(points, minWidth, dt, boost = 1, maxWidth = K.maxFrameWidth) {
       Object.assign(goal, computeFraming(points, { yaw, elevation, aspect, minWidth, maxWidth, padding: K.framePadding }));
       clampGoal();
-      const k = 1 - Math.exp(-K.followRate * boost * dt);
-      target.x += (goal.x - target.x) * k;
-      target.z += (goal.z - target.z) * k;
-      const rate = goal.width > viewWidth ? K.zoomOutRate : K.zoomInRate;
-      viewWidth += (goal.width - viewWidth) * (1 - Math.exp(-rate * boost * dt));
+      glide(K.enemyGlide * boost, dt); // eased in and out (see glide)
       applyFrustum();
       place();
     },

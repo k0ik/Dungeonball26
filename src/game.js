@@ -2452,7 +2452,7 @@ export function createGame(container, levels, startIndex = 0) {
         // Your turn, at rest: on your ball at the baseline zoom
         // (baseViewWidth; no zooming in on you); aiming zooms out from here
         // with power.
-        rig.focus(hero, C.baseViewWidth, realDt, C.restZoomRate, boost);
+        rig.focus(hero, C.baseViewWidth, realDt, C.restZoomRate, 1, state.returnBoost > 0 ? C.returnGlide : 0); // back to you: a glide
       } else {
         const fast = Math.min(1, speedOf(hero) / CONFIG.aim.maxLaunchSpeed);
         const tight = C.baseViewWidth; // the baseline: shots and the enemy turn widen from it and come back to it

@@ -129,7 +129,7 @@ export const CONFIG = {
     // Red rings under the enemies moving this round. Off for now: they were
     // easily confused with your own green ring.
     turnRings: false,
-    enemyTurnMaxWait: 1.5, // seconds the enemies wait at most for the camera to frame them
+    enemyTurnMaxWait: 2.5, // seconds the enemies wait at most for the camera to frame them (it glides there more slowly now)
     // Enemy types (design doc: "Enemy ideas"). Each changes one thing about
     // the basic enemy; anything a type doesn't set uses the values above.
     types: {
@@ -497,7 +497,13 @@ export const CONFIG = {
     // Back to your turn: the camera returns to you this many times faster than
     // it normally follows, until it has arrived (at most returnBoostSeconds).
     returnBoost: 3,
-    returnBoostSeconds: 1.2,
+    // Glides (cameraRig glide): the enemy turn's framing and the trip back to
+    // you move on a critically damped spring of this stiffness (1/s): they
+    // ease in and ease out. About twice as slow as the old smoothing: the
+    // enemy framing takes some 2.5 s to settle, the return to you about 1.6 s.
+    enemyGlide: 2.4,
+    returnGlide: 3,
+    returnBoostSeconds: 2, // (it's a glide now: returnGlide)
     // The enemies wait for the camera to arrive before they move (at most enemyTurnMaxWait).
     settleDistance: 0.6, // tiles from the framing goal that count as arrived
     settleZoom: 0.12, // fraction of the goal width that counts as arrived

@@ -1532,7 +1532,6 @@ export function createGame(container, levels, startIndex = 0) {
     const floatAt = (ball, text, cls, lift = 0) =>
       overlay.float(text, ball.x, ball.z, ball.radius * 2 + 0.2 + lift, cls, ball === hero ? heroFollow() : null);
     const zaps = [];
-    let comboSounded = false;
     const swordHits = new Set(); // enemies your sword hit in these outcomes: their kill is the sword's
     for (const o of outcomes) {
       if (o.type === 'hit' || o.type === 'combo') {
@@ -1541,17 +1540,12 @@ export function createGame(container, levels, startIndex = 0) {
           sfx.play('hit', 0.9, { pitch: 0.95 + Math.random() * 0.1 });
           swingSword(hero); // this shot spends the sword (if you hold one)
         }
-        else if (!comboSounded) {
-          sfx.play('combo', 0.9);
-          comboSounded = true;
-        }
+        else sfx.play('hit', 0.9, { pitch: 0.95 + Math.random() * 0.1, minInterval: 0.03 }); // enemies colliding land a punch too, as yours do
         if (o.amount) floatAt(o.target, `-${o.amount}`, o.type === 'combo' ? 'combo' : ''); // (a golem's split does no damage)
         if (o.amount && o.target.hp > 0) enemyViews.get(o.target)?.ouch(CONFIG.render.enemyOuchSeconds); // >.<
         if (o.amount && o.target.hp > 0) {
-          // A goblin cries out (over your hit's punch); another enemy takes
-          // a punch, unless it was your hit, which already punched.
+          // A goblin cries out, over the punch (yours, or a combo's).
           if (!o.target.type) sfx.play('goblinHit', 0.8, { pitch: 0.95 + Math.random() * 0.1 });
-          else if (o.type !== 'hit') sfx.play('pain', 0.8, { pitch: 0.95 + Math.random() * 0.1 });
         }
         if (o.amount) hitStop(CONFIG.effects.hitStopHit); // a beat on the impact (hitStop keeps the longest)
         if (o.amount && o.target.hp > 0) effects.splat(o.target.x, o.target.z, o.target.vx, o.target.vz, enemyColor(o.target), false, onFloor, wallHit);

@@ -934,7 +934,29 @@ export function createGame(container, levels, startIndex = 0) {
     state.deathShown = true;
     state.timer = CONFIG.hero.deathScreenSeconds;
     const left = state.lives - 1;
-    hud.showScreen('You Died!', left > 0 ? `${left} ${left === 1 ? 'life remains' : 'lives remain'}` : 'Game Over');
+    hud.showScreen('You Died!', left > 0 ? `${left} ${left === 1 ? 'life remains' : 'lives remain'}` : 'No lives left');
+  }
+
+  /**
+   * Out of lives: always offer to pay to play on (design doc: Continues).
+   * Play On costs CONFIG.hero.continueCost gold and gives you one more life
+   * (you come back as from any knockout, at full HP); Give up is the game
+   * over. Without the gold, Play On is shown but can't be pressed.
+   */
+  function offerContinue() {
+    state.offering = true;
+    hud.hideScreen();
+    const cost = CONFIG.hero.continueCost;
+    hud.showContinue({ cost, gold: state.gold, hp: hero.maxHp }, (play) => {
+      state.offering = false;
+      if (play && state.gold >= cost) {
+        state.gold -= cost;
+        state.lives += 1; // the one afterKnockout takes back: you come back with a life
+        state.continues = (state.continues ?? 0) + 1;
+        sfx.play('oneUp', 0.8);
+      }
+      afterKnockout();
+    });
   }
 
   function afterKnockout() {
@@ -2246,7 +2268,11 @@ export function createGame(container, levels, startIndex = 0) {
         const stopped = resting || state.downTime >= CONFIG.hero.skullRollMaxSeconds;
         if (!state.deathShown) {
           if (state.downTime >= state.deathAt || stopped) showDeathScreen();
-        } else if ((state.timer -= dt) <= 0 && stopped) afterKnockout();
+        } else if ((state.timer -= dt) <= 0 && stopped && !state.offering) {
+          // Your last life: offer to pay to play on before the game is over.
+          if (state.lives <= 1) offerContinue();
+          else afterKnockout();
+        }
         break;
       }
       case 'won':

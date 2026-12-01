@@ -216,6 +216,44 @@ export function createHud(container) {
       death.classList.remove('on');
     },
     /**
+     * Out of lives: the offer to play on. A panel over the dimmed board:
+     * what you get (one more life, full health), a big green Play On with
+     * its price in gold, and a pink Give up. Without the gold, Play On is
+     * greyed out and its price red. done(true) to play on, done(false) to
+     * give up.
+     */
+    showContinue({ cost, gold, hp }, done) {
+      const el = document.createElement('div');
+      el.className = 'continue';
+      el.setAttribute('role', 'dialog');
+      el.setAttribute('aria-label', 'Out of lives');
+      el.innerHTML = `<div class="ct-panel">
+  <h2 class="ct-title">Out of Lives!</h2>
+  <p class="ct-sub">You can still win! Play on and get:</p>
+  <div class="ct-gets">
+    <div class="ct-get"><span class="ct-icon" aria-hidden="true">❤️</span><b>+1</b><small>Life</small></div>
+    <div class="ct-get"><span class="ct-icon" aria-hidden="true">🧪</span><b>${hp}/${hp}</b><small>Health</small></div>
+  </div>
+  <button type="button" class="ct-play"><span>Play On</span><span class="ct-price"><span class="coin"></span><b>${cost}</b></span></button>
+  <p class="ct-note" hidden>Not enough gold (you have ${gold}).</p>
+  <button type="button" class="ct-quit">Give up</button>
+  <p class="ct-warn">Give up and the level starts over from scratch.</p>
+</div>`;
+      container.appendChild(el);
+      const play = el.querySelector('.ct-play');
+      const broke = gold < cost;
+      play.disabled = broke;
+      el.classList.toggle('broke', broke);
+      el.querySelector('.ct-note').hidden = !broke;
+      const finish = (answer) => {
+        el.remove();
+        done(answer);
+      };
+      play.addEventListener('click', () => finish(true));
+      el.querySelector('.ct-quit').addEventListener('click', () => finish(false));
+      (broke ? el.querySelector('.ct-quit') : play).focus();
+    },
+    /**
      * Bonuses Earned, as a level ends: the board dims under a dark veil and
      * the level's bonuses (already added to your gold) appear one by one,
      * name and value, in a chunky font, about three a second (onLine plays

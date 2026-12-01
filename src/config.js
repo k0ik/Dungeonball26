@@ -424,6 +424,7 @@ export const CONFIG = {
     // (or "Game Over") and input is blocked for this long, then it lightens
     // and play resumes from the start.
     deathScreenSeconds: 1.5,
+    continueCost: 100, // gold to play on at a game over (always offered; one more life, full HP)
     skullRollMaxSeconds: 8, // the death screen waits for your skull to stop rolling, at most this long
     // Your skull (knocked out): smaller and slippery, so it skitters on.
     skullScale: 0.8, // its size (and collision radius) against your ball's

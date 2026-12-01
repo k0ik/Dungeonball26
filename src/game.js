@@ -1051,12 +1051,18 @@ export function createGame(container, levels, startIndex = 0) {
    * A bonus: gold now, a callout naming it (unless `callout` is false: the
    * exit's own), and a line on the level's Bonuses Earned screen.
    */
+  /**
+   * A bonus (a trick shot, All Enemies Vanquished...): called out by name
+   * only, and banked on the level's scorecard, not paid: its gold is yours
+   * only once you reach the exit, where Bonuses Earned pays it out line by
+   * line. A game over loses the lot (the level starts over); a knockout
+   * with a life left keeps it (you're still on the level).
+   */
   function bonus(name, gold, callout = true, eyebrow = '') {
-    const got = addGold(gold);
-    state.lvl?.bonuses.push({ name, gold: got });
+    state.lvl?.bonuses.push({ name, gold });
     if (callout) {
       sfx.play('comboKill', 0.6, { pitch: 1.2 });
-      hud.callout(name.endsWith('!') ? name : `${name}!`, '', got, '', eyebrow);
+      hud.callout(name.endsWith('!') ? name : `${name}!`, '', 0, '', eyebrow);
     }
   }
 
@@ -1099,7 +1105,12 @@ export function createGame(container, levels, startIndex = 0) {
     // by one over the darkened board; Continue goes on to the peddler.
     state.phase = 'score';
     let n = 0;
-    hud.showBonuses(state.lvl?.bonuses ?? [], () => sfx.play(n++ % 2 ? 'blocked' : 'gear', 0.8, { pitch: 1 + 0.06 * n }), () => {
+    // Each line pays its gold as it appears (the bonuses were only banked).
+    const payLine = (b) => {
+      sfx.play(n++ % 2 ? 'blocked' : 'gear', 0.8, { pitch: 1 + 0.06 * n });
+      return addGold(b.gold);
+    };
+    hud.showBonuses(state.lvl?.bonuses ?? [], payLine, () => {
       hud.fade(true, 0.2);
       // Then the peddler (between levels), then the next level.
       if (levelIndex + 1 < levels.length) {

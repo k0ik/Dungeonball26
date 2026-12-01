@@ -1691,3 +1691,29 @@ body {
     animation: none;
   }
 }
+
+/* Bonuses Earned: the oversized total under the list, counting up. */
+.bn-total {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+.bn-total .coin {
+  width: 40px;
+  height: 40px;
+}
+.bn-total b {
+  font: 900 64px/1 'Arial Black', 'Arial Bold', Impact, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #ffd23f;
+  text-shadow: 0 4px 0 #7a4a00, 0 0 24px rgba(255, 190, 60, 0.4);
+}
+.bn-total.bump b {
+  animation: bn-bump 0.25s ease-out;
+}
+@keyframes bn-bump {
+  50% {
+    transform: scale(1.12);
+  }
+}

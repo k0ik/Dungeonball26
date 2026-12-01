@@ -255,29 +255,50 @@ export function createHud(container) {
     },
     /**
      * Bonuses Earned, as a level ends: the board dims under a dark veil and
-     * the level's bonuses (already added to your gold) appear one by one,
-     * name and value, in a chunky font, about three a second (onLine plays
-     * each one's sound); the list scrolls if it outgrows the screen. Then a
-     * Continue button; done() when it's pressed.
+     * the level's bonuses appear one by one, name and value, in a chunky
+     * font, about three a second; each is paid as it appears (onLine(b)
+     * pays it, plays its sound and returns the gold actually added), and an
+     * oversized total under the list counts up with them. The list scrolls
+     * if it outgrows the screen. Then a Continue button; done() when pressed.
      */
     showBonuses(list, onLine, done) {
       const el = document.createElement('div');
       el.className = 'bonuses';
-      el.innerHTML = '<h2>Bonuses Earned</h2><ul></ul><button type="button" class="card-skip bn-go" hidden>Continue</button>';
+      el.innerHTML = '<h2>Bonuses Earned</h2><ul></ul><div class="bn-total"><span class="coin"></span><b>0</b></div><button type="button" class="card-skip bn-go" hidden>Continue</button>';
       container.appendChild(el);
       const ul = el.querySelector('ul');
       const go = el.querySelector('.bn-go');
+      const totalEl = el.querySelector('.bn-total b');
+      let total = 0;
+      let shown = 0;
+      // The total counts up to each new sum over a quarter second.
+      const countTo = (to) => {
+        const from = shown;
+        const t0 = performance.now();
+        const step = () => {
+          const u = Math.min(1, (performance.now() - t0) / 250);
+          shown = Math.round(from + (to - from) * u);
+          totalEl.textContent = `${shown}`;
+          if (u < 1 && el.isConnected) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+        totalEl.parentElement.classList.remove('bump');
+        void totalEl.offsetWidth;
+        totalEl.parentElement.classList.add('bump');
+      };
+      if (!list.length) el.querySelector('.bn-total').hidden = true;
       const items = list.length ? list : [{ name: 'None this time', gold: 0 }];
       items.forEach((b, i) => {
         setTimeout(() => {
           const li = document.createElement('li');
           li.innerHTML = '<span></span><b></b>';
           li.querySelector('span').textContent = b.name;
-          li.querySelector('b').textContent = b.gold ? `${b.gold}` : '';
-          if (!b.gold) li.className = 'none';
+          const paid = b.gold ? onLine?.(b) ?? b.gold : 0;
+          li.querySelector('b').textContent = paid ? `${paid}` : '';
+          if (!paid) li.className = 'none';
           ul.append(li);
           ul.scrollTop = ul.scrollHeight;
-          if (b.gold) onLine?.();
+          if (paid) countTo((total += paid));
           if (i === items.length - 1) setTimeout(() => (go.hidden = false), 350);
         }, 450 + i * CONFIG.render.bonusLineSeconds * 1000);
       });

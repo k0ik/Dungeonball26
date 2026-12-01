@@ -228,7 +228,7 @@ Agreed direction, not built yet. The aim is emergent, improvised play rather tha
   | Item | Price | Effect |
   |---|---|---|
   | 🧪 Small health | 50 | Heals 1 HP, as a health potion |
-  | ⚗️ Large health | 125 | Heals 3 HP (a full heal), as a super health potion |
+  | ~~⚗️ Large health~~ | ~~125~~ | **Out for a while** (may come back), with the super potion: heals 3 HP (a full heal) |
   | 🛡️ Shield | 90 | A shield, as if picked up |
   | 🗡️ Sword | 90 | A sword (+3 ATK for your next shot that hits), as if picked up |
   | ❤️ 1-up | 400 | An extra life |
@@ -282,7 +282,7 @@ Barrels, chests, keys and doors are the level's furniture. Chest gold is granted
 | Exit | Ends the level when the hero's center enters its tile. |
 | Coin strip | Single coins placed in the level with `*`, 1 gold each (coins and potions are drawn twice their first size, `loot.itemScale`, to read as game pieces beside the balls rather than props), set out in rows or columns like Pac-Man dots. Coins that touch side by side form one strip. They don't block the ball and are collected by rolling over them (enemies don't take them), with a quick tick that rises in pitch with each coin in the same shot instead of a floating label. **Coin streaks** (Clean Sweep, Super Sweep, Mega Sweep for 5, 10 and 20 coins in one shot) are gone, along with floor coins. A strip also shows you a line: a trail of coins toward a wall hints at a bank shot, and it can draw you across a room into enemies' sight. Money Magnet (a trait card) sweeps up strips from a near miss. |
 | Coins | There is one coin: the single 1-gold coin of the strips. Kill gold and barrel gold used to scatter as coins to roll over; both now fountain up like a chest's and are credited at once (a killed enemy's gear or potion still scatters, see below). Each coin flies out from the spot in an arc to a random clear spot 0.5 to 1.7 tiles away (never into a wall, door or bumper, nor across one), with a random arc height and flight time, so they land one after another, each with a single small bounce and a faint tink. A coin can be taken once it has landed. Collected by rolling over them, so grabbing them can pull you back into an enemy's sight. Scattered coins belong to no strip. Every coin on the floor spins in step with the others (one shared angle), and the same goes for every other pickup of a kind: all shields turn and bob together, all 1-ups, and so on. A coin you take hops straight up, flashes white once and vanishes, like the chest's coins. |
-| Enemy drops | Besides its coins, a kill has separate, rare chances of dropping a sword (5%), a shield (8%) and a potion (12%, a quarter of those a super potion). They're rolled independently, so a lucky kill can drop more than one. Extras fly out and bounce just like the coins, and wait on the floor to be rolled over. |
+| Enemy drops | Besides its coins, a kill has separate, rare chances of dropping a sword (5%), a shield (8%) and a potion (12%; a quarter of those were super potions, out of the game for now, `loot.enemyDrops.superPotionShare` 0). They're rolled independently, so a lucky kill can drop more than one. Extras fly out and bounce just like the coins, and wait on the floor to be rolled over. |
 | Explosive barrel (red) | Solid bumper with the same physics as a barrel. Any contact from the hero or an enemy, at any speed, detonates it: the ball that touched it takes 1 flat damage, ignoring ATK, and the barrel is destroyed with no loot. If it's you and you hold a shield, the shield takes the blast instead ("Blocked!") and is used up. |
 
 A barrel may be empty; otherwise what it drops is left on the floor where the barrel was. You collect it by rolling over it, unless you can't use it right now: a shield while you already hold one, or a potion (or super potion) while your HP is full. Then it stays there, visible, until you roll over it once you can use it. Starting weights, to tune by feel:
@@ -290,8 +290,8 @@ A barrel may be empty; otherwise what it drops is left on the floor where the ba
 | Result | Chance | Effect |
 | --- | --- | --- |
 | Empty | 43% | Nothing (barrels no longer hold gold: its 30% went to the gear and potions, doubling them) |
-| Health potion | 24% | +1 HP, capped at max |
-| Super health potion | 8% | +3 HP, capped at max (a full heal) |
+| Health potion | 32% | +1 HP, capped at max (24%, plus the super potion's 8% while it's out) |
+| ~~Super health potion~~ | ~~8%~~ | **Out of the game for a while** (may come back): +3 HP, capped at max (a full heal) |
 | Shield | 14% | You now hold a shield: it cancels the next enemy hit or red-barrel blast on you, then is used up. Shields don't stack |
 | Sword | 8% | +3 ATK (ATK 4). It's spent by the first shot of yours that hits an enemy: every hit in that shot gets the +3, and it breaks as that shot comes to rest ("Sword broke!"). Shots that hit no enemy don't touch it |
 | 1-up | 3% | +1 life |

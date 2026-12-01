@@ -156,8 +156,9 @@ test('loot rolls follow the table, and barrels never hold gold', () => {
   const share = (k) => counts[k] / 4000;
   assert.ok(!counts.gold, 'no gold');
   assert.ok(Math.abs(share('empty') - 0.43) < 0.04, JSON.stringify(counts));
-  assert.ok(Math.abs(share('potion') - 0.24) < 0.04, JSON.stringify(counts));
-  assert.ok(counts.oneUp > 0 && counts.sword > 0 && counts.superPotion > 0 && counts.shield > 0);
+  assert.ok(Math.abs(share('potion') - 0.32) < 0.04, JSON.stringify(counts)); // the super potion's share folded in
+  assert.ok(counts.oneUp > 0 && counts.sword > 0 && counts.shield > 0);
+  assert.ok(!counts.superPotion, 'no super potions for now');
 });
 
 test('pickup rules: potions wait at full HP, shields do not stack', () => {
@@ -234,7 +235,7 @@ test('enemy drops: sword, shield and potion each on their own rare chance', asyn
   assert.ok(Math.abs(counts.sword / N - D.sword) < 0.01);
   assert.ok(Math.abs(counts.shield / N - D.shield) < 0.01);
   assert.ok(Math.abs((counts.potion + counts.superPotion) / N - D.potion) < 0.01);
-  assert.ok(counts.superPotion > 0 && counts.superPotion < counts.potion);
+  assert.equal(counts.superPotion, 0, 'no super potions for now');
   assert.ok(counts.none / N > 0.7, 'most kills drop only coins');
   assert.ok(counts.several > 0, 'a lucky kill can drop more than one');
 });

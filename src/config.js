@@ -272,8 +272,9 @@ export const CONFIG = {
     table: [
       // No gold any more (coins are earned, not found): its share went to the gear and potions.
       { kind: 'empty', weight: 43 }, // nothing inside
-      { kind: 'potion', weight: 24 },
-      { kind: 'superPotion', weight: 8 },
+      { kind: 'potion', weight: 32 }, // 24, plus the super potion's 8 while it's out
+      // Out of the game for a while (may come back): the super potion (3 HP).
+      // { kind: 'superPotion', weight: 8 },
       { kind: 'shield', weight: 14 },
       { kind: 'sword', weight: 8 },
       { kind: 'oneUp', weight: 3 },
@@ -305,7 +306,7 @@ export const CONFIG = {
     hurtCoinFadeSeconds: 0.5,
     // Besides its coins, a kill has these separate, rare chances of dropping
     // gear or a potion (rolled independently, so more than one can drop).
-    enemyDrops: { sword: 0.05, shield: 0.08, potion: 0.12, superPotionShare: 0.25 },
+    enemyDrops: { sword: 0.05, shield: 0.08, potion: 0.12, superPotionShare: 0 }, // super potions out for a while (it was 0.25 of potion drops)
     // Coin strips: single coins placed in a level ('*'), 1 gold each.
     stripCoinValue: 1,
     // Coin streaks: any coins taken within one of your shots (placed or
@@ -375,7 +376,8 @@ export const CONFIG = {
   peddler: {
     items: [
       { id: 'smallHealth', name: 'Small health', icon: '🧪', price: 50, heal: 1 }, // HP, as a health potion
-      { id: 'largeHealth', name: 'Large health', icon: '⚗️', price: 125, heal: 3 }, // HP, as a super health potion
+      // Out for a while (may come back), with the super potion:
+      // { id: 'largeHealth', name: 'Large health', icon: '⚗️', price: 125, heal: 3 }, // HP, as a super health potion
       { id: 'shield', name: 'Shield', icon: '🛡️', price: 90, text: 'Blocks the next hit.' },
       { id: 'sword', name: 'Sword', icon: '🗡️', price: 90, text: '+3 ATK for your next shot.' },
       { id: 'oneUp', name: '1-up', icon: '❤️', price: 400, text: 'An extra life.' },

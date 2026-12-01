@@ -2176,6 +2176,8 @@ export function createGame(container, levels, startIndex = 0) {
         bleedSkull();
       }
       stepIce(world, level, ice, state.move ?? 0);
+      // Which balls are sliding on ice (their faces stop rolling: faces.js).
+      for (const b of world.balls) b.onIce = ice.get(`${Math.floor(b.x)},${Math.floor(b.z)}`)?.kind === 'ice';
       if (state.phase === 'shot' || state.phase === 'enemyMove') tickBombs(step);
       looks.noteHits(world.events, hasFace);
       rollGold(step);

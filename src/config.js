@@ -594,6 +594,7 @@ export const CONFIG = {
     tilt: 26, // degrees the face turns toward a full look
     restElevationDeg: 38, // at rest a face looks out at this angle above level, toward the camera's side (the camera is at camera.elevationDeg, 58)
     restSpeed: 0.05, // tiles/s: slower than this a ball is at rest (its face rolls freely until then)
+    iceSpinDecay: 2.5, // 1/s: sliding on ice, a face's spin coasts and eases out at this rate
     restBeat: 0.35, // seconds at rest, with the face where it fell, before it turns round to the front
     frontRate: 9, // 1/s: how quickly it then comes round (and follows the look)
     moveMin: 0.15, // tiles/s: slower than this isn't "moving"

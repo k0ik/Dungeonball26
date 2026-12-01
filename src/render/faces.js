@@ -459,6 +459,8 @@ export function faceRoller(pivot, r, startX, startZ) {
   const up = new THREE.Vector3();
   const dir = new THREE.Vector3();
   const restDir = new THREE.Vector3();
+  const spinAxis = new THREE.Vector3(1, 0, 0);
+  let spinRate = 0; // rad/s the face was last turning at (it coasts on ice)
   return (ball, look, dt) => {
     // Toward the active camera, from this ball (see setFaceView).
     let toCam = faceView.dir ?? UP;
@@ -493,15 +495,28 @@ export function faceRoller(pivot, r, startX, startZ) {
       pivot.quaternion.copy(goal);
       placed = true;
     }
-    // Roll by the distance moved (axis: up × motion).
+    // Roll by the distance moved (axis: up × motion). On ice the ball
+    // slides rather than rolls: the face's spin coasts on and eases out to
+    // rest, facing whichever way it ends up (look.iceSpinDecay); off the
+    // ice it rolls with the ball again, and at rest it comes round upright.
     const dx = ball.x - lastX;
     const dz = ball.z - lastZ;
     const dist = Math.hypot(dx, dz);
-    if (dist > 1e-6 && dist < 2) {
+    if (ball.onIce) {
+      if (dt > 0 && spinRate > 1e-3) {
+        spinRate *= Math.exp(-L.iceSpinDecay * dt);
+        roll.setFromAxisAngle(spinAxis, spinRate * dt);
+        pivot.quaternion.premultiply(roll);
+      }
+    } else if (dist > 1e-6 && dist < 2) {
       axis.set(dz, 0, -dx).divideScalar(dist);
       roll.setFromAxisAngle(axis, dist / r);
       pivot.quaternion.premultiply(roll);
-    }
+      if (dt > 0) {
+        spinAxis.copy(axis);
+        spinRate = dist / r / dt;
+      }
+    } else spinRate = 0;
     lastX = ball.x;
     lastZ = ball.z;
     // At rest for a beat: round to the front (and on with the look).

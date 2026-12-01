@@ -482,12 +482,13 @@ export const CONFIG = {
     // The enemy turn: the view leaves you and frames what's moving (or about
     // to move: during the wait, the enemies whose move is coming), as tight
     // as it can, centred on them; a ball drops out enemyLinger after it
-    // stops. Enemies coming for you always count; any other enemy's move
-    // only within enemyFrameRange of you (far patrols play out off screen).
-    // Your ball counts once it's moving (knocked). Nothing moving: back to you.
-    enemyFrameRange: 8, // tiles
+    // stops. Every moving ball counts, however far, zooming out as far as
+    // it takes (it was only those within 8 tiles, and at most 14 tiles
+    // across, so far patrols played out unseen). Your ball counts once it's
+    // moving (knocked). Nothing moving: back to you.
+    enemyMoveRange: 50, // tiles: an enemy this far from you or farther doesn't patrol at all
     enemyLinger: 0.35, // real seconds a ball stays framed after it stops
-    enemyMaxWidth: 14, // tiles across at most
+    enemyMaxWidth: 60, // tiles across at most (in effect no limit: every mover stays in frame)
     enemyBlastBeat: 0.8, // real seconds a bomb's blast stays framed after it goes off
     // Back to your turn: the camera returns to you this many times faster than
     // it normally follows, until it has arrived (at most returnBoostSeconds).

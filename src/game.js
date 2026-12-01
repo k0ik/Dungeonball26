@@ -648,6 +648,8 @@ export function createGame(container, levels, startIndex = 0) {
           moves.push({ enemy, from, kind: 'patrol', hunting: true, ...move });
           claimed.push({ x: move.target.x, z: move.target.z, radius: enemy.radius });
         }
+      } else if (Math.hypot(enemy.x - hero.x, enemy.z - hero.z) > CONFIG.camera.enemyMoveRange) {
+        continue; // too far off to bother: it stays put (and the camera needn't go there)
       } else if (enemy.type === 'seeker') {
         // It can't see you but knows roughly where you are: it always moves, drifting your way.
         toHero ??= walkDistances(level, hero.x, hero.z);
@@ -1699,9 +1701,9 @@ export function createGame(container, levels, startIndex = 0) {
    * What the camera frames in the enemy turn (design doc: "Camerawork"):
    * during the wait, the enemies about to move; then every ball that's
    * moving (knocked balls, bombs and you included), each kept for
-   * enemyLinger after it stops so the view doesn't lurch. Enemies coming for
-   * you always count, and so do you while they are; any other move only
-   * within enemyFrameRange of you. A lit bomb stays framed until it goes
+   * enemyLinger after it stops so the view doesn't lurch. Every mover
+   * counts, however far (enemies beyond enemyMoveRange don't move), and so
+   * do you while they're coming for you. A lit bomb stays framed until it goes
    * off, and its blast for enemyBlastBeat after. With nothing else to show,
    * the closest enemy (with you, if you both fit): there's always an enemy
    * in view on the enemy turn.
@@ -1755,13 +1757,12 @@ export function createGame(container, levels, startIndex = 0) {
   }
   function enemyFraming(realDt) {
     const C = CONFIG.camera;
-    // You've been hit and are rolling from it: the camera stays on you.
-    if (state.phase === 'enemyMove' && (hero.vx !== 0 || hero.vz !== 0) && !hero.inert && enemies().some((e) => combat.hasHitHero(e))) {
-      framed.clear();
-      return [hero];
-    }
+    // Every ball that moves counts, however far off (the camera zooms out as
+    // far as it takes): nothing moves unseen. (Enemies farther than
+    // enemyMoveRange from you don't move at all.) Knocked back by a hit, you
+    // count too, so you stay in the frame with the rest.
     const attackers = new Set(state.moves.filter((m) => (m.kind === 'lunge' && (!m.target || m.target === hero)) || m.hunting).map((m) => m.enemy));
-    const counts = (b) => b === hero || attackers.has(b) || Math.hypot(b.x - hero.x, b.z - hero.z) <= C.enemyFrameRange;
+    const counts = () => true;
     const points = [];
     if (state.phase === 'enemyWait') {
       framed.clear();

@@ -187,27 +187,24 @@ export function createGame(container, levels, startIndex = 0) {
    * The enemy turn's framing is worked out on the flat (orthographic) rig,
    * but you see a tilted perspective view, which can leave the near edge
    * (often you and whoever is attacking you) off screen. Measure the real
-   * view: while any framed point is outside it (with a margin for the HUD),
-   * widen the framing, and ease back once everything sits well inside.
-   * Returns the scale to apply to the rig's framing width.
+   * view: how far out the worst framed point sits (1 = right at the edge of
+   * the room left by the HUD margins), and return the width that would just
+   * fit it: the current width times that. Not a running multiplier: that
+   * one kept growing while the view was still zooming out to meet it, and
+   * overshot to four times too wide.
    */
-  let fitScale = 1;
   let fitOver = 0; // > 1 while some framed point is off the real screen
-  function enemyFit(points, dt) {
+  function enemyFit(points) {
     const C = CONFIG.camera;
     let over = 0;
     for (const p of points) {
       fitProbe.set(p.x, 0.25, p.z).project(viewCam.camera);
-      if (fitProbe.z > 1) {
-        over = Math.max(over, 2);
-        continue;
-      }
+      if (fitProbe.z > 1) continue; // behind the camera: nothing a zoom would fix
       over = Math.max(over, Math.abs(fitProbe.x) / (1 - 2 * C.aimFitSide), fitProbe.y > 0 ? fitProbe.y / (1 - 2 * C.aimFitTop) : -fitProbe.y / (1 - 2 * C.aimFitBottom));
     }
     fitOver = over;
-    if (over > 1) fitScale = Math.min(4, fitScale * (1 + Math.min(0.5, over - 1) * Math.min(1, dt * 8)));
-    else if (over < 0.8) fitScale += (1 - fitScale) * Math.min(1, dt * 0.6);
-    return fitScale;
+    state.fitDebug = { over, n: points.length }; // debugging
+    return rig.viewWidth * over * 1.04;
   }
 
   function aimOverflow(points) {
@@ -646,7 +643,6 @@ export function createGame(container, levels, startIndex = 0) {
   // After a short telegraph (red rings, "!"), they all launch together, and
   // it's your turn again once everything is at rest.
   function startEnemyPhase() {
-    fitScale = 1; // the framing's perspective correction starts afresh
     const patrollers = pickPatrollers(enemies().filter((e) => !isTool(e) && e.type !== 'jekyll' && e.type !== 'seeker'));
     let toHero = null; // walking distances to you, for Seekers (worked out once, if any need it)
     const moves = [];
@@ -2447,7 +2443,7 @@ export function createGame(container, levels, startIndex = 0) {
           // it can; nothing moving, back to you.
           const points = enemyFraming(realDt);
           state.framePoints = points; // debugging: what the camera is fitting
-          if (points.length) rig.frame(points, tight, realDt, 1, C.enemyMaxWidth, enemyFit(points, realDt));
+          if (points.length) rig.frame(points, Math.max(tight, enemyFit(points)), realDt, 1, C.enemyMaxWidth);
           else rig.focus(hero, tight, realDt, C.restZoomRate);
         } else {
           // Your shot (and the rest): centred on you, widening (fast) to keep

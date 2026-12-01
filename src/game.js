@@ -2208,11 +2208,11 @@ export function createGame(container, levels, startIndex = 0) {
           // Double Kill or Triple Kill (3 or more), judged now the shot has played out.
           if (combat.shotKills >= 3) trick('Triple Kill');
           else if (combat.shotKills === 2) trick('Double Kill');
-          // Any kill (or any trick shot) earns a bonus turn, as a pot does in
-          // pool: the enemy phase is skipped and you shoot again. One bonus
-          // turn however many, and the callout doesn't say why.
-          const tricks = state.shotRec?.tricks ?? [];
-          if (combat.shotKills >= 1 || tricks.length) {
+          // Any kill earns a bonus turn, as a pot does in pool: the enemy
+          // phase is skipped and you shoot again. Kills only (trick shots
+          // earned one too, until your call); one bonus turn however many,
+          // and the callout doesn't say why.
+          if (combat.shotKills >= 1) {
             state.phase = 'aim';
             newRound();
             hud.callout('Shoot Again!'); // once everything (your ball too) has come to rest

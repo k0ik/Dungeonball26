@@ -2088,8 +2088,10 @@ export function createGame(container, levels, startIndex = 0) {
         const speed = Math.hypot(b.vx, b.vz);
         if (speed < 0.02) continue;
         const gain = Math.min(1, speed / A.rollFullSpeed) * nearYou(b);
-        // On ice, anyone's roll turns to the ice loop (a crossfade: each has its own voice).
-        const onIce = ice.get(`${Math.floor(b.x)},${Math.floor(b.z)}`)?.kind === 'ice';
+        // On ice, anyone's roll turns to the ice loop (a crossfade: each has
+        // its own voice); an Ice ball always rolls on it (it's made of ice,
+        // and the puddle under it can lag a moment behind).
+        const onIce = b.type === 'ice' || ice.get(`${Math.floor(b.x)},${Math.floor(b.z)}`)?.kind === 'ice';
         if (gain > 0) rollTargets.push(onIce ? { key: iceKey(b), name: 'rollIce', gain } : { key: b, name: b.type === 'brute' ? 'rollBrute' : 'roll', gain });
       }
     }
@@ -2548,6 +2550,9 @@ export function createGame(container, levels, startIndex = 0) {
     state,
     rig,
     viewCam, // debugging
+    get ice() {
+      return ice; // debugging: the ice and goop puddles
+    },
     renderer,
     enemyViews, // debugging
     respawn,

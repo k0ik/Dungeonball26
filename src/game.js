@@ -820,6 +820,9 @@ export function createGame(container, levels, startIndex = 0) {
   // just before it lightens, and play carries on.
   function knockedOut({ fell = false } = {}) {
     state.phase = 'down';
+    // Dying loses every bonus banked on this level (they're paid only at
+    // the exit): the roguelite sting.
+    if (state.lvl) state.lvl.bonuses = [];
     // Your ball becomes a bone-white skull that rolls on, bouncing off
     // everything but touching nothing: no hits, no barrels, chests or pickups.
     hero.inert = true;
@@ -1055,8 +1058,7 @@ export function createGame(container, levels, startIndex = 0) {
    * A bonus (a trick shot, All Enemies Vanquished...): called out by name
    * only, and banked on the level's scorecard, not paid: its gold is yours
    * only once you reach the exit, where Bonuses Earned pays it out line by
-   * line. A game over loses the lot (the level starts over); a knockout
-   * with a life left keeps it (you're still on the level).
+   * line. Any knockout loses the lot (knockedOut).
    */
   function bonus(name, gold, callout = true, eyebrow = '') {
     state.lvl?.bonuses.push({ name, gold });
@@ -1110,7 +1112,18 @@ export function createGame(container, levels, startIndex = 0) {
       sfx.play(n++ % 2 ? 'blocked' : 'gear', 0.8, { pitch: 1 + 0.06 * n });
       return addGold(b.gold);
     };
-    hud.showBonuses(state.lvl?.bonuses ?? [], payLine, () => {
+    // A bonus earned more than once is one line: "Triple Kill ×2", its
+    // values added up (in the order each was first earned).
+    const lines = [];
+    for (const b of state.lvl?.bonuses ?? []) {
+      const line = lines.find((l) => l.base === b.name);
+      if (line) {
+        line.count++;
+        line.gold += b.gold;
+        line.name = `${b.name} ×${line.count}`;
+      } else lines.push({ base: b.name, name: b.name, gold: b.gold, count: 1 });
+    }
+    hud.showBonuses(lines, payLine, () => {
       hud.fade(true, 0.2);
       // Then the peddler (between levels), then the next level.
       if (levelIndex + 1 < levels.length) {

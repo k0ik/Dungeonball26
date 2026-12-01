@@ -75,7 +75,7 @@ const LOOPS = {
 };
 // A loop recorded quieter than the others is boosted to match (a gain).
 const LOOP_GAIN = {
-  rollIce: 3, // about 9.5 dB quieter than rolling2
+  rollIce: 5, // about 10 dB quieter than rolling2, and a soft hiss: 3 only matched it, and it went unheard
 };
 
 const VOICES = 6;

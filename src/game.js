@@ -2099,7 +2099,11 @@ export function createGame(container, levels, startIndex = 0) {
     enemy.aware = aware;
     if (!aware) {
       enemy.lostSight = world.time;
-      overlay.lostSight(enemy); // its "!" turns to a "?" for a second, then fades
+      // Its "!" turns to a "?" for a second, then fades; but not for an enemy
+      // rolling about in your turn (knocked by your shot), where sight comes
+      // and goes as it tumbles.
+      const tumbling = (enemy.vx !== 0 || enemy.vz !== 0) && (state.phase === 'shot' || state.phase === 'aim');
+      if (!tumbling) overlay.lostSight(enemy);
       return;
     }
     if (world.time - (enemy.lostSight ?? -Infinity) < CONFIG.audio.awareRearmSeconds) return;

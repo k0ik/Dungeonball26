@@ -50,6 +50,7 @@ import bruteDmg1 from './sounds/brute-dmg-1.wav?inline';
 import bruteDmg2 from './sounds/brute-dmg-2.wav?inline';
 import bruteDeath from './sounds/brute-death.wav?inline';
 import shopBuy from './sounds/shop-buy.wav?inline';
+import coinPickup from './sounds/coin-pickup.wav?inline';
 import barrelHit1 from './sounds/barrel-hit1.wav?inline';
 import barrelHit2 from './sounds/barrel-hit2.wav?inline';
 import barrelBreak from './sounds/barrel-break.wav?inline';
@@ -79,6 +80,7 @@ const SAMPLES = {
   bruteHit: [bruteDmg1, bruteDmg2], // a Brute wounded
   bruteDeath: [bruteDeath], // a Brute killed
   shopBuy: [shopBuy], // buying from the peddler
+  coinPickup: [coinPickup], // rolling over a coin
   barrelHit: [barrelHit1, barrelHit2], // a barrel knocked (cracked, or just bumped)
   barrelBreak: [barrelBreak], // a barrel breaking
   lavaDeath: [lavaDeath], // a ball falling into lava

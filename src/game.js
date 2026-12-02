@@ -1470,11 +1470,11 @@ export function createGame(container, levels, startIndex = 0) {
     effects.glint(item.x, item.z);
     itemsView.popCoin(item.x, item.z);
     if (state.phase !== 'shot') {
-      sfx.play('coin', 0.45); // outside your shot (knocked about on the enemy turn): no streak
+      sfx.play('coinPickup', 0.7); // outside your shot (knocked about on the enemy turn): no streak
       return;
     }
     state.shotCoins++;
-    sfx.play('coin', 0.45, { pitch: Math.min(2, 0.9 + 0.07 * state.shotCoins) });
+    sfx.play('coinPickup', 0.7, { pitch: Math.min(1.5, 0.95 + 0.04 * state.shotCoins) }); // rising a little with each coin in the shot
     const streak = coinStreakBonus(state.shotCoins);
     if (streak) {
       const bonus = addGold(streak.bonus);

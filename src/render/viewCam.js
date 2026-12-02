@@ -49,8 +49,13 @@ export function createViewCam() {
      * `rig` is the usual camera rig (where to look, how wide).
      */
     update(chasing, ball, rig, dt, leadOn = true) {
-      // The lead (below) eases off while a group is framed (the enemy turn).
-      leadShare += ((leadOn ? 1 : 0) - leadShare) * Math.min(1, dt * 4);
+      // The lead (below) is off while a group is framed (the enemy turn). It
+      // fades out and back in step with the camera's trip there and back
+      // (rig.tripProgress): eased on its own, it swung the look point the
+      // wrong way first, a detour at the start of each trip.
+      const p = rig.tripProgress;
+      if (p != null) leadShare = leadOn ? Math.max(leadShare, p) : Math.min(leadShare, 1 - p);
+      else leadShare += ((leadOn ? 1 : 0) - leadShare) * Math.min(1, dt * 4);
       blend = chasing ? Math.min(1, blend + dt / K.chaseSwoopSeconds) : Math.max(0, blend - dt / K.chaseReturnSeconds);
       const e = ease(blend);
       // The high view: on the rig's look point, far enough back along its
@@ -66,7 +71,9 @@ export function createViewCam() {
       highLook.copy(rig.camera.position).addScaledVector(rig.toCamera, -K.distance);
       // A little up the table, so the ball sits low; in proportion to the
       // zoom, so a close-up (your skull, a close call) stays centred on it.
-      const lead = K.viewLead * (rig.viewWidth / K.baseViewWidth) * leadShare;
+      // In proportion to the zoom, so a close-up stays centred, but never more
+      // than at the resting zoom (a wide view's lead swung the view about).
+      const lead = K.viewLead * Math.min(1, rig.viewWidth / K.baseViewWidth) * leadShare;
       highLook.x -= sx * lead;
       highLook.z -= sz * lead;
       highPos.copy(highLook).addScaledVector(rig.toCamera, d);

@@ -197,6 +197,12 @@ export function createGame(container, levels, startIndex = 0) {
   let fitNeed = 0; // the width asked for, smoothed (see below)
   function enemyFit(points, dt) {
     const C = CONFIG.camera;
+    // Not during a trip: measured on the view the trip is leaving, it asked
+    // for far too wide a view at first, then backed off (an elastic overshoot).
+    if (rig.tripProgress != null) {
+      fitNeed = 0;
+      return 0;
+    }
     let over = 0;
     for (const p of points) {
       fitProbe.set(p.x, 0.25, p.z).project(viewCam.camera);

@@ -180,6 +180,10 @@ export function createCameraRig() {
       return viewWidth;
     },
     /** True once the camera has (nearly) reached its current framing. */
+    /** How far along a trip is (its eased share, 0..1), or null with none under way. */
+    get tripProgress() {
+      return trip ? easeInOut(Math.min(1, trip.t / trip.seconds)) : null;
+    },
     /** Start a trip (see travel): an eased move over `seconds` to the next goals. */
     startTrip(seconds) {
       trip = { t: 0, seconds, from: { x: target.x, z: target.z, w: viewWidth }, goal: { set: false } };

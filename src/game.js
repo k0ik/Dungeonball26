@@ -408,7 +408,10 @@ export function createGame(container, levels, startIndex = 0) {
       swept: false, // "All Enemies Vanquished" paid
       bonuses: [], // { name, gold }: every bonus earned here, for the Bonuses Earned screen
       kills: 0, // enemies killed so far (One-Hit Wonder needs none before its shot)
+      streak: 0, // kills in a row in your shots (the kill streak), until the enemies get a move
+      bestStreak: 0, // the level's best streak, paid at the exit
     };
+    hud.streak(0); // no tally showing
 
     start = tileCenter(level.start);
     state.shotFrom = null; // where your latest shot on this level was taken from (a knockout puts you back there)
@@ -842,8 +845,9 @@ export function createGame(container, levels, startIndex = 0) {
   function knockedOut({ fell = false } = {}) {
     state.phase = 'down';
     // Dying loses every bonus banked on this level (they're paid only at
-    // the exit): the roguelite sting.
-    if (state.lvl) state.lvl.bonuses = [];
+    // the exit): the roguelite sting. Your streak, and your best, go too.
+    if (state.lvl) Object.assign(state.lvl, { bonuses: [], streak: 0, bestStreak: 0 });
+    hud.streak(0);
     // Your ball becomes a bone-white skull that rolls on, bouncing off
     // everything but touching nothing: no hits, no barrels, chests or pickups.
     hero.inert = true;
@@ -1034,6 +1038,21 @@ export function createGame(container, levels, startIndex = 0) {
    * column of light, the screen fades, and the next level comes in
    * (updateExit, finishExit).
    */
+  /**
+   * The kill streak ends (a shot without a kill, or the exit): the tally
+   * calls it ("5-Kill Streak!") and fades; the level remembers its best.
+   */
+  function endStreak() {
+    const L = state.lvl;
+    if (!L || !L.streak) return;
+    const B = CONFIG.bonuses;
+    if (L.streak >= B.streakMin) {
+      L.bestStreak = Math.max(L.bestStreak, L.streak);
+      hud.streakEnd(L.streak, B.streakPerKill, B.streakEndSeconds);
+    }
+    L.streak = 0;
+  }
+
   function reachExit() {
     state.clears++;
     state.aiming = false;
@@ -1044,7 +1063,9 @@ export function createGame(container, levels, startIndex = 0) {
     // only the Parting Shot trick shot is called out, as you beam away.
     const B = CONFIG.bonuses;
     const L = state.lvl;
+    endStreak(); // out by the stairs: your streak ends here
     if (L && !levels[levelIndex].test) {
+      if (L.bestStreak >= CONFIG.bonuses.streakMin) bonus(`Best Kill Streak ×${L.bestStreak}`, L.bestStreak * CONFIG.bonuses.streakPerKill, false);
       if (state.phase === 'shot' && combat.shotKills >= 1) trick('Parting Shot');
       if (!L.deaths) bonus('Unscathed', B.noDeaths, false);
       if (L.enemies && !L.seen) bonus('Ghost', B.unseen, false);
@@ -1692,6 +1713,16 @@ export function createGame(container, levels, startIndex = 0) {
           sfx.play(wound[0], wound[1], { pitch: 0.95 + Math.random() * 0.1, minInterval: 0.08 });
         }
       } else if (o.type === 'kill') {
+        // The kill streak: every kill in your shots, in a row (tool balls aside).
+        if (state.phase === 'shot' && state.lvl && !isTool(o.target)) {
+          const L = state.lvl;
+          L.streak++;
+          const B = CONFIG.bonuses;
+          if (L.streak >= B.streakMin) {
+            hud.streak(L.streak, B.streakPerKill);
+            sfx.play('comboKill', 0.5, { pitch: Math.min(2, 0.85 + 0.08 * L.streak) });
+          }
+        }
         // A goblin or a Brute dies with its own cry; your sword adds its own sound.
         const death = cryOf(DEATH_SOUND, o.target);
         if (death) sfx.play(death[0], death[1], { pitch: 0.96 + Math.random() * 0.08 });
@@ -1749,7 +1780,7 @@ export function createGame(container, levels, startIndex = 0) {
         }
         if (o.shotKills >= 2 && state.phase === 'shot') {
           sfx.play('comboKill', 0.9);
-          hud.callout(o.shotKills > 2 ? `Combo Kill ×${o.shotKills}!` : 'Combo Kill!'); // Double or Triple Kill, and the bonus turn, follow as the shot rests
+          // (No "Combo Kill!" callout any more: the kill streak tally shows it.)
         }
         // Every enemy dead (tool balls aside; a golem's pieces count).
         if (state.lvl && state.lvl.enemies && !state.lvl.swept && !enemies().some((e) => !isTool(e) && e.hp > 0)) {
@@ -2304,6 +2335,7 @@ export function createGame(container, levels, startIndex = 0) {
             hud.callout('Shoot Again!'); // once everything (your ball too) has come to rest
             sfx.play('respawn', 0.7);
           } else {
+            endStreak(); // a shot with no kill: the enemies get a move
             startEnemyPhase();
           }
         }

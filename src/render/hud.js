@@ -90,6 +90,14 @@ export function createHud(container) {
     paused = true;
   }
 
+  // The kill streak tally (hud.streak), at the left of the board. The
+  // numeral's brush-stroke edges come from an SVG filter (turbulence).
+  const streakEl = document.createElement('div');
+  streakEl.className = 'streak';
+  streakEl.setAttribute('aria-live', 'polite');
+  streakEl.innerHTML = `<svg width="0" height="0" aria-hidden="true" style="position:absolute"><filter id="sk-brush"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5"/></filter></svg><b class="sk-n">2</b><div class="sk-side"><span class="sk-label">Kill Streak</span><span class="sk-calc"></span><span class="sk-score"><span class="coin"></span><b></b></span></div>`;
+  container.appendChild(streakEl);
+
   // Callouts (bonuses, Combo Kill, Bonus turn): a stack above the board's middle.
   const callouts = document.createElement('div');
   callouts.className = 'callouts';
@@ -314,6 +322,32 @@ export function createHud(container) {
      * waits at least calloutBeat after the last, then appears in place and
      * pushes the older ones up. Returns the seconds until this one is gone.
      */
+    /**
+     * The kill streak tally, at the left of the board: a big gold brush
+     * numeral (the kills in a row), "KILL STREAK", the sum ("5 × 10") and its
+     * value in a score bar, punching in with each kill. n 0 hides it.
+     */
+    streak(n, per = 0) {
+      clearTimeout(streakEl.timer);
+      if (!n) {
+        streakEl.classList.remove('on', 'ending');
+        return;
+      }
+      streakEl.querySelector('.sk-n').textContent = n;
+      streakEl.querySelector('.sk-label').textContent = 'Kill Streak';
+      streakEl.querySelector('.sk-calc').textContent = `${n} × ${per}`;
+      streakEl.querySelector('.sk-score b').textContent = `${n * per}`;
+      streakEl.classList.remove('ending', 'punch');
+      void streakEl.offsetWidth; // restart the punch
+      streakEl.classList.add('on', 'punch');
+    },
+    /** The streak ends: "5-Kill Streak!", held a moment, then it fades. */
+    streakEnd(n, per, seconds) {
+      this.streak(n, per);
+      streakEl.querySelector('.sk-label').textContent = `${n}-Kill Streak!`;
+      streakEl.classList.add('ending');
+      streakEl.timer = setTimeout(() => streakEl.classList.remove('on', 'ending'), seconds * 1000);
+    },
     callout(title, sub = '', gold = 0, note = '', eyebrow = '') {
       const R = CONFIG.render;
       const now = performance.now();

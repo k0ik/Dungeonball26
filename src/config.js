@@ -363,6 +363,13 @@ export const CONFIG = {
   },
   doubleTapSeconds: 0.25,
   bonuses: {
+    // Kill streak: kills in a row (across your bonus turns, until the
+    // enemies get a move) build a tally from streakMin kills, worth
+    // streakPerKill gold a kill; only the level's best streak is paid, at
+    // the exit ("Best Kill Streak ×5", 50).
+    streakMin: 2,
+    streakPerKill: 10,
+    streakEndSeconds: 1.6, // the tally holds this long as the streak ends, then fades
     allEnemies: 20, // "Clean Sweep!": the last enemy (not tool balls) dies
     allChests: 10, // "Looted!": the last chest opens
     oneHitWonder: 50, // every enemy (2 or more) killed in one shot of yours, none killed before it

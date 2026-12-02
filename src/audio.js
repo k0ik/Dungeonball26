@@ -36,7 +36,9 @@ import goblinDeath3 from './sounds/goblin-death3.wav?inline';
 import goblinAware1 from './sounds/goblin-aware1.wav?inline';
 import goblinAware2 from './sounds/goblin-aware2.wav?inline';
 import goblinAware3 from './sounds/goblin-aware3.wav?inline';
-// (player-attack1 to 5, in src/sounds, are set aside until better versions come: shots don't grunt for now.)
+import playerAttack1 from './sounds/player-attack1.wav?inline';
+import playerAttack2 from './sounds/player-attack2.wav?inline';
+import playerAttack3 from './sounds/player-attack3.wav?inline';
 import goblinHit1 from './sounds/goblin-hit1.wav?inline';
 import goblinHit2 from './sounds/goblin-hit2.wav?inline';
 import goblinHit3 from './sounds/goblin-hit3.wav?inline';
@@ -83,6 +85,7 @@ const SAMPLES = {
   coinPickup: [coinPickup], // rolling over a coin
   barrelHit: [barrelHit1, barrelHit2], // a barrel knocked (cracked, or just bumped)
   barrelBreak: [barrelBreak], // a barrel breaking
+  attack: [playerAttack1, playerAttack2, playerAttack3], // your grunt on a strong shot
   lavaDeath: [lavaDeath], // a ball falling into lava
   dodge: [dodge], // Tap Shoes: an enemy passes through you
   shieldBlock: [shield], // your shield takes a hit

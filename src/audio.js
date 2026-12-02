@@ -56,6 +56,9 @@ import coinPickup from './sounds/coin-pickup.wav?inline';
 import barrelHit1 from './sounds/barrel-hit1.wav?inline';
 import barrelHit2 from './sounds/barrel-hit2.wav?inline';
 import barrelBreak from './sounds/barrel-break.wav?inline';
+import ickyHit1 from './sounds/icky-hit1.wav?inline';
+import ickyHit2 from './sounds/icky-hit2.wav?inline';
+import ickyDeath from './sounds/icky-death.wav?inline';
 import rolling2 from './sounds/rolling2.wav?inline';
 import rollingIce from './sounds/rolling-ice.wav?inline';
 import potion1 from './sounds/potion1.wav?inline';
@@ -86,6 +89,8 @@ const SAMPLES = {
   barrelHit: [barrelHit1, barrelHit2], // a barrel knocked (cracked, or just bumped)
   barrelBreak: [barrelBreak], // a barrel breaking
   attack: [playerAttack1, playerAttack2, playerAttack3], // your grunt on a strong shot
+  ickyHit: [ickyHit1, ickyHit2], // a Sticky Icky wounded
+  ickyDeath: [ickyDeath], // a Sticky Icky killed
   lavaDeath: [lavaDeath], // a ball falling into lava
   dodge: [dodge], // Tap Shoes: an enemy passes through you
   shieldBlock: [shield], // your shield takes a hit

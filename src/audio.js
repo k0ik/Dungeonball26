@@ -44,6 +44,11 @@ import ickyAware1 from './sounds/icky-aware1.wav?inline';
 import ickyAware2 from './sounds/icky-aware2.wav?inline';
 import laffAware1 from './sounds/laff-aware1.wav?inline';
 import laffAware2 from './sounds/laff-aware2.wav?inline';
+import bruteAware1 from './sounds/brute-aware1.wav?inline';
+import bruteAware3 from './sounds/brute-aware3.wav?inline';
+import bruteDmg1 from './sounds/brute-dmg-1.wav?inline';
+import bruteDmg2 from './sounds/brute-dmg-2.wav?inline';
+import bruteDeath from './sounds/brute-death.wav?inline';
 import rolling2 from './sounds/rolling2.wav?inline';
 import rollingIce from './sounds/rolling-ice.wav?inline';
 import potion1 from './sounds/potion1.wav?inline';
@@ -66,6 +71,9 @@ const SAMPLES = {
   goblinHit: [goblinHit1, goblinHit2, goblinHit3], // a goblin wounded (other enemies: pain)
   ickyAware: [ickyAware1, ickyAware2], // a Sticky Icky spots you
   iceAware: [laffAware1, laffAware2], // an Ice ball spots you (a laugh)
+  bruteAware: [bruteAware1, bruteAware3], // a Brute spots you
+  bruteHit: [bruteDmg1, bruteDmg2], // a Brute wounded
+  bruteDeath: [bruteDeath], // a Brute killed
   lavaDeath: [lavaDeath], // a ball falling into lava
   dodge: [dodge], // Tap Shoes: an enemy passes through you
   shieldBlock: [shield], // your shield takes a hit

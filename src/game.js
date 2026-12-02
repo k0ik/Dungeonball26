@@ -1607,7 +1607,8 @@ export function createGame(container, levels, startIndex = 0) {
         if (o.amount && o.target.hp > 0) enemyViews.get(o.target)?.ouch(CONFIG.render.enemyOuchSeconds); // >.<
         if (o.amount && o.target.hp > 0) {
           // A goblin cries out, over the punch (yours, or a combo's).
-          if (!o.target.type) sfx.play('goblinHit', 0.8, { pitch: 0.95 + Math.random() * 0.1 });
+          const wound = cryOf(WOUND_SOUND, o.target);
+          if (wound) sfx.play(wound[0], wound[1], { pitch: 0.95 + Math.random() * 0.1 });
         }
         if (o.amount) hitStop(CONFIG.effects.hitStopHit); // a beat on the impact (hitStop keeps the longest)
         if (o.amount && o.target.hp > 0) effects.splat(o.target.x, o.target.z, o.target.vx, o.target.vz, enemyColor(o.target), false, onFloor, wallHit);
@@ -1664,19 +1665,23 @@ export function createGame(container, levels, startIndex = 0) {
         sfx.play('hit', 0.9, { pitch: 0.8 });
         floatAt(o.target, `-${o.amount}`, 'hurt');
         if (o.target.hp > 0) enemyViews.get(o.target)?.ouch(CONFIG.render.enemyOuchSeconds);
-        if (o.target.hp > 0) sfx.play(o.target.type ? 'pain' : 'goblinHit', 0.8, { pitch: 0.95 + Math.random() * 0.1 });
+        if (o.target.hp > 0) {
+          const wound = cryOf(WOUND_SOUND, o.target) ?? ['pain', 0.8];
+          sfx.play(wound[0], wound[1], { pitch: 0.95 + Math.random() * 0.1 });
+        }
       } else if (o.type === 'blast') {
         if (o.amount) floatAt(o.target, `-${o.amount}`, 'hurt');
         if (o.amount && o.target !== hero && o.target.hp > 0) {
           enemyViews.get(o.target)?.ouch(CONFIG.render.enemyOuchSeconds);
-          sfx.play(o.target.type ? 'pain' : 'goblinHit', 0.8, { pitch: 0.95 + Math.random() * 0.1, minInterval: 0.08 });
+          const wound = cryOf(WOUND_SOUND, o.target) ?? ['pain', 0.8];
+          sfx.play(wound[0], wound[1], { pitch: 0.95 + Math.random() * 0.1, minInterval: 0.08 });
         }
       } else if (o.type === 'kill') {
-        // A goblin (the basic enemy) dies with its own cry; your sword adds its own sound.
-        const goblin = !o.target.type;
-        if (goblin) sfx.play('goblinDeath', 0.9, { pitch: 0.96 + Math.random() * 0.08 });
+        // A goblin or a Brute dies with its own cry; your sword adds its own sound.
+        const death = cryOf(DEATH_SOUND, o.target);
+        if (death) sfx.play(death[0], death[1], { pitch: 0.96 + Math.random() * 0.08 });
         if (swordHits.has(o.target)) sfx.play('swordKill', 0.9);
-        else if (!goblin) sfx.play('kill', 0.9);
+        else if (!death) sfx.play('kill', 0.9);
         // Kill cam: hold tight on it in slow motion (longer for a combo).
         const K = CONFIG.camera;
         // During your shot the kill cam (killCut) already slowed time ahead
@@ -2152,7 +2157,12 @@ export function createGame(container, levels, startIndex = 0) {
    * lost sight of you for a while first (audio.awareRearmSeconds), so a
    * line of sight flickering past balls mid-shot doesn't set it off again.
    */
-  const AWARE_SOUND = { goblin: ['goblinAware', 1], sticky: ['ickyAware', 0.7], ice: ['iceAware', 0.55] };
+  const AWARE_SOUND = { goblin: ['goblinAware', 1], sticky: ['ickyAware', 0.7], ice: ['iceAware', 0.55], brute: ['bruteAware', 0.9] };
+  // A species' own cry when wounded (over the punch) and when it dies (in
+  // place of the synthesized kill); [sound, volume].
+  const WOUND_SOUND = { goblin: ['goblinHit', 0.8], brute: ['bruteHit', 0.75] };
+  const DEATH_SOUND = { goblin: ['goblinDeath', 0.9], brute: ['bruteDeath', 1] };
+  const cryOf = (table, enemy) => table[enemy.type ?? 'goblin'];
   function noticeYou(enemy, aware) {
     if (aware === !!enemy.aware) return;
     enemy.aware = aware;

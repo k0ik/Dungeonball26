@@ -490,7 +490,7 @@ export const CONFIG = {
     // it takes (it was only those within 8 tiles, and at most 14 tiles
     // across, so far patrols played out unseen). Your ball counts once it's
     // moving (knocked). Nothing moving: back to you.
-    enemyMoveRange: 50, // tiles: an enemy this far from you or farther doesn't patrol at all
+    enemyMoveRange: 12, // tiles: an enemy this far from you or farther doesn't patrol at all (it was 50, in effect every enemy, and the framing zoomed out over whole levels)
     enemyLinger: 0.35, // real seconds a ball stays framed after it stops
     enemyMaxWidth: 60, // tiles across at most (in effect no limit: every mover stays in frame)
     enemyBlastBeat: 0.8, // real seconds a bomb's blast stays framed after it goes off

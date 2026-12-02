@@ -49,6 +49,10 @@ import bruteAware3 from './sounds/brute-aware3.wav?inline';
 import bruteDmg1 from './sounds/brute-dmg-1.wav?inline';
 import bruteDmg2 from './sounds/brute-dmg-2.wav?inline';
 import bruteDeath from './sounds/brute-death.wav?inline';
+import shopBuy from './sounds/shop-buy.wav?inline';
+import barrelHit1 from './sounds/barrel-hit1.wav?inline';
+import barrelHit2 from './sounds/barrel-hit2.wav?inline';
+import barrelBreak from './sounds/barrel-break.wav?inline';
 import rolling2 from './sounds/rolling2.wav?inline';
 import rollingIce from './sounds/rolling-ice.wav?inline';
 import potion1 from './sounds/potion1.wav?inline';
@@ -74,6 +78,9 @@ const SAMPLES = {
   bruteAware: [bruteAware1, bruteAware3], // a Brute spots you
   bruteHit: [bruteDmg1, bruteDmg2], // a Brute wounded
   bruteDeath: [bruteDeath], // a Brute killed
+  shopBuy: [shopBuy], // buying from the peddler
+  barrelHit: [barrelHit1, barrelHit2], // a barrel knocked (cracked, or just bumped)
+  barrelBreak: [barrelBreak], // a barrel breaking
   lavaDeath: [lavaDeath], // a ball falling into lava
   dodge: [dodge], // Tap Shoes: an enemy passes through you
   shieldBlock: [shield], // your shield takes a hit

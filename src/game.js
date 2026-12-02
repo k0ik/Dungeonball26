@@ -1233,7 +1233,7 @@ export function createGame(container, levels, startIndex = 0) {
         state.gold -= it.price;
         if (it.heal) hero.hp = Math.min(hero.maxHp, hero.hp + heal(it));
         else collect({ kind: it.id }, hero, state);
-        sfx.play(it.heal ? 'potion' : it.id === 'sword' ? 'swordPickup' : 'gear', 0.8);
+        sfx.play('shopBuy', 0.9); // the purchase (it was the item's pickup sound)
         shop.update(model());
       },
       leave() {
@@ -1499,10 +1499,10 @@ export function createGame(container, levels, startIndex = 0) {
     for (const o of outcomes) {
       const { obj } = o;
       if (o.type === 'crack') {
-        sfx.play('crack', 0.8, { pitch: 0.9 + 0.15 * o.stage });
+        sfx.play('barrelHit', 0.8, { pitch: 0.95 + Math.random() * 0.1 });
         objectsView.crack(obj, o.stage);
       } else if (o.type === 'break') {
-        sfx.play('break', 0.9);
+        sfx.play('barrelBreak', 0.8, { pitch: 0.95 + Math.random() * 0.1 });
         objectsView.remove(obj);
         effects.barrelBreak(obj.x, obj.z, CONFIG.colors.barrel);
         dropLoot(obj.x, obj.z);
@@ -1556,7 +1556,7 @@ export function createGame(container, levels, startIndex = 0) {
       hitEffect(ev, damaging.has(ev));
       const bump = ev.type === 'wall' || (ev.type === 'static' && !objectHits.has(ev.obj));
       if (bump && ev.speed >= A.minWallSoundSpeed) {
-        sfx.play(ev.type === 'wall' ? 'wall' : 'bump', 0.25 + 0.75 * loud, { pitch: 0.9 + Math.random() * 0.2, minInterval: A.minWallSoundInterval });
+        sfx.play(ev.type === 'wall' ? 'wall' : ev.obj?.kind === 'barrel' ? 'barrelHit' : 'bump', 0.25 + 0.75 * loud, { pitch: 0.9 + Math.random() * 0.2, minInterval: A.minWallSoundInterval });
       } else if (ev.type === 'ball' && !damaging.has(ev)) {
         sfx.play('ball', 0.3 + 0.7 * loud);
       }

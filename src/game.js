@@ -435,6 +435,7 @@ export function createGame(container, levels, startIndex = 0) {
     // you'd be stuck unkillable (skipping a level mid-death used to do it).
     if (heal || hero.hp <= 0) hero.hp = hero.maxHp;
     hero.inert = false;
+    hero.phased = false; // back in play (it's left phased by the exit)
     hero.fallen = false;
     hero.fallTo = null;
     state.fellIn = false;
@@ -1114,7 +1115,10 @@ export function createGame(container, levels, startIndex = 0) {
 
   function finishExit() {
     state.exit = null;
-    hero.phased = false;
+    // You've left: your ball stays out of play (phased) until the next level
+    // or a restart puts you back (respawn), so a ball still rolling on the
+    // board can't run into you at the exit and score a hit while the
+    // scorecard is up.
     // A level played from the level editor: no next level; reset it and hand back to the editor.
     if (levels[levelIndex].test) {
       hud.fade(false, CONFIG.render.exitFadeSeconds);
@@ -2242,8 +2246,9 @@ export function createGame(container, levels, startIndex = 0) {
       rollGold(step);
       settleGhosts();
       dampStalls(step);
-      if (state.phase === 'exiting') {
-        // Beaming out: the other balls roll on, but nothing happens to you.
+      if (['exiting', 'score', 'shop', 'won'].includes(state.phase)) {
+        // Beaming out, and after (the scorecard, the peddler): the other
+        // balls roll on, but nothing happens to you and nothing counts.
         world.events.length = 0;
         acc -= step;
         steps++;
@@ -2441,8 +2446,8 @@ export function createGame(container, levels, startIndex = 0) {
     const lungers = new Set(enemyMove ? state.moves.filter((m) => m.kind === 'lunge').map((m) => m.enemy) : []);
     for (const enemy of enemies()) {
       if (isTool(enemy)) continue; // tool balls never watch or attack, so no "!"
-      if (hero.inert) {
-        // You're knocked out: every enemy turns passive. Calm, no "!" (Jekylls
+      if (hero.inert || ['exiting', 'score', 'shop', 'won'].includes(state.phase)) {
+        // You're knocked out, or gone down the stairs: every enemy turns passive. Calm, no "!" (Jekylls
         // cool off too), but its eyes follow your rolling skull.
         enemy.watching = hero;
         enemy.enraged = false;

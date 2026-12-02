@@ -347,8 +347,7 @@ export const CONFIG = {
   tricks: {
     'Pit Stop': 10, // a potion, then a kill
     'Bring a Sword to a Ball Fight': 10, // a sword, then a kill
-    'Double Kill': 10, // 2 kills in one shot (judged as it comes to rest)
-    'Triple Kill': 25, // 3 or more (instead of Double Kill)
+    // (Double Kill and Triple Kill are gone: the kill streak pays for kills in a row.)
     'Barrel of Fun': 10, // an enemy you knocked dies setting off a red barrel
     'Bank Shot': 20, // an enemy you knocked hits another, which hits a barrel
     "Soup's On!": 10, // an enemy knocked into lava

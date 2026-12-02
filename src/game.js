@@ -1157,7 +1157,7 @@ export function createGame(container, levels, startIndex = 0) {
       sfx.play(n++ % 2 ? 'blocked' : 'gear', 0.8, { pitch: 1 + 0.06 * n });
       return addGold(b.gold);
     };
-    // A bonus earned more than once is one line: "Triple Kill ×2", its
+    // A bonus earned more than once is one line: "Double Tap ×2", its
     // values added up (in the order each was first earned).
     const lines = [];
     for (const b of state.lvl?.bonuses ?? []) {
@@ -2322,9 +2322,6 @@ export function createGame(container, levels, startIndex = 0) {
             overlay.float('Sword broke!', hero.x, hero.z, hero.radius * 2 + 1, 'gear', heroFollow());
             sfx.play('swordBreak', 0.9);
           }
-          // Double Kill or Triple Kill (3 or more), judged now the shot has played out.
-          if (combat.shotKills >= 3) trick('Triple Kill');
-          else if (combat.shotKills === 2) trick('Double Kill');
           // Any kill earns a bonus turn, as a pot does in pool: the enemy
           // phase is skipped and you shoot again. Kills only (trick shots
           // earned one too, until your call); one bonus turn however many,

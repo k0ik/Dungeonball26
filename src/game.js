@@ -516,6 +516,10 @@ export function createGame(container, levels, startIndex = 0) {
 
   canvas.addEventListener('pointerdown', (e) => {
     sfx.unlock();
+    // Take the keyboard with the press (inside a page that embeds the game,
+    // Esc could otherwise go to the page around it, and cancel only once the
+    // browser let go of the pointer, on release).
+    window.focus();
     if (state.phase !== 'aim' || state.aiming || pan.pointerId !== null || (e.button !== 0 && e.button !== 2)) return;
     if (e.button === 2) {
       if (!pointerOn(groundPlane, e, pan.grab)) return;

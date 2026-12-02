@@ -2152,6 +2152,7 @@ export function createGame(container, levels, startIndex = 0) {
    * lost sight of you for a while first (audio.awareRearmSeconds), so a
    * line of sight flickering past balls mid-shot doesn't set it off again.
    */
+  const AWARE_SOUND = { goblin: ['goblinAware', 1], sticky: ['ickyAware', 0.7], ice: ['iceAware', 0.55] };
   function noticeYou(enemy, aware) {
     if (aware === !!enemy.aware) return;
     enemy.aware = aware;
@@ -2165,7 +2166,9 @@ export function createGame(container, levels, startIndex = 0) {
       return;
     }
     if (world.time - (enemy.lostSight ?? -Infinity) < CONFIG.audio.awareRearmSeconds) return;
-    if (!enemy.type) sfx.play('goblinAware', 1, { pitch: 0.95 + Math.random() * 0.1, minInterval: CONFIG.audio.awareMinInterval });
+    // Each species its own cry (others silent for now); the levels even out the recordings.
+    const cry = AWARE_SOUND[enemy.type ?? 'goblin'];
+    if (cry) sfx.play(cry[0], cry[1], { pitch: 0.95 + Math.random() * 0.1, minInterval: CONFIG.audio.awareMinInterval });
   }
 
   function frame(now) {

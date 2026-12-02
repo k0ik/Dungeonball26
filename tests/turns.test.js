@@ -256,3 +256,15 @@ test('a fractional patrol radius (a Sticky Icky patrols 1.5 tiles) still finds w
   assert.ok(Number.isInteger(move.target.x - 0.5) && Number.isInteger(move.target.z - 0.5), JSON.stringify(move.target));
   assert.ok(Math.hypot(move.target.x - 3.5, move.target.z - 2.5) <= 1.5);
 });
+
+test('a Brute lunges at you hugging a wall (the sweep stops where the balls touch)', async () => {
+  const { lungeClear } = await import('../src/sight.js');
+  const level = parseLevel(['#######', '#.....#', '#.....#', '#S....#', '#.....#', '#######'].join('\n'));
+  // You against the right wall; a Brute (radius 0.45) down and to the left of you.
+  const hero = { x: 5.675, z: 2.5, radius: 0.325 };
+  const brute = { x: 4.0, z: 3.6, radius: 0.45 };
+  assert.equal(lungeClear(level, brute, hero), true);
+  // A half-wall really in the way still blocks it.
+  const walled = parseLevel(['#######', '#.....#', '#....=#', '#S....#', '#.....#', '#######'].join('\n'));
+  assert.equal(lungeClear(walled, { x: 5.5, z: 4.5, radius: 0.45 }, { x: 5.5, z: 1.5, radius: 0.325 }), false);
+});

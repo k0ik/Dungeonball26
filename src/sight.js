@@ -62,9 +62,13 @@ export function lungeClear(level, enemy, hero) {
   const dz = hero.z - enemy.z;
   const dist = Math.hypot(dx, dz);
   const r = enemy.radius - 1e-3;
-  const steps = Math.ceil(dist / SWEEP_STEP);
-  for (let i = 1; i < steps; i++) {
-    const t = i / steps;
+  // Only as far as where the two balls touch: a big enemy (a Brute) swept
+  // all the way to the centre of a ball hugging a wall poked into the wall
+  // and read as blocked, so it shuffled about instead of attacking.
+  const reach = Math.max(0, dist - enemy.radius - (hero.radius ?? 0)) / (dist || 1);
+  const steps = Math.ceil((dist * reach) / SWEEP_STEP);
+  for (let i = 1; i <= steps; i++) {
+    const t = (i / steps) * reach;
     if (overlapsSolid(level, enemy.x + dx * t, enemy.z + dz * t, r)) return false;
   }
   return true;

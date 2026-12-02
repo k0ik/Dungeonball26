@@ -629,6 +629,7 @@ export function createGame(container, levels, startIndex = 0) {
     hero.vx = shot.dirX * shot.speed;
     hero.vz = shot.dirZ * shot.speed;
     state.phase = 'shot';
+    fitNeed = 0; // the real-view fit (used once you stop and others roll on) starts afresh
     state.shots++;
     state.contacts = [{ x: hero.x, z: hero.z }]; // debugging: where the real shot touched things
     nextMove();
@@ -2534,9 +2535,17 @@ export function createGame(container, levels, startIndex = 0) {
           // Your shot (and the rest): centred on you, widening (fast) to keep
           // every moving ball in view, narrowing (slowly) after; speed pulls
           // it out a little too.
-          const points = world.balls.filter((b) => b !== hero && (b.vx !== 0 || b.vz !== 0));
+          const points = world.balls.filter((b) => b !== hero && (b.vx !== 0 || b.vz !== 0) && !b.fallen);
           state.framePoints = points; // debugging: what the camera is fitting
-          rig.follow(hero, points, tight + (C.maxViewWidth - tight) * fast, C.maxFrameWidth, realDt, C.followZoomOutRate);
+          if (points.length && speedOf(hero) <= CONFIG.physics.stopThreshold) {
+            // You've stopped but something you knocked is still going (an
+            // Ice ball sliding away): frame what's moving, with you when it
+            // all fits, else just the movers, so nothing rolls on unseen.
+            const withYou = [...points, hero];
+            const pts = rig.widthFor(withYou) <= C.maxFrameWidth ? withYou : points;
+            state.framePoints = pts;
+            rig.frame(pts, Math.max(tight, enemyFit(pts, realDt)), realDt, 1, C.enemyMaxWidth);
+          } else rig.follow(hero, points, tight + (C.maxViewWidth - tight) * fast, C.maxFrameWidth, realDt, C.followZoomOutRate);
         }
       }
       if (state.returnBoost > 0) state.returnBoost = rig.settled ? 0 : state.returnBoost - dt;

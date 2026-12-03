@@ -8,43 +8,6 @@ import { CONFIG } from '../config.js';
 import { keyIcon } from './icons.js';
 import { cardById, CARDS } from '../cards.js';
 
-/**
- * The kill streak's word, ransom-note style (after Persona 5): each letter
- * its own little tile, some white on black, some black on white, each
- * tilted and sized a little differently. A fixed pattern by position, so the
- * word doesn't jitter as the count goes up.
- */
-const RANSOM = [
-  { r: -8, s: 1.15, inv: false },
-  { r: 6, s: 0.92, inv: true },
-  { r: -3, s: 1.0, inv: false },
-  { r: 9, s: 1.08, inv: false },
-  { r: -10, s: 0.95, inv: true },
-  { r: 4, s: 1.12, inv: false },
-  { r: -5, s: 0.9, inv: false },
-];
-function ransom(el, text) {
-  if (el.dataset.text === text) return;
-  el.dataset.text = text;
-  el.setAttribute('aria-label', text);
-  el.innerHTML = '';
-  let i = 0;
-  for (const ch of text) {
-    const span = document.createElement('span');
-    if (ch === ' ') {
-      span.className = 'sk-gap';
-    } else {
-      const p = RANSOM[i++ % RANSOM.length];
-      span.className = p.inv ? 'sk-ch inv' : 'sk-ch';
-      span.style.setProperty('--r', `${p.r}deg`);
-      span.style.setProperty('--s', p.s);
-      span.textContent = ch;
-    }
-    span.setAttribute('aria-hidden', 'true');
-    el.append(span);
-  }
-}
-
 export function createHud(container) {
   const bar = document.createElement('div');
   bar.className = 'hud';
@@ -132,7 +95,7 @@ export function createHud(container) {
   const streakEl = document.createElement('div');
   streakEl.className = 'streak';
   streakEl.setAttribute('aria-live', 'polite');
-  streakEl.innerHTML = `<svg width="0" height="0" aria-hidden="true" style="position:absolute"><filter id="sk-brush"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5"/></filter></svg><svg class="sk-slash" viewBox="0 0 400 160" preserveAspectRatio="none" aria-hidden="true"><g fill="#0b0b0d" filter="url(#sk-brush)"><path d="M8 128 C60 112 120 96 190 76 C250 58 320 34 392 8 L384 22 C350 36 360 34 338 46 L372 40 C330 62 300 70 268 84 L300 82 C250 100 200 112 150 124 L176 126 C120 140 70 146 20 150 L44 140 C30 140 18 136 8 128 Z"/><path d="M0 96 C70 84 140 74 230 56 L214 66 C150 82 90 94 24 108 Z" opacity="0.9"/><path d="M120 150 C190 136 250 120 330 92 L318 104 C260 126 200 142 136 156 Z" opacity="0.85"/><circle cx="356" cy="70" r="5"/><circle cx="372" cy="60" r="3"/><circle cx="30" cy="70" r="4"/><circle cx="300" cy="120" r="3.5"/><circle cx="388" cy="48" r="2.5"/></g></svg><span class="sk-pulse"><b class="sk-n">2</b></span><div class="sk-side"><span class="sk-label">Kills</span><span class="sk-calc"></span><span class="sk-score"><span class="coin"></span><b></b></span></div>`;
+  streakEl.innerHTML = `<svg width="0" height="0" aria-hidden="true" style="position:absolute"><filter id="sk-brush" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5"/></filter></svg><svg class="sk-slash" viewBox="0 0 400 160" preserveAspectRatio="none" aria-hidden="true"><g fill="#0b0b0d" filter="url(#sk-brush)"><path d="M8 128 C60 112 120 96 190 76 C250 58 320 34 392 8 L384 22 C350 36 360 34 338 46 L372 40 C330 62 300 70 268 84 L300 82 C250 100 200 112 150 124 L176 126 C120 140 70 146 20 150 L44 140 C30 140 18 136 8 128 Z"/><path d="M0 96 C70 84 140 74 230 56 L214 66 C150 82 90 94 24 108 Z" opacity="0.9"/><path d="M120 150 C190 136 250 120 330 92 L318 104 C260 126 200 142 136 156 Z" opacity="0.85"/><circle cx="356" cy="70" r="5"/><circle cx="372" cy="60" r="3"/><circle cx="30" cy="70" r="4"/><circle cx="300" cy="120" r="3.5"/><circle cx="388" cy="48" r="2.5"/></g></svg><span class="sk-pulse"><b class="sk-n">2</b></span><div class="sk-side"><span class="sk-label">Kills</span><span class="sk-calc"></span><span class="sk-score"><span class="coin"></span><b></b></span></div>`;
   container.appendChild(streakEl);
 
   // Callouts (bonuses, Combo Kill, Bonus turn): a stack above the board's middle.
@@ -372,7 +335,7 @@ export function createHud(container) {
         return;
       }
       streakEl.querySelector('.sk-n').textContent = n;
-      ransom(streakEl.querySelector('.sk-label'), 'Kills');
+      streakEl.querySelector('.sk-label').textContent = 'Kills';
       streakEl.querySelector('.sk-calc').textContent = `${n} × ${per}`;
       streakEl.querySelector('.sk-score b').textContent = `${n * per}`;
       streakEl.classList.remove('ending', 'punch');
@@ -382,7 +345,7 @@ export function createHud(container) {
     /** The streak ends: "5-Kill Streak!", held a moment, then it fades. */
     streakEnd(n, per, seconds) {
       this.streak(n, per);
-      ransom(streakEl.querySelector('.sk-label'), `${n}-Kill Streak!`);
+      streakEl.querySelector('.sk-label').textContent = `${n}-Kill Streak!`;
       streakEl.classList.add('ending');
       streakEl.timer = setTimeout(() => streakEl.classList.remove('on', 'ending'), seconds * 1000);
     },

@@ -1722,20 +1722,25 @@ body {
    counter, on a black brush slash (Persona 5 style). */
 .streak {
   position: absolute;
-  left: 10px;
+  left: 30px;
   top: 64px;
   z-index: 6;
   display: flex;
-  align-items: center;
-  gap: 18px;
+  align-items: baseline;
+  gap: 14px;
   pointer-events: none;
   opacity: 0;
-  transform: translateX(-24px);
+  /* Number and word share one baseline, angled up to the right. */
+  transform-origin: left bottom;
+  transform: rotate(var(--sk-tilt)) translateX(-24px);
   transition: opacity 0.25s, transform 0.25s;
+}
+.streak {
+  --sk-tilt: -12deg;
 }
 .streak.on {
   opacity: 1;
-  transform: none;
+  transform: rotate(var(--sk-tilt));
 }
 .streak.ending {
   transition: opacity 0.6s 0.9s, transform 0.6s 0.9s;
@@ -1744,6 +1749,7 @@ body {
   position: absolute;
   left: -40px;
   top: -18px;
+  transform: rotate(10deg); /* the slash rises on its own: level it off against the tilt */
   width: calc(100% + 90px);
   height: calc(100% + 36px);
   z-index: -1;
@@ -1757,7 +1763,6 @@ body {
   background-clip: text;
   color: transparent;
   filter: url(#sk-brush) drop-shadow(0 3px 0 rgba(0, 0, 0, 0.55)) drop-shadow(0 0 14px rgba(255, 190, 60, 0.35));
-  transform: rotate(14deg) skewX(-12deg);
   display: inline-block;
   padding: 6px 16px 6px 6px; /* room for the skew, the tilt and the brush edges, so nothing clips the corner */
 }
@@ -1779,41 +1784,22 @@ body {
 }
 @keyframes sk-punch {
   from {
-    transform: rotate(14deg) skewX(-12deg) scale(1.7);
+    transform: scale(1.7);
   }
 }
 .sk-side {
   display: grid;
   justify-items: start;
   gap: 6px;
-  /* The word leans out (the other way from the number), up and away, Persona 5 style. */
-  transform: rotate(-13deg) translateY(-10px);
-  transform-origin: left center;
 }
 .sk-label {
-  display: inline-flex;
-  align-items: center;
-  white-space: nowrap;
-  filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.6));
-}
-/* Ransom-note letters (hud.js ransom): each its own tilted tile. */
-.sk-ch {
-  display: inline-block;
-  margin: 0 -1px;
-  padding: 1px 4px 2px;
-  font: 900 calc(21px * var(--s, 1)) / 1 Impact, 'Arial Black', system-ui, sans-serif;
+  font: italic 900 28px/1 Impact, 'Arial Black', system-ui, sans-serif;
   text-transform: uppercase;
+  letter-spacing: 0.04em;
   color: #fff;
-  background: #111;
-  transform: rotate(var(--r, 0deg));
-}
-.sk-ch.inv {
-  color: #111;
-  background: #fff;
-}
-.sk-gap {
-  display: inline-block;
-  width: 7px;
+  white-space: nowrap;
+  -webkit-text-stroke: 1px #000;
+  text-shadow: 0 3px 0 #000, 0 0 10px rgba(0, 0, 0, 0.6);
 }
 .sk-calc {
   font: 700 16px/1 Georgia, 'Times New Roman', serif;

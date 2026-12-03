@@ -1718,12 +1718,12 @@ body {
   }
 }
 
-/* The kill streak tally (hud.streak): at the left, just under the callouts
-   (whose stack ends 36% of the way down), near the action. */
+/* The kill streak tally (hud.streak): at the left, a fifth of the way down
+   (between the gold counter and the callouts). */
 .streak {
   position: absolute;
   left: 10px;
-  top: 40%;
+  top: 20%;
   z-index: 6;
   display: flex;
   align-items: center;

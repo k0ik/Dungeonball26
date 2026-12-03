@@ -1800,6 +1800,18 @@ body {
   font: 900 20px/1 'Arial Black', Impact, system-ui, sans-serif;
   color: #ffd23f;
 }
+.streak:not(.ending) .sk-score {
+  display: none; /* the value is revealed only as the streak ends */
+}
+.streak.ending .sk-score {
+  animation: sk-reveal 0.4s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+@keyframes sk-reveal {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
 .sk-score .coin {
   width: 18px;
   height: 18px;

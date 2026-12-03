@@ -324,9 +324,9 @@ export function createHud(container) {
      */
     /**
      * The kill streak tally, at the left of the board: a big gold brush
-     * numeral (the kills in a row), "KILLS", the sum ("5 × 10") and its value
-     * in a score bar, punching in with each kill and pulsing gently while the
-     * streak can still grow. n 0 hides it.
+     * numeral (the kills in a row), "KILLS" and the sum ("5 × 10"), punching
+     * in with each kill and pulsing gently while the streak can still grow;
+     * its value (a coin and the gold) is revealed only as it ends. n 0 hides it.
      */
     streak(n, per = 0) {
       clearTimeout(streakEl.timer);

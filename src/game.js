@@ -1066,7 +1066,8 @@ export function createGame(container, levels, startIndex = 0) {
     const L = state.lvl;
     endStreak(); // out by the stairs: your streak ends here
     if (L && !levels[levelIndex].test) {
-      if (L.bestStreak >= CONFIG.bonuses.streakMin) bonus(`Best Kill Streak ×${L.bestStreak}`, L.bestStreak * CONFIG.bonuses.streakPerKill, false);
+      // Your best streak heads the scorecard, whatever was earned before it.
+      if (L.bestStreak >= CONFIG.bonuses.streakMin) L.bonuses.unshift({ name: `Best Kill Streak ×${L.bestStreak}`, gold: L.bestStreak * CONFIG.bonuses.streakPerKill });
       if (state.phase === 'shot' && combat.shotKills >= 1) trick('Parting Shot');
       if (!L.deaths) bonus('Unscathed', B.noDeaths, false);
       if (L.enemies && !L.seen) bonus('Ghost', B.unseen, false);

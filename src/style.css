@@ -1757,11 +1757,12 @@ body {
   display: inline-block;
 }
 .streak.on:not(.ending) .sk-pulse {
-  animation: sk-breathe 1.3s ease-in-out infinite;
+  animation: sk-breathe 0.9s ease-in-out infinite;
 }
 @keyframes sk-breathe {
   50% {
-    transform: scale(1.08);
+    transform: scale(1.22);
+    filter: brightness(1.25) drop-shadow(0 0 12px rgba(255, 200, 70, 0.7));
   }
 }
 .streak.punch .sk-n {

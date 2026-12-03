@@ -500,6 +500,7 @@ export const CONFIG = {
     enemyLinger: 0.35, // real seconds a ball stays framed after it stops
     enemyMaxWidth: 60, // tiles across at most (in effect no limit: every mover stays in frame)
     enemyBlastBeat: 0.8, // real seconds a bomb's blast stays framed after it goes off
+    deathHold: 0.8, // real seconds the camera keeps a dying enemy in frame (your shot or theirs); the turn waits for it
     // Back to your turn: the camera returns to you this many times faster than
     // it normally follows, until it has arrived (at most returnBoostSeconds).
     returnBoost: 3,

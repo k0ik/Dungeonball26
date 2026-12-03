@@ -5,11 +5,14 @@ import { CONFIG } from './config.js';
 import { createWorld, createBall, stepWorld, applyBumperKicks, applyRubberRebound } from './physics.js';
 import { createIce, copyIce, meltIce, stepIce } from './ice.js';
 import { createCombat } from './combat.js';
-import { resolveObjects } from './objects.js';
+import { resolveObjects, blastObjects } from './objects.js';
 import { tileAt } from './level.js';
+import { openDoors } from './doors.js';
+import { canCollect, collect } from './loot.js';
 
 const A = CONFIG.aim;
 const RUBBER = CONFIG.enemy.types.rubber;
+const BOMB = CONFIG.enemy.types.bomb;
 
 /**
  * Turn a drag point into a shot. `fill` is 0..1 of full power;
@@ -45,6 +48,13 @@ export function canGrab(hero, pointer) {
  * `kick` and `barrelHits` carry card effects (Bouncy Britches, Cooper's Hammer: the hero's barrel hits);
  * `ice` (the board's puddles) and `move` (the shot's move number) make the
  * path speed up over ice, with Ice balls icing the floor as they go.
+ * `items` (the floor pickups), `keys` (the key colours held) and `noKeys`
+ * (the Locksmith) play pickups and doors as the real shot does: the ghost
+ * takes a sword (its +ATK counts for the hits after it), a shield, a potion
+ * or a key it rolls over, and a door opens as it comes up to it holding the
+ * key, on a copy of the level's tiles. Red barrels hurt the ball they go off
+ * on, and a lit bomb that comes to rest goes off (pushing, hurting, and
+ * setting off barrels), as in the real shot.
  *
  * The path (design doc: Aiming rework): one wall bounce (walls, barrels,
  * chests, doors; a barrel with its kick), then the second wall ends it, as do
@@ -61,15 +71,24 @@ export function canGrab(hero, pointer) {
  * { hero: line, other: line | null }, a line being { points, speed, fell }
  * with the speed just after the hit.
  */
-export function previewPath(level, hero, dirX, dirZ, speed, others = [], statics = [], { kick = 0, barrelHits, ice, move = 0 } = {}) {
+export function previewPath(level, hero, dirX, dirZ, speed, others = [], statics = [], { kick = 0, barrelHits, ice, move = 0, items = [], keys = [], noKeys = false } = {}) {
+  // Doors open in the preview on a copy of the tiles, never the real board's.
+  const hasDoors = level.doors?.some((d) => !d.open);
+  if (hasDoors) level = { ...level, tiles: level.tiles.map((r) => [...r]), doors: level.doors.map((d) => ({ ...d })) };
   const world = createWorld(level);
   const ghost = Object.assign(createBall({ x: hero.x, z: hero.z, radius: hero.radius, kind: 'hero', id: 'ghost' }), {
     atk: hero.atk ?? 1,
     hp: hero.hp ?? 1,
     maxHp: hero.maxHp ?? 1,
     shield: hero.shield ?? false,
+    sword: hero.sword ?? 0,
+    potionScale: hero.potionScale,
+    blastproof: hero.blastproof,
     friction: hero.friction, // the Athletic card
   });
+  const floor = items.filter((it) => !it.fly && !it.hot && it.kind !== 'coin').map((it) => ({ ...it }));
+  const run = { gold: 0, lives: 0, keys: [...keys] };
+  const reach = ghost.radius + CONFIG.objects.itemRadius;
   ghost.vx = dirX * speed;
   ghost.vz = dirZ * speed;
   world.balls.push(ghost);
@@ -92,15 +111,43 @@ export function previewPath(level, hero, dirX, dirZ, speed, others = [], statics
   function step() {
     stepWorld(world);
     stepIce(world, level, puddles, move);
+    tickBombs();
     const events = world.events.slice();
     world.balls = world.balls.filter((b) => !b.fallen); // balls that fell in are gone
     world.events = world.events.filter((ev) => ev.type !== 'fall');
     combat.resolve(world, ghost);
-    resolveObjects(world, ghost, () => 0.5, { heroBarrelHits: barrelHits });
+    blasts(resolveObjects(world, ghost, () => 0.5, { heroBarrelHits: barrelHits }));
     applyRubberRebound(world, ghost, RUBBER.rebound, RUBBER.maxRebound); // Rubber enemies
     applyBumperKicks(world, kicked, CONFIG.aim.maxLaunchSpeed, kick ? { ball: ghost, kick, perBumper: CONFIG.cards.elasticityKicksPerBumper } : null); // barrels; the Elasticity card
     world.events.length = 0;
+    // Pickups and doors (the real shot's checkPickups and checkDoors).
+    for (const it of [...floor]) {
+      if (Math.hypot(it.x - ghost.x, it.z - ghost.z) > reach || !canCollect(it, ghost)) continue;
+      floor.splice(floor.indexOf(it), 1);
+      collect(it, ghost, run);
+    }
+    if (hasDoors) openDoors(level, ghost, run.keys, { noKeys });
     return events;
+  }
+
+  // Red barrels going off: the ball that set one off takes its damage.
+  function blasts(outcomes) {
+    for (const o of outcomes) if (o.type === 'explode' && o.victim && world.balls.includes(o.victim)) combat.explosion(world, o.victim, ghost);
+  }
+  // A lit bomb at rest goes off after its delay, as tickBombs does in the game.
+  function tickBombs() {
+    for (const bomb of [...world.balls]) {
+      if (bomb.type !== 'bomb' || bomb.fuse == null || !world.balls.includes(bomb)) continue;
+      if (bomb.vx !== 0 || bomb.vz !== 0) {
+        bomb.restT = 0;
+        continue;
+      }
+      bomb.fuse = 0;
+      bomb.restT = (bomb.restT ?? 0) + CONFIG.physics.step;
+      if (bomb.restT < BOMB.restDelay) continue;
+      combat.bombBlast(world, bomb, ghost); // bombs caught in it are lit, and go off in turn
+      blasts(blastObjects(world, bomb.x, bomb.z, BOMB.blastRadius));
+    }
   }
 
   const points = [{ x: hero.x, z: hero.z }];

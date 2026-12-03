@@ -34,7 +34,8 @@ export const CARDS = [
   { id: 'doctorsBag', name: "Doctor's Bag", icon: '🩺', text: 'Find more potions.' },
   { id: 'wizardStaff', name: 'Bug Zapper', icon: '⚡', text: 'Automatically zaps enemies.' },
   { id: 'rogueDagger', name: "Rogue's Dagger", icon: '🔪', text: 'Throw a dagger after each kill.' },
-  { id: 'poisonedPen', name: 'Poisoned Pen', icon: '🖋️', text: 'Enemies you attack lose -1 HP per turn.' },
+  // Removed (your call). Its effect is still wired up in game.js.
+  // { id: 'poisonedPen', name: 'Poisoned Pen', icon: '🖋️', text: 'Enemies you attack lose -1 HP per turn.' },
   // Shelved: sized for 5 max HP; to retune for 10. Its effect is still wired up in game.js.
   // { id: 'shamanMask', name: "Shaman's Mask", icon: '🎭', text: `Heal +${K.shamanHeal} HP per shot, but -${K.shamanMaxHpLoss} max health.` },
   { id: 'stoneShoes', name: 'Stone Shoes', icon: '🪨', text: 'Enemy hits barely knock you back.' },

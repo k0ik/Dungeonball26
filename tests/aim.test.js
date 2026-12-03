@@ -155,3 +155,27 @@ test('a preview that rolls onto the exit ends there', () => {
   assert.equal(p.end.col, 7);
   assert.ok(p.points.at(-1).x >= 7 && p.points.at(-1).x < 8, 'ends on the exit tile, no bounce off the wall past it');
 });
+
+test('the preview passes through a door you hold the key for (or pick up on the way), and stops at one you don\'t', () => {
+  const lvl = parseLevel(['#'.repeat(20), '#S.......B.........#', '#'.repeat(20)].join('\n'));
+  const start = { x: 1.5, z: 1.5, radius: hero.radius };
+  const shut = previewPath(lvl, start, 1, 0, 8);
+  assert.equal(shut.end.kind, 'wall', 'without the key the door is a wall');
+  const held = previewPath(lvl, start, 1, 0, 8, [], [], { keys: ['blue'] });
+  assert.ok(held.points.at(-1).x > 10, 'with the key the line runs on through');
+  const found = previewPath(lvl, start, 1, 0, 8, [], [], { items: [{ kind: 'key', color: 'blue', x: 4.5, z: 1.5 }] });
+  assert.ok(found.points.at(-1).x > 10, 'a key picked up on the way opens it too');
+  const wrong = previewPath(lvl, start, 1, 0, 8, [], [], { keys: ['red'] });
+  assert.equal(wrong.end.kind, 'wall', 'the wrong key does nothing');
+  assert.equal(lvl.tiles[1][9], 'door', 'the real level is untouched');
+  assert.ok(!lvl.doors[0].open);
+});
+
+test('a sword picked up on the way counts for the hit in the preview', () => {
+  const start = { x: 1.5, z: 1.5, radius: hero.radius, atk: CONFIG.hero.atk };
+  const enemy = () => [{ x: 8.5, z: 1.5, radius: hero.radius, kind: 'enemy', hp: 3, maxHp: 3, level: 1 }];
+  const bare = previewPath(hall, start, 1, 0, 8, enemy());
+  assert.ok(bare.split.other, 'without the sword it survives and rolls on');
+  const armed = previewPath(hall, start, 1, 0, 8, enemy(), [], { items: [{ kind: 'sword', x: 4.5, z: 1.5 }] });
+  assert.equal(armed.split.other, null, 'with the sword picked up first, the hit kills it');
+});

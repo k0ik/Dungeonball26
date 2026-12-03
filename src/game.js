@@ -2398,8 +2398,13 @@ export function createGame(container, levels, startIndex = 0) {
       seePath = preview ? [...preview.points, ...(preview.split?.hero?.points ?? [])] : null;
       fitPoints = seePath && [...seePath, ...(preview.split?.other?.points ?? [])];
     } else if (state.phase === 'aim') {
-      aimView.showTurn(hero, dt);
+      // Your turn's green ring waits until the camera has come to rest on you
+      // (then stays for the rest of the turn).
+      if (!state.ringReady && rig.settled && rig.tripProgress == null) state.ringReady = true;
+      if (state.ringReady) aimView.showTurn(hero, dt);
+      else aimView.hide();
     } else {
+      state.ringReady = false;
       aimView.hide();
     }
     // While you aim, walls in front of your ball and aim path turn see-through.

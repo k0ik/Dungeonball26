@@ -1800,11 +1800,15 @@ body {
   font: 900 20px/1 'Arial Black', Impact, system-ui, sans-serif;
   color: #ffd23f;
 }
+.streak:not(.ending) .sk-calc,
 .streak:not(.ending) .sk-score {
-  display: none; /* the value is revealed only as the streak ends */
+  display: none; /* the sum and its value are revealed only as the streak ends */
+}
+.streak.ending .sk-calc {
+  animation: sk-reveal 0.35s cubic-bezier(0.2, 1.5, 0.4, 1) both;
 }
 .streak.ending .sk-score {
-  animation: sk-reveal 0.4s cubic-bezier(0.2, 1.5, 0.4, 1);
+  animation: sk-reveal 0.4s cubic-bezier(0.2, 1.5, 0.4, 1) 0.25s both; /* a beat after the sum */
 }
 @keyframes sk-reveal {
   from {

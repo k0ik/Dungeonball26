@@ -80,9 +80,24 @@ export const CONFIG = {
     cancelXBelow: 0.22, // tiles below the ring (toward the camera) to the x's centre
     cancelActiveOpacity: 0.85,
     strokeOpacity: 0.35, // the drag stroke, from the press point to the pointer
-    // Power ring: on the floor in the turn ring's place, filling clockwise from 12 o'clock with power.
-    powerRingWidth: 0.06,
-    powerRingTrackOpacity: 0.15, // the unfilled part
+    // Power pie: a thick band on the floor from just outside your ball out to
+    // the cancel radius, filling clockwise from 12 o'clock with power, its
+    // colour running from green at no power through yellow and orange to
+    // red at full (powerColors); a thin white rim round it. The preview line
+    // takes the same colours along its length: green at your ball, reaching
+    // the shot's own power colour at its end (a short shot stays green to
+    // yellow, a full one ends in red).
+    powerColors: [
+      [0, 0x6fd14b], // green
+      [0.4, 0xf2d34a], // yellow
+      [0.7, 0xf08a2c], // orange
+      [1, 0xe2402c], // red
+    ],
+    powerPieGap: 0.015, // tiles between your ball's edge and the band's inner edge
+    powerRingTrackOpacity: 0.12, // the unfilled part of the band
+    powerRimWidth: 0.03, // the white rim round its outside
+    powerRimOpacity: 0.85,
+    lineColorStep: 0.15, // tiles: the line is laid in pieces this long so its colour runs smoothly
     // Ghost ring where the preview ends: the ball's size, with a disc that
     // grows with the speed it arrives at (as a share of full launch speed):
     // none below discFrom, a small dot at about a third, nearly full by 0.8.

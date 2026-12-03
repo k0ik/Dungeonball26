@@ -15,8 +15,20 @@ import { CONFIG } from '../config.js';
 import { createTurnRing } from './turnRing.js';
 
 const A = CONFIG.aim;
+
+/** The power colour at `t` (0 no power .. 1 full): green, yellow, orange, red (aim.powerColors). */
+const STOPS = A.powerColors.map(([at, hex]) => [at, new THREE.Color(hex)]);
+export function powerColor(t, out = new THREE.Color()) {
+  t = Math.min(1, Math.max(0, t));
+  for (let i = 1; i < STOPS.length; i++) {
+    const [a, ca] = STOPS[i - 1];
+    const [b, cb] = STOPS[i];
+    if (t <= b) return out.copy(ca).lerp(cb, (t - a) / (b - a || 1));
+  }
+  return out.copy(STOPS[STOPS.length - 1][1]);
+}
 const Y = 0.02; // just above the floor
-const MAX_SEGMENTS = 64;
+const MAX_SEGMENTS = 400;
 const MAX_DOTS = 400;
 
 /** "EXIT" in bold green over a down-pointing triangle, drawn once. */
@@ -55,12 +67,13 @@ export function createAimView(yaw = 0) {
   group.visible = false;
   const r = CONFIG.ball.diameter / 2;
 
-  const lineMat = new THREE.MeshBasicMaterial({ color: CONFIG.colors.aim, transparent: true, opacity: 0.9, depthWrite: false });
+  const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false }); // coloured per piece (powerColor)
   const strokeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: A.strokeOpacity, depthWrite: false });
 
   // Straight strips on the ground: the preview's segments and the drag stroke.
   const stripGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const segments = new THREE.InstancedMesh(stripGeo, lineMat, MAX_SEGMENTS);
+  segments.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_SEGMENTS * 3), 3);
   segments.count = 0;
   segments.frustumCulled = false;
   const stroke = new THREE.Mesh(stripGeo, strokeMat);
@@ -79,26 +92,41 @@ export function createAimView(yaw = 0) {
   xMark.visible = false;
   group.add(xMark);
 
-  // Power ring: on the floor round the hero, where the turn ring was, a faint
-  // track and the filled arc.
+  // Power pie: on the floor round the hero, a band from just outside the
+  // ball to the cancel radius: a faint track, the filled arc in the power
+  // colours, and a white rim.
   const powerMark = new THREE.Group();
   powerMark.rotation.y = yaw;
-  const ringIn = A.cancelRadius - A.powerRingWidth / 2;
-  const ringOut = A.cancelRadius + A.powerRingWidth / 2;
-  const trackMat = new THREE.MeshBasicMaterial({ color: CONFIG.colors.aim, transparent: true, opacity: A.powerRingTrackOpacity, depthWrite: false });
-  const fillMat = new THREE.MeshBasicMaterial({ color: CONFIG.colors.aim, transparent: true, opacity: 0.95, depthWrite: false });
+  const ringIn = r + A.powerPieGap;
+  const ringOut = A.cancelRadius;
+  const trackMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: A.powerRingTrackOpacity, depthWrite: false });
+  const fillMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false });
+  const rimMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: A.powerRimOpacity, depthWrite: false });
   powerMark.add(new THREE.Mesh(new THREE.RingGeometry(ringIn, ringOut, 64).rotateX(-Math.PI / 2), trackMat));
+  powerMark.add(new THREE.Mesh(new THREE.RingGeometry(ringOut, ringOut + A.powerRimWidth, 64).rotateX(-Math.PI / 2), rimMat));
   const fillArc = new THREE.Mesh(new THREE.BufferGeometry(), fillMat);
   powerMark.add(fillArc);
   group.add(powerMark);
   let shownFill = -1;
+  const pieColor = new THREE.Color();
   function setFill(fill) {
     if (Math.abs(fill - shownFill) < 0.002) return;
     shownFill = fill;
     fillArc.geometry.dispose();
     // Clockwise on screen from 12 o'clock: from local -z (up the screen) toward +x (right).
     const len = Math.max(1e-4, fill * Math.PI * 2);
-    fillArc.geometry = new THREE.RingGeometry(ringIn, ringOut, Math.max(3, Math.ceil(64 * fill)), 1, Math.PI / 2 - len, len).rotateX(-Math.PI / 2);
+    const segs = Math.max(3, Math.ceil(96 * fill));
+    const geo = new THREE.RingGeometry(ringIn, ringOut, segs, 1, Math.PI / 2 - len, len).rotateX(-Math.PI / 2);
+    // Each vertex takes the power colour of its place round the circle: the
+    // arc starts at 12 o'clock (angle index segs) and runs clockwise to `fill` (index 0).
+    const cols = new Float32Array(geo.attributes.position.count * 3);
+    for (let v = 0; v < geo.attributes.position.count; v++) {
+      const i = v % (segs + 1);
+      powerColor(fill * (1 - i / segs), pieColor);
+      cols.set([pieColor.r, pieColor.g, pieColor.b], v * 3);
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    fillArc.geometry = geo;
   }
 
   // Ghost ring where the preview ends, with its speed disc.
@@ -288,22 +316,41 @@ export function createAimView(yaw = 0) {
       powerMark.position.set(hero.x, Y, hero.z);
       setFill(shot.fill);
 
-      // The solid line, starting just outside the ball.
+      // The solid line, starting just outside the ball, in the power colours:
+      // green at the ball, reaching this shot's power colour at its end.
       let n = 0;
       const pts = path.points;
+      let total = 0;
+      for (let s = 0; s + 1 < pts.length; s++) total += Math.hypot(pts[s + 1].x - pts[s].x, pts[s + 1].z - pts[s].z);
+      let walked = 0;
       for (let s = 0; s + 1 < pts.length && n < MAX_SEGMENTS; s++) {
         let a = pts[s];
         const b = pts[s + 1];
+        const full = Math.hypot(b.x - a.x, b.z - a.z);
+        let from = walked;
+        walked += full;
         if (s === 0) {
-          const len = Math.hypot(b.x - a.x, b.z - a.z);
-          const skip = Math.min(len, r + 0.05);
-          a = len > 1e-6 ? { x: a.x + ((b.x - a.x) / len) * skip, z: a.z + ((b.z - a.z) / len) * skip } : a;
+          const skip = Math.min(full, r + 0.05);
+          a = full > 1e-6 ? { x: a.x + ((b.x - a.x) / full) * skip, z: a.z + ((b.z - a.z) / full) * skip } : a;
+          from += skip;
         }
-        if (Math.hypot(b.x - a.x, b.z - a.z) < 1e-4) continue;
-        segments.setMatrixAt(n++, stripMatrix(a, b, A.lineWidth));
+        const len = Math.hypot(b.x - a.x, b.z - a.z);
+        if (len < 1e-4) continue;
+        const pieces = Math.max(1, Math.ceil(len / A.lineColorStep));
+        for (let k = 0; k < pieces && n < MAX_SEGMENTS; k++) {
+          const t0 = k / pieces;
+          const t1 = (k + 1) / pieces;
+          const p0 = { x: a.x + (b.x - a.x) * t0, z: a.z + (b.z - a.z) * t0 };
+          const p1 = { x: a.x + (b.x - a.x) * t1, z: a.z + (b.z - a.z) * t1 };
+          segments.setMatrixAt(n, stripMatrix(p0, p1, A.lineWidth));
+          const along = total > 1e-6 ? (from + len * (t0 + t1) / 2) / total : 1;
+          segments.setColorAt(n, powerColor(shot.fill * along, color));
+          n++;
+        }
       }
       segments.count = n;
       segments.instanceMatrix.needsUpdate = true;
+      segments.instanceColor.needsUpdate = true;
 
       // The ghost ring where it ends (the fall mark instead, at a pit).
       const end = path.end ?? { ...pts[pts.length - 1], kind: 'stop', arrival: 0 };

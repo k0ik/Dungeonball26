@@ -1718,12 +1718,12 @@ body {
   }
 }
 
-/* The kill streak tally (hud.streak): at the left, a fifth of the way down
-   (between the gold counter and the callouts). */
+/* The kill streak tally (hud.streak): at the left, just under the gold
+   counter, on a black brush slash (Persona 5 style). */
 .streak {
   position: absolute;
   left: 10px;
-  top: 20%;
+  top: 64px;
   z-index: 6;
   display: flex;
   align-items: center;
@@ -1740,6 +1740,15 @@ body {
 .streak.ending {
   transition: opacity 0.6s 0.9s, transform 0.6s 0.9s;
 }
+.sk-slash {
+  position: absolute;
+  left: -40px;
+  top: -18px;
+  width: calc(100% + 90px);
+  height: calc(100% + 36px);
+  z-index: -1;
+  overflow: visible;
+}
 .sk-n {
   font: italic 900 76px/0.9 Impact, 'Arial Black', system-ui, sans-serif;
   letter-spacing: -0.02em;
@@ -1748,7 +1757,7 @@ body {
   background-clip: text;
   color: transparent;
   filter: url(#sk-brush) drop-shadow(0 3px 0 rgba(0, 0, 0, 0.55)) drop-shadow(0 0 14px rgba(255, 190, 60, 0.35));
-  transform: rotate(-6deg) skewX(-10deg);
+  transform: rotate(14deg) skewX(-12deg);
   display: inline-block;
   padding: 6px 16px 6px 6px; /* room for the skew, the tilt and the brush edges, so nothing clips the corner */
 }
@@ -1770,21 +1779,41 @@ body {
 }
 @keyframes sk-punch {
   from {
-    transform: rotate(-6deg) skewX(-10deg) scale(1.7);
+    transform: rotate(14deg) skewX(-12deg) scale(1.7);
   }
 }
 .sk-side {
   display: grid;
   justify-items: start;
-  gap: 3px;
+  gap: 6px;
+  /* The word leans out (the other way from the number), up and away, Persona 5 style. */
+  transform: rotate(-13deg) translateY(-10px);
+  transform-origin: left center;
 }
 .sk-label {
-  font: italic 900 19px/1 Georgia, 'Times New Roman', serif;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  color: #fff;
-  text-shadow: 0 2px 0 #000, 0 0 10px rgba(0, 0, 0, 0.6);
+  display: inline-flex;
+  align-items: center;
   white-space: nowrap;
+  filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.6));
+}
+/* Ransom-note letters (hud.js ransom): each its own tilted tile. */
+.sk-ch {
+  display: inline-block;
+  margin: 0 -1px;
+  padding: 1px 4px 2px;
+  font: 900 calc(21px * var(--s, 1)) / 1 Impact, 'Arial Black', system-ui, sans-serif;
+  text-transform: uppercase;
+  color: #fff;
+  background: #111;
+  transform: rotate(var(--r, 0deg));
+}
+.sk-ch.inv {
+  color: #111;
+  background: #fff;
+}
+.sk-gap {
+  display: inline-block;
+  width: 7px;
 }
 .sk-calc {
   font: 700 16px/1 Georgia, 'Times New Roman', serif;

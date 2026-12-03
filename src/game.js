@@ -2667,6 +2667,7 @@ export function createGame(container, levels, startIndex = 0) {
     state,
     rig,
     viewCam, // debugging
+    hud, // debugging
     get ice() {
       return ice; // debugging: the ice and goop puddles
     },

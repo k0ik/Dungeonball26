@@ -1718,15 +1718,16 @@ body {
   }
 }
 
-/* The kill streak tally (hud.streak): top left, under the gold counter, clear of the callouts. */
+/* The kill streak tally (hud.streak): at the left, just under the callouts
+   (whose stack ends 36% of the way down), near the action. */
 .streak {
   position: absolute;
   left: 10px;
-  top: 52px;
+  top: 40%;
   z-index: 6;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 18px;
   pointer-events: none;
   opacity: 0;
   transform: translateX(-24px);
@@ -1748,7 +1749,20 @@ body {
   color: transparent;
   filter: url(#sk-brush) drop-shadow(0 3px 0 rgba(0, 0, 0, 0.55)) drop-shadow(0 0 14px rgba(255, 190, 60, 0.35));
   transform: rotate(-6deg) skewX(-10deg);
-  padding: 0 6px;
+  display: inline-block;
+  padding: 6px 16px 6px 6px; /* room for the skew, the tilt and the brush edges, so nothing clips the corner */
+}
+/* While the streak can still grow (your turn): a gentle breathing pulse. */
+.sk-pulse {
+  display: inline-block;
+}
+.streak.on:not(.ending) .sk-pulse {
+  animation: sk-breathe 1.3s ease-in-out infinite;
+}
+@keyframes sk-breathe {
+  50% {
+    transform: scale(1.08);
+  }
 }
 .streak.punch .sk-n {
   animation: sk-punch 0.35s cubic-bezier(0.2, 1.6, 0.4, 1);
@@ -1791,7 +1805,8 @@ body {
   height: 18px;
 }
 @media (prefers-reduced-motion: reduce) {
-  .streak.punch .sk-n {
+  .streak.punch .sk-n,
+  .streak.on .sk-pulse {
     animation: none;
   }
 }

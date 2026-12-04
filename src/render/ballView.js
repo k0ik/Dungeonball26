@@ -102,6 +102,15 @@ export function createBallView(ball, { color, stripe, silver = false, finish = s
       beamT = 0;
       lastE = 0;
     },
+    /**
+     * Going down the stairs: where the drawn ball is, relative to the ball's
+     * own spot ({ dy, dz, scale, dark: 0..1, visible }), so what it carries
+     * can follow it down; null otherwise.
+     */
+    get descent() {
+      if (beamT < 0) return null;
+      return { dy: group.position.y, dz: group.position.z, scale: group.scale.x, dark: 1 - body.material.color.r / (baseColor.r || 1), visible: group.visible };
+    },
     flash() {
       flashLeft = CONFIG.render.hitFlashSeconds;
     },

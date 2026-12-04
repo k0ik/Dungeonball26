@@ -2653,6 +2653,7 @@ export function createGame(container, levels, startIndex = 0) {
     overlay.setGear(hero, {
       sword: hero.sword ? 'whole' : null,
       shield: hero.shield,
+      descent: heroView.descent, // down the stairs, they go with your ball
     });
 
     if (!debug.hidden) {

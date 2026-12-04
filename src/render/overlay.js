@@ -198,8 +198,9 @@ export function createOverlay(container, camera) {
       camera = c;
     },
     /** Show the hero's gear: sword 'whole' | null, shield true/false. */
-    setGear(ball, { sword, shield }) {
+    setGear(ball, { sword, shield, descent = null }) {
       gear.ball = ball;
+      gear.descent = descent; // going down the stairs: they go with the ball
       const key = `${sword}|${shield}`;
       if (key === gear.shown) return;
       gear.shown = key;
@@ -225,13 +226,20 @@ export function createOverlay(container, camera) {
       if (gear.ball && (!gear.sword.hidden || !gear.shield.hidden)) {
         // Beside the ball at its centre height, just clear of its edge on screen.
         const b = gear.ball;
-        const c = toScreen(b.x, b.radius, b.z);
-        side.setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(b.radius);
-        const e = toScreen(b.x + side.x, b.radius + side.y, b.z + side.z);
+        // Down the stairs, they follow the drawn ball: sinking, shrinking and fading as it darkens.
+        const d = gear.descent;
+        const s = d ? d.scale : 1;
+        const y = b.radius * s + (d ? d.dy : 0);
+        const z = b.z + (d ? d.dz : 0);
+        const c = toScreen(b.x, y, z);
+        side.setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(b.radius * s);
+        const e = toScreen(b.x + side.x, y + side.y, z + side.z);
+        const fade = d ? (d.visible ? Math.max(0, 1 - d.dark * 1.1) : 0) : 1;
+        gear.sword.style.opacity = gear.shield.style.opacity = fade < 1 ? fade.toFixed(3) : '';
         // They scale with the zoom: sized for a ball about 14 px across in
         // radius (the old resting view), bigger as the camera closes in.
         const radius = Math.abs(e.left - c.left);
-        const k = Math.min(3, Math.max(0.8, radius / 14));
+        const k = Math.min(3, Math.max(0.8, radius / s / 14)) * s; // (shrinking with the ball down the stairs)
         const gap = radius + 13 * k;
         gear.sword.style.transform = `translate(${(c.left + gap).toFixed(1)}px, ${c.top.toFixed(1)}px) translate(-50%, -50%) scale(${k.toFixed(3)})`;
         gear.shield.style.transform = `translate(${(c.left - gap).toFixed(1)}px, ${c.top.toFixed(1)}px) translate(-50%, -50%) scale(${k.toFixed(3)})`;

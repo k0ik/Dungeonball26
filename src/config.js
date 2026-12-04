@@ -417,7 +417,7 @@ export const CONFIG = {
     magnetPull: 10, // how fast pulled coins close in, 1/s
     elasticityKick: 2.5, // tiles/s added on bouncing off a barrel, chest or enemy (instead of the barrels' own physics.barrelKick)
     elasticityKicksPerBumper: 3, // kicks each bumper gives per shot (so a ball pinned against one still runs down)
-    chickenHeartHp: 1, // Chicken Heart: added to your max HP (and healed when you take it)
+    chickenHeartHp: 1, // Chicken Heart: added to your max HP (an empty slot: it doesn't heal)
     doctorsOrdersHeal: 2, // Doctor's Orders: potions heal this many times as much
     ninjaSight: 2 / 3, // Ninja: enemies' sight range is scaled by this (6 tiles to 4)
     tapShoesDodge: 0.25, // Tap Shoes: chance an enemy's move passes straight through you

@@ -1234,11 +1234,8 @@ export function createGame(container, levels, startIndex = 0) {
     if (id === 'doppleganger') state.lives += 1; // kept even if the card is later replaced
     sfx.play('gear', 0.8);
     applyCards();
-    // Chicken Heart: the extra max HP comes filled.
-    if (id === 'chickenHeart' && hero.hp > 0) {
-      hero.hp = Math.min(hero.maxHp, hero.hp + CONFIG.cards.chickenHeartHp);
-      overlay.float(`+${CONFIG.cards.chickenHeartHp} HP`, hero.x, hero.z, hero.radius * 2 + 0.2, 'heal', heroFollow());
-    }
+    // Chicken Heart: a new, empty slot of max HP (it doesn't heal); giving
+    // it up takes the slot away, and any HP in it (never below 1: applyCards).
     return true;
   }
 

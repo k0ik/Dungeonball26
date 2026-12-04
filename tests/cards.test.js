@@ -6,12 +6,12 @@ import { createWorld, createBall, createStaticCircle, stepWorld, applyBumperKick
 import { parseLevel } from '../src/level.js';
 import { CONFIG } from '../src/config.js';
 
-test('the artifacts in the pool (Locksmith, Doppleganger, Chicken Heart and Shaman\'s Mask shelved; Value Vacuum, Sack of Plenty, Assassin\'s Boots, Poisoned Pen and the start-of-level gear and health removed)', () => {
+test('the artifacts in the pool (Locksmith, Doppleganger and Shaman\'s Mask shelved; Value Vacuum, Sack of Plenty, Assassin\'s Boots, Poisoned Pen and the start-of-level gear and health removed)', () => {
   assert.deepEqual(
     CARDS.map((c) => c.name),
     [
       'Leech in a Jar', "Warrior's Nose", "Cooper's Hammer", 'Skates of Rollering',
-      'Bouncy Britches', 'Bomb Squad T-Shirt', "Doctor's Orders", "Assassin's Cloak",
+      'Bouncy Britches', 'Chicken Heart', 'Bomb Squad T-Shirt', "Doctor's Orders", "Assassin's Cloak",
       'Tap Shoes', "Doctor's Bag", 'Bug Zapper',
       "Rogue's Dagger", 'Stone Shoes',
     ],

@@ -8,37 +8,38 @@
 import { CONFIG } from './config.js';
 
 const K = CONFIG.cards;
+const L = CONFIG.loot;
 
 export const CARDS = [
-  { id: 'vampirism', name: 'Leech in a Jar', icon: '🫙', text: `Defeating an enemy gives you +${K.vampirismHeal} HP.` },
+  { id: 'vampirism', name: 'Leech in a Jar', icon: '🫙', text: `Killing an enemy gives you +${K.vampirismHeal} health point${K.vampirismHeal === 1 ? '' : 's'}.` },
   // Shelved for now. Its effect is still wired up in game.js.
   // { id: 'doppleganger', name: 'Doppleganger', icon: '👥', text: '+1 life, and +1 to the lives a game over restores.' },
-  { id: 'junkHunter', name: "Warrior's Nose", icon: '👃', text: 'Find swords and shields more often.' },
+  { id: 'junkHunter', name: "Warrior's Nose", icon: '👃', text: 'Barrels contain swords and shields more often.' },
   // Removed: gold won't be picked up in the planned economy. Its effect is still wired up in game.js.
   // { id: 'bullionaire', name: 'Sack of Plenty', icon: '💰', text: `The gold you collect is worth ${K.bullionaire}×.` },
-  { id: 'barrelOfFun', name: "Cooper's Hammer", icon: '🔨', text: 'Break barrels with one hit.' },
+  { id: 'barrelOfFun', name: "Cooper's Hammer", icon: '🔨', text: 'You can break barrels with one hit.' },
   // Shelved for now: unclear that skipping doors pays off. Its effect is still wired up in game.js.
   // { id: 'locksmith', name: 'Locksmith', icon: '🗝️', text: 'Doors open without keys.' },
-  { id: 'athletic', name: 'Skates of Rollering', icon: '🛼', text: 'Travel faster and farther.' },
+  { id: 'athletic', name: 'Skates of Rollering', icon: '🛼', text: 'You roll faster and farther.' },
   // Removed: coins won't lie on the floor in the planned economy. Its effect is still wired up in game.js.
   // { id: 'moneyMagnet', name: 'Value Vacuum', icon: '🌪️', text: 'Nearby coins are attracted to you.' },
-  { id: 'elasticity', name: 'Bouncy Britches', icon: '🩳', text: 'Bounce off objects and enemies to go faster and farther.' },
-  // Shelved: sized for 5 max HP; to retune for 10. Its effect is still wired up in game.js.
-  // { id: 'chickenHeart', name: 'Chicken Heart', icon: '🐔', text: `+${K.chickenHeartHp} to max health.` },
+  { id: 'elasticity', name: 'Bouncy Britches', icon: '🩳', text: 'Bouncing off objects and enemies gives you a speed boost.' },
+  // Back in (your call): a slot of max HP, empty when you take it (it doesn't heal).
+  { id: 'chickenHeart', name: 'Chicken Heart', icon: '🐔', text: `Adds +${K.chickenHeartHp} to your maximum health points.` },
   { id: 'bombSquad', name: 'Bomb Squad T-Shirt', icon: '👕', text: "Explosions don't hurt you." },
-  { id: 'doctorsOrders', name: "Doctor's Orders", icon: '📋', text: 'Potions heal twice as much.' },
-  { id: 'ninja', name: "Assassin's Cloak", icon: '🥷', text: 'Enemies are less likely to see you.' },
+  { id: 'doctorsOrders', name: "Doctor's Orders", icon: '📋', text: `Health potions heal you for ${L.potionHeal * K.doctorsOrdersHeal} points instead of ${L.potionHeal}.` },
+  { id: 'ninja', name: "Assassin's Cloak", icon: '🥷', text: 'Enemies are less likely to see you at a distance.' },
   // Removed: every kill now earns a bonus turn, so it has nothing left to do.
   // { id: 'balletShoes', name: "Assassin's Boots", icon: '🥾', text: 'Free turn after a kill, if no one sees you.' },
-  { id: 'tapShoes', name: 'Tap Shoes', icon: '👞', text: 'Chance to dodge enemy attacks.' },
-  { id: 'doctorsBag', name: "Doctor's Bag", icon: '🩺', text: 'Find more potions.' },
-  { id: 'wizardStaff', name: 'Bug Zapper', icon: '⚡', text: 'Automatically zaps enemies.' },
-  { id: 'rogueDagger', name: "Rogue's Dagger", icon: '🔪', text: 'Throw a dagger after each kill.' },
+  { id: 'tapShoes', name: 'Tap Shoes', icon: '👞', text: 'Chance to dodge an enemy attack.' },
+  { id: 'doctorsBag', name: "Doctor's Bag", icon: '🩺', text: 'Barrels contain more health potions.' },
+  { id: 'wizardStaff', name: 'Bug Zapper', icon: '⚡', text: 'Hitting an enemy will also damage nearby enemies.' },
+  { id: 'rogueDagger', name: "Rogue's Dagger", icon: '🔪', text: 'After each kill, throw a dagger at the nearest enemy.' },
   // Removed (your call). Its effect is still wired up in game.js.
   // { id: 'poisonedPen', name: 'Poisoned Pen', icon: '🖋️', text: 'Enemies you attack lose -1 HP per turn.' },
   // Shelved: sized for 5 max HP; to retune for 10. Its effect is still wired up in game.js.
   // { id: 'shamanMask', name: "Shaman's Mask", icon: '🎭', text: `Heal +${K.shamanHeal} HP per shot, but -${K.shamanMaxHpLoss} max health.` },
-  { id: 'stoneShoes', name: 'Stone Shoes', icon: '🪨', text: 'Enemy hits barely knock you back.' },
+  { id: 'stoneShoes', name: 'Stone Shoes', icon: '🪨', text: 'Enemy attacks barely knock you back.' },
 ];
 
 export const cardById = (id) => CARDS.find((c) => c.id === id);

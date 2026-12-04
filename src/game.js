@@ -2226,6 +2226,10 @@ export function createGame(container, levels, startIndex = 0) {
       if (!tumbling) overlay.lostSight(enemy);
       return;
     }
+    // It hops once in place every time it spots you (out of sight and back
+    // in counts again), so you notice who just saw you; a glimpse lost and
+    // regained within enemyHopRearm (sight flickering at a corner) doesn't.
+    if (world.time - (enemy.lostSight ?? -Infinity) >= CONFIG.render.enemyHopRearm) enemyViews.get(enemy)?.hop();
     if (world.time - (enemy.lostSight ?? -Infinity) < CONFIG.audio.awareRearmSeconds) return;
     // Each species its own cry (others silent for now); the levels even out the recordings.
     const cry = AWARE_SOUND[enemy.type ?? 'goblin'];

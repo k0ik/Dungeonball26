@@ -755,6 +755,13 @@ export const CONFIG = {
     // The hero's face: confident at rest, determined while aiming and during
     // its shot, and an "ouch" face for this long after taking a hit.
     heroOuchSeconds: 0.8,
+    // Spotting you: an enemy hops once in place (with its "!" and cry), so
+    // you notice who just saw you. A quick arc up and down, with a little
+    // stretch on the way up and a squash as it lands; its shadow stays put.
+    enemyHopHeight: 0.35, // tiles at the top of the hop
+    enemyHopSeconds: 0.3,
+    enemyHopSquash: 0.18, // how much it squashes (and stretches)
+    enemyHopRearm: 0.4, // seconds out of sight before spotting you again earns another hop (sight flicker at a corner doesn't)
     enemyOuchSeconds: 0.8, // an enemy hurt but not killed wears the ouch face (>.<) this long
     dangerHp: 1, // at this HP or less, a soft red glow pulses around the screen edge
     // Labels about you (gold, health, gear...) ride along above the ball.

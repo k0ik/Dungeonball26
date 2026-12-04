@@ -229,6 +229,7 @@ export function createEnemyView(ball) {
   let shownOpacity = 1;
 
   let dying = -1;
+  let hopT = -1; // seconds into a hop (spotting you), or -1
   let falling = false;
 
   // Breathing (breathe.js): everything of the ball's, hat and fist included,
@@ -236,7 +237,33 @@ export function createEnemyView(ball) {
   const breath = new THREE.Group();
   const breathe = createBreather();
   for (const o of [...group.children]) breath.add(o);
-  group.add(breath);
+  // The hop (spotting you) lifts and squashes all of it but the shadow.
+  const hopper = new THREE.Group();
+  hopper.add(breath);
+  group.add(hopper);
+  breath.remove(shadow);
+  group.add(shadow);
+
+  // The hop: the ball and all it wears rise and fall on an arc (the shadow
+  // stays on the floor, shrinking a little), stretching tall on the way up
+  // and squashing as it lands.
+  function hopStep(dt) {
+    if (hopT < 0) return;
+    const R = CONFIG.render;
+    hopT += dt;
+    const t = hopT / R.enemyHopSeconds;
+    const done = t >= 1.25; // a short squash after landing
+    const air = t < 1 ? Math.sin(Math.PI * t) : 0;
+    const y = air * R.enemyHopHeight;
+    // Stretch rising, squash at take-off and landing.
+    const sq = t < 1 ? (t < 0.5 ? 1 : -0.4) * R.enemyHopSquash * Math.sin(Math.PI * Math.min(1, t * 2)) : -R.enemyHopSquash * Math.sin(Math.PI * Math.min(1, (t - 1) / 0.25));
+    const sy = done ? 1 : 1 + sq;
+    const sxz = done ? 1 : 1 - sq * 0.5;
+    hopper.position.y = done ? 0 : y;
+    hopper.scale.set(sxz, sy, sxz);
+    shadow.scale.setScalar(1 - 0.3 * air);
+    if (done) hopT = -1;
+  }
 
   return {
     object: group,
@@ -246,6 +273,7 @@ export function createEnemyView(ball) {
     },
     update(dt) {
       group.position.set(ball.x, 0, ball.z);
+      hopStep(dt);
       rollFace?.(ball, ball.look, dt);
       // Down to its last HP: the helmet is knocked off, so you can tell at a
       // glance it goes down to one more hit.
@@ -380,7 +408,12 @@ export function createEnemyView(ball) {
       ouchLeft = seconds;
       showFace(ouchFace());
     },
+    /** Spotted you: hop once in place. */
+    hop() {
+      if (dying < 0 && hopT < 0) hopT = 0;
+    },
     die() {
+      hopT = -1;
       if (dying < 0) dying = 0;
       // Killed: it wears your death face (XX eyes) as it pops, which the kill cam's slow motion shows.
       if (face && !falling) {

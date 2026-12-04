@@ -759,7 +759,6 @@ export const CONFIG = {
     enemyHopSeconds: 0.3,
     enemyHopSquash: 0.18, // how much it squashes (and stretches)
     enemyHopRearm: 0.4, // seconds out of sight before spotting you again earns another hop (sight flicker at a corner doesn't)
-    shieldBlinkSeconds: 0.75, // a used-up shield blinks three times (0.25 s each) beside your ball before it's gone
     enemyOuchSeconds: 0.8, // an enemy hurt but not killed wears the ouch face (>.<) this long
     dangerHp: 1, // at this HP or less, a soft red glow pulses around the screen edge
     // Labels about you (gold, health, gear...) ride along above the ball.

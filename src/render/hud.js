@@ -541,6 +541,14 @@ export function createHud(container) {
       shownCards = '';
       showInventory();
     },
+    /** A held artifact just acted: its card pops (a quick swell and settle). */
+    cardPop(id) {
+      const chip = hand.querySelector(`.card-chip[data-id="${id}"]`);
+      if (!chip) return;
+      chip.classList.remove('pop');
+      void chip.offsetWidth; // restart it
+      chip.classList.add('pop');
+    },
     /** The row of cards you hold. */
     setCards(ids) {
       const key = ids.join();
@@ -552,6 +560,7 @@ export function createHud(container) {
         const chip = document.createElement('button');
         chip.type = 'button';
         chip.className = 'card-chip';
+        chip.dataset.id = id;
         chip.setAttribute('aria-label', `${c.name}: ${c.text}`);
         chip.innerHTML = '<span aria-hidden="true"></span><b></b>'; // a mini artifact card: icon over name
         chip.firstChild.textContent = c.icon;

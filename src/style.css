@@ -583,18 +583,6 @@ body {
   height: 22px;
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5));
 }
-/* A shield used up blinks out: three blinks (render.shieldBlinkSeconds), then it's gone. */
-.gear-icon.blink-out svg {
-  animation: gear-blink 0.25s steps(1, end) 3 both;
-}
-@keyframes gear-blink {
-  0% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0;
-  }
-}
 
 .danger-edge {
   position: absolute;
@@ -1451,6 +1439,34 @@ body {
 .card-chip span {
   font-size: 24px;
   line-height: 1;
+}
+/* A held artifact acting (hud.cardPop): it swells up out of the row, glowing, and settles. */
+.card-chip.pop {
+  animation: chip-pop 0.9s cubic-bezier(0.2, 1.4, 0.4, 1);
+  transform-origin: 50% 100%;
+}
+@keyframes chip-pop {
+  0% {
+    transform: scale(1);
+  }
+  18% {
+    transform: scale(1.6) translateY(-6px);
+    border-color: #ffd23f;
+    box-shadow: 0 0 18px rgba(255, 210, 63, 0.85);
+  }
+  70% {
+    transform: scale(1.45) translateY(-4px);
+    border-color: #ffd23f;
+    box-shadow: 0 0 12px rgba(255, 210, 63, 0.6);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-chip.pop {
+    animation: none;
+  }
 }
 /* A soft dark frame around the board (lighting.vignette). */
 .vignette {

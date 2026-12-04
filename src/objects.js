@@ -88,7 +88,7 @@ export function resolveObjects(world, hero, rng = Math.random, { heroBarrelHits 
       // take the usual hits.
       if (s.hits >= (ev.ball === hero ? heroBarrelHits : O.barrelHits)) {
         gone.add(s);
-        out.push({ type: 'break', obj: s });
+        out.push({ type: 'break', obj: s, by: ev.ball, firstHit: s.hits === 1 });
       } else {
         out.push({ type: 'crack', obj: s, stage: s.hits });
       }

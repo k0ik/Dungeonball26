@@ -184,11 +184,13 @@ export function applyBumperKick(world, ball, kick, maxSpeed, kicked = new Map(),
  * move) keeps the per-bumper counts.
  */
 export function applyBumperKicks(world, kicks, maxSpeed, elastic = null) {
+  let elasticKicked = false; // (returned: the Elasticity ball got its kick this step)
   for (const b of world.balls) {
     if (!kicks.has(b)) kicks.set(b, new Map());
-    if (elastic && b === elastic.ball) applyBumperKick(world, b, elastic.kick, maxSpeed, kicks.get(b), elastic.perBumper);
+    if (elastic && b === elastic.ball) elasticKicked = applyBumperKick(world, b, elastic.kick, maxSpeed, kicks.get(b), elastic.perBumper) || elasticKicked;
     else applyBumperKick(world, b, P.barrelKick, maxSpeed, kicks.get(b), P.barrelKicksPerBumper, (o) => o.kind === 'barrel');
   }
+  return elasticKicked;
 }
 
 /**

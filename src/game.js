@@ -50,7 +50,7 @@ import { createLighting } from './render/lighting.js';
 import { createEffects } from './render/effects.js';
 import { createDoorsView } from './render/doorsView.js';
 import { openDoors } from './doors.js';
-import { has, offerCards, takeCard } from './cards.js';
+import { has, offerCards, takeCard, cardById } from './cards.js';
 
 /** levels: [{ id, name, text }]. */
 export function createGame(container, levels, startIndex = 0) {
@@ -638,6 +638,8 @@ export function createGame(container, levels, startIndex = 0) {
     hero.vx = shot.dirX * shot.speed;
     hero.vz = shot.dirZ * shot.speed;
     state.phase = 'shot';
+    announced.clear(); // each artifact can be named again this shot
+    if (card('athletic')) artifactActs('athletic', false); // Skates of Rollering: always on, so a card pop only
     fitNeed = 0; // the real-view fit (used once you stop and others roll on) starts afresh
     state.shots++;
     state.contacts = [{ x: hero.x, z: hero.z }]; // debugging: where the real shot touched things
@@ -668,6 +670,7 @@ export function createGame(container, levels, startIndex = 0) {
   // After a short telegraph (red rings, "!"), they all launch together, and
   // it's your turn again once everything is at rest.
   function startEnemyPhase() {
+    announced.clear();
     const patrollers = pickPatrollers(enemies().filter((e) => !isTool(e) && e.type !== 'jekyll'));
     let toHero = null; // walking distances to you, for enemies working round a half-wall (worked out once, if any need it)
     const moves = [];
@@ -1308,6 +1311,7 @@ export function createGame(container, levels, startIndex = 0) {
           combat.spend(e);
           sfx.play('dodge', 0.9);
           overlay.float('Dodged!', hero.x, hero.z, hero.radius * 2 + 0.2, 'gear', heroFollow());
+          artifactActs('tapShoes');
         }
       } else if (dodgeShown.has(e)) {
         hero.passThrough.delete(e); // through and clear: you're solid to it again
@@ -1461,6 +1465,7 @@ export function createGame(container, levels, startIndex = 0) {
       return;
     }
     const label = collect(item, hero, state);
+    if ((item.kind === 'potion' || item.kind === 'superPotion') && card('doctorsOrders')) artifactActs('doctorsOrders'); // it healed double
     sfx.play(PICKUP_SOUND[item.kind], 0.8);
     if (state.phase === 'shot' && state.shotRec) {
       const R = state.shotRec;
@@ -1533,6 +1538,8 @@ export function createGame(container, levels, startIndex = 0) {
         sfx.play('barrelHit', 0.8, { pitch: 0.95 + Math.random() * 0.1 });
         objectsView.crack(obj, o.stage);
       } else if (o.type === 'break') {
+        // Cooper's Hammer: your ball broke a fresh barrel at its first hit.
+        if (card('barrelOfFun') && o.by === hero && o.firstHit && CONFIG.objects.barrelHits > 1) artifactActs('barrelOfFun');
         sfx.play('barrelBreak', 0.8, { pitch: 0.95 + Math.random() * 0.1 });
         objectsView.remove(obj);
         effects.barrelBreak(obj.x, obj.z, CONFIG.colors.barrel);
@@ -1618,6 +1625,21 @@ export function createGame(container, levels, startIndex = 0) {
       const tint = damaging ? enemyColor(other ?? b) : null;
       effects.ballHit(a.x + nx * a.radius, a.z + nz * a.radius, nx, nz, ev.speed, tint);
     }
+  }
+
+  /**
+   * A held artifact just did something: its card pops in the row at the
+   * bottom, and (`announce`) its name comes up in the callout stack over
+   * your ball, under an "Artifact" eyebrow, once per shot or enemy move
+   * (Rogue's Dagger can throw again and again; the card pops every time).
+   */
+  const announced = new Set();
+  function artifactActs(id, announce = true) {
+    if (!card(id)) return;
+    hud.cardPop(id);
+    if (!announce || announced.has(id)) return;
+    announced.add(id);
+    hud.callout(cardById(id).name, '', 0, '', 'Artifact');
   }
 
   /** The ball that dealt a hit outcome (the other ball in its collision), or null. */
@@ -1776,6 +1798,7 @@ export function createGame(container, levels, startIndex = 0) {
         if (card('vampirism') && hero.hp > 0 && hero.hp < hero.maxHp) {
           hero.hp = Math.min(hero.maxHp, hero.hp + CONFIG.cards.vampirismHeal);
           floatAt(hero, `+${CONFIG.cards.vampirismHeal} HP`, 'heal', 0.4);
+          artifactActs('vampirism');
         }
         if (o.shotKills >= 2 && state.phase === 'shot') {
           sfx.play('comboKill', 0.9);
@@ -1789,6 +1812,7 @@ export function createGame(container, levels, startIndex = 0) {
           if (state.phase === 'shot' && state.shotRec?.cleanStart && state.lvl.enemies >= 2) bonus('One-Hit Wonder', CONFIG.bonuses.oneHitWonder);
         }
       } else if (o.type === 'hurt') {
+        if (o.event && card('stoneShoes')) artifactActs('stoneShoes'); // an enemy's hit that barely moved you
         sfx.play('hurt', 1); // a punch...
         if (o.event) sfx.play('ball', 0.8); // ...and the balls' clack, when an enemy hit you (not a blast)
         // Rattle the view: blasts hard, enemy hits by how hard they landed.
@@ -1814,6 +1838,7 @@ export function createGame(container, levels, startIndex = 0) {
         floatAt(hero, 'Blocked!', 'gear');
       } else if (o.type === 'immune') {
         floatAt(hero, 'Blast-proof!', 'gear');
+        artifactActs('bombSquad');
       }
     }
     for (const src of zaps) zap(src);
@@ -1856,6 +1881,7 @@ export function createGame(container, levels, startIndex = 0) {
     const K = CONFIG.cards;
     const near = enemies().filter((e) => e !== src && e.hp > 0 && !e.phased && Math.hypot(e.x - src.x, e.z - src.z) <= K.wizardRange && lineClear(level, src, e));
     if (!near.length) return;
+    artifactActs('wizardStaff');
     sfx.play('combo', 0.8, { pitch: 1.7 });
     for (const e of near) {
       const d = Math.hypot(e.x - src.x, e.z - src.z) || 1;
@@ -1874,6 +1900,7 @@ export function createGame(container, levels, startIndex = 0) {
     const target = seen.reduce((a, b) => (dist(b) < dist(a) ? b : a));
     const seconds = Math.max(0.12, dist(target) / CONFIG.cards.daggerSpeed);
     daggers.push({ target, left: seconds });
+    artifactActs('rogueDagger');
     effects.dagger(hero.x, hero.z, target, seconds);
     sfx.play('ball', 0.5, { pitch: 1.8 });
   }
@@ -2300,7 +2327,7 @@ export function createGame(container, levels, startIndex = 0) {
       applyRubberRebound(world, hero, R.rebound, R.maxRebound);
       // Barrels kick every ball on like pinball bumpers; with Elasticity,
       // barrels, chests and enemies kick your ball, harder.
-      applyBumperKicks(world, state.kicked, CONFIG.aim.maxLaunchSpeed, card('elasticity') ? { ball: hero, kick: CONFIG.cards.elasticityKick, perBumper: CONFIG.cards.elasticityKicksPerBumper } : null);
+      if (applyBumperKicks(world, state.kicked, CONFIG.aim.maxLaunchSpeed, card('elasticity') ? { ball: hero, kick: CONFIG.cards.elasticityKick, perBumper: CONFIG.cards.elasticityKicksPerBumper } : null)) artifactActs('elasticity');
       if (state.phase === 'shot' && world.events.some((ev) => ev.ball === hero || ev.a === hero || ev.b === hero)) state.contacts?.push({ x: hero.x, z: hero.z });
       handleEvents(outcomes, objectOutcomes);
       checkPickups();

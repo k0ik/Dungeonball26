@@ -206,8 +206,22 @@ export function createOverlay(container, camera) {
       gear.sword.hidden = !sword;
       gear.sword.innerHTML = sword ? SWORD_ICON : '';
       gear.sword.title = 'Sword: +3 attack for your next shot';
-      gear.shield.hidden = !shield;
-      gear.shield.innerHTML = shield ? SHIELD_ICON : '';
+      clearTimeout(gear.blinkTimer);
+      gear.shield.classList.remove('blink-out');
+      if (!shield && gear.hadShield && ball.hp > 0) {
+        // Used up (it took a hit or a blast for you): it blinks a few times, then it's gone.
+        void gear.shield.offsetWidth; // restart the blink
+        gear.shield.classList.add('blink-out');
+        gear.blinkTimer = setTimeout(() => {
+          gear.shield.classList.remove('blink-out');
+          gear.shield.hidden = true;
+          gear.shield.innerHTML = '';
+        }, CONFIG.render.shieldBlinkSeconds * 1000);
+      } else {
+        gear.shield.hidden = !shield;
+        gear.shield.innerHTML = shield ? SHIELD_ICON : '';
+      }
+      gear.hadShield = !!shield;
       gear.shield.title = 'Shield: blocks the next enemy hit';
     },
     update() {

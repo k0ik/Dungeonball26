@@ -65,14 +65,6 @@ export function createEnemyView(ball) {
   }
   let sparkT = 0;
 
-  // A Seeker has an antenna on top (its shape cue, not just its colour).
-  if (ball.type === 'seeker') {
-    const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.2, 6), toonMaterial(0x0b3a6e));
-    stalk.position.set(0, r * 2 + 0.08, 0);
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), toonMaterial(0x9fd4ff));
-    tip.position.set(0, r * 2 + 0.2, 0);
-    group.add(stalk, tip);
-  }
   // An Ice ball wears a crown of ice crystals (its shape cue, not just its colour).
   if (ball.type === 'ice') {
     const crystal = toonMaterial(0xf2fbff);
@@ -211,6 +203,8 @@ export function createEnemyView(ball) {
     fist.rotation.z = (angry ? -0.5 : -0.2) + shake * 4;
   }
   let ouchLeft = 0; // seconds left on the ouch face
+  let ouchFrom = null; // the ball that hurt it: the wincing face looks at it
+  const winceLook = { x: 0, z: 0, amount: 1 };
   // The face it's wearing (open-eyed); what shows can be its blink.
   let faceTex = face?.material.map ?? null;
   const blink = createBlinker();
@@ -274,7 +268,16 @@ export function createEnemyView(ball) {
     update(dt) {
       group.position.set(ball.x, 0, ball.z);
       hopStep(dt);
-      rollFace?.(ball, ball.look, dt);
+      // Wincing: the face holds still, turned to whoever hit it (if anyone).
+      const wincing = ouchLeft > 0 && dying < 0;
+      if (wincing && ouchFrom) {
+        const dx = ouchFrom.x - ball.x;
+        const dz = ouchFrom.z - ball.z;
+        const d = Math.hypot(dx, dz) || 1;
+        winceLook.x = dx / d;
+        winceLook.z = dz / d;
+      }
+      rollFace?.(ball, wincing && ouchFrom ? winceLook : ball.look, dt, wincing);
       // Down to its last HP: the helmet is knocked off, so you can tell at a
       // glance it goes down to one more hit.
       if (helmet && helmet !== hat && !helmetFly && ball.hp <= 1 && ball.hp > 0 && dying < 0) popHelmet();
@@ -402,10 +405,11 @@ export function createEnemyView(ball) {
     get ouching() {
       return ouchLeft;
     },
-    /** Hurt: the ouch face (>.<) for `seconds`, then back to calm or angry. */
-    ouch(seconds) {
+    /** Hurt: the ouch face (>.<) for `seconds`, turned to `from` (the ball that hit it, if any), then back to calm or angry. */
+    ouch(seconds, from = null) {
       if (!face) return;
       ouchLeft = seconds;
+      ouchFrom = from;
       showFace(ouchFace());
     },
     /** Spotted you: hop once in place. */

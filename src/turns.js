@@ -125,10 +125,10 @@ export function walkDistances(level, x, z) {
 }
 
 /**
- * A Seeker's patrol: of `tries` ordinary patrol moves, the one that ends
+ * Working round toward the hero (an enemy that sees you over a half-wall it can't roll through): of `tries` ordinary patrol moves, the one that ends
  * closest to the hero by walking distance (`toHero` from walkDistances).
  */
-export function seekerMove(level, enemy, balls, toHero, rng = Math.random, statics = [], tries = E.types.seeker.tries) {
+export function seekerMove(level, enemy, balls, toHero, rng = Math.random, statics = [], tries = E.huntTries) {
   let best = null;
   for (let i = 0; i < tries; i++) {
     const move = patrolMove(level, enemy, balls, rng, statics);

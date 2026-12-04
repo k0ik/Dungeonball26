@@ -222,7 +222,7 @@ test('Ice: glides on a quarter of the friction, patrols further, and still stops
   assert.ok(far > 0, 'some patrols go beyond a basic enemy\'s range');
 });
 
-test('Seeker: without sight, its patrols close the walking distance to you, round walls', () => {
+test('working round toward you: its moves close the walking distance to you, round walls', () => {
   // A U-bend: the hero is just across a wall, but the walk is the long way round.
   const level = parseLevel(`
 1##########
@@ -232,7 +232,7 @@ test('Seeker: without sight, its patrols close the walking distance to you, roun
 ###########`);
   const toHero = walkDistances(level, 1.5, 1.5);
   assert.equal(toHero(1, 3), 18, 'the long way round');
-  const s = createEnemy({ x: 1.5, z: 3.5, level: 1, id: 's', type: 'seeker' });
+  const s = createEnemy({ x: 1.5, z: 3.5, level: 1, id: 's' });
   let seed = 0.3;
   const rng = () => (seed = (seed * 9301 + 0.49297) % 1);
   const start = toHero(1, 3);

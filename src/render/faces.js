@@ -461,7 +461,8 @@ export function faceRoller(pivot, r, startX, startZ) {
   const restDir = new THREE.Vector3();
   const spinAxis = new THREE.Vector3(1, 0, 0);
   let spinRate = 0; // rad/s the face was last turning at (it coasts on ice)
-  return (ball, look, dt) => {
+  // `hold` (a wince): stop rolling and come round to the front, with the look, at once.
+  return (ball, look, dt, hold = false) => {
     // Toward the active camera, from this ball (see setFaceView).
     let toCam = faceView.dir ?? UP;
     if (faceView.from && pivot.parent) {
@@ -502,7 +503,9 @@ export function faceRoller(pivot, r, startX, startZ) {
     const dx = ball.x - lastX;
     const dz = ball.z - lastZ;
     const dist = Math.hypot(dx, dz);
-    if (ball.onIce) {
+    if (hold) {
+      spinRate = 0;
+    } else if (ball.onIce) {
       if (dt > 0 && spinRate > 1e-3) {
         spinRate *= Math.exp(-L.iceSpinDecay * dt);
         roll.setFromAxisAngle(spinAxis, spinRate * dt);
@@ -521,7 +524,8 @@ export function faceRoller(pivot, r, startX, startZ) {
     lastZ = ball.z;
     // At rest for a beat: round to the front (and on with the look).
     still = Math.hypot(ball.vx ?? 0, ball.vz ?? 0) < L.restSpeed ? still + dt : 0;
-    if (still >= L.restBeat && dt > 0) pivot.quaternion.slerp(goal, 1 - Math.exp(-L.frontRate * dt));
+    if (hold && dt > 0) pivot.quaternion.slerp(goal, 1 - Math.exp(-L.winceRate * dt));
+    else if (still >= L.restBeat && dt > 0) pivot.quaternion.slerp(goal, 1 - Math.exp(-L.frontRate * dt));
   };
 }
 

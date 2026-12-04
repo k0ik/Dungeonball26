@@ -34,7 +34,6 @@ const TOOLS = [
   { ch: 'm', name: 'Brute' },
   { ch: 'g', name: 'Golem' },
   { ch: 'j', name: 'Jekyll' },
-  { ch: 'k', name: 'Seeker' },
   { ch: 'h', name: 'Ghost' },
   { ch: 'd', name: 'Bomb' },
   { ch: '$', name: 'Gold ball' },

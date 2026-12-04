@@ -227,14 +227,6 @@ export const CONFIG = {
         radiusByShotsLeft: [0.24, 0.32, 0.42], // tiles: small, medium, large (1, 2, 3 shots left)
         color: 0xf2c230, // gold
       },
-      seeker: {
-        // Knows roughly where you are even without sight: every enemy move it
-        // patrols (never sits out), trying `tries` patrol moves and taking the
-        // one that ends closest to you by walking distance on the tile grid.
-        // When it can see you, it lunges like any enemy.
-        tries: 8,
-        color: 0x1e8fff, // bright blue, with an antenna on top
-      },
       ghost: {
         // Every other round it fades: while faded, balls pass through it and
         // it can't hurt or be hurt, though it doesn't know it and acts as
@@ -247,6 +239,10 @@ export const CONFIG = {
     // Testing aid: every enemy on these levels (ids from src/main.js) is this
     // type, so one type at a time can be tried out. 'random' gives each one a
     // random type from `types` (tool balls included); null leaves them all basic.
+    // An enemy that sees you over a half-wall but can't roll through it
+    // works its way round: it tries this many patrol moves and takes the one
+    // that ends closest to you by walking distance (turns.js seekerMove).
+    huntTries: 8,
     testType: 'random',
     testLevels: ['enemytester01'],
     // Testing aid for tool balls: on the test levels, every other enemy
@@ -637,6 +633,7 @@ export const CONFIG = {
     idleMin: 2, // seconds between an enemy's idle glances (random in between; yours too, after the wait)
     idleMax: 6,
     glanceSeconds: 1, // how long a glance lasts before the face drifts back to centre
+    winceRate: 18, // 1/s: a hurt enemy's face stops rolling and swings round this fast to look at whoever hit it, wincing
   },
 
   render: {
@@ -762,6 +759,7 @@ export const CONFIG = {
     enemyHopSeconds: 0.3,
     enemyHopSquash: 0.18, // how much it squashes (and stretches)
     enemyHopRearm: 0.4, // seconds out of sight before spotting you again earns another hop (sight flicker at a corner doesn't)
+    shieldBlinkSeconds: 0.75, // a used-up shield blinks three times (0.25 s each) beside your ball before it's gone
     enemyOuchSeconds: 0.8, // an enemy hurt but not killed wears the ouch face (>.<) this long
     dangerHp: 1, // at this HP or less, a soft red glow pulses around the screen edge
     // Labels about you (gold, health, gear...) ride along above the ball.

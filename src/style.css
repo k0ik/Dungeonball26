@@ -583,6 +583,18 @@ body {
   height: 22px;
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5));
 }
+/* A shield used up blinks out: three blinks (render.shieldBlinkSeconds), then it's gone. */
+.gear-icon.blink-out svg {
+  animation: gear-blink 0.25s steps(1, end) 3 both;
+}
+@keyframes gear-blink {
+  0% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
 
 .danger-edge {
   position: absolute;

@@ -668,8 +668,8 @@ export function createGame(container, levels, startIndex = 0) {
   // After a short telegraph (red rings, "!"), they all launch together, and
   // it's your turn again once everything is at rest.
   function startEnemyPhase() {
-    const patrollers = pickPatrollers(enemies().filter((e) => !isTool(e) && e.type !== 'jekyll' && e.type !== 'seeker'));
-    let toHero = null; // walking distances to you, for Seekers (worked out once, if any need it)
+    const patrollers = pickPatrollers(enemies().filter((e) => !isTool(e) && e.type !== 'jekyll'));
+    let toHero = null; // walking distances to you, for enemies working round a half-wall (worked out once, if any need it)
     const moves = [];
     // Spots taken: patrol targets already claimed, and every key, so no enemy
     // ever chooses to stop on one (hiding it, and in your way).
@@ -690,7 +690,7 @@ export function createGame(container, levels, startIndex = 0) {
         if (lungeClear(level, enemy, hero)) moves.push({ enemy, from, kind: 'lunge' });
         else {
           // It sees you over a half-wall but can't roll through it: it works
-          // its way round toward you instead, like a Seeker.
+          // its way round toward you instead.
           toHero ??= walkDistances(level, hero.x, hero.z);
           const move = seekerMove(level, enemy, [...world.balls, ...claimed], toHero, Math.random, world.statics);
           if (!move) continue;
@@ -699,13 +699,6 @@ export function createGame(container, levels, startIndex = 0) {
         }
       } else if (Math.hypot(enemy.x - hero.x, enemy.z - hero.z) > CONFIG.camera.enemyMoveRange) {
         continue; // too far off to bother: it stays put (and the camera needn't go there)
-      } else if (enemy.type === 'seeker') {
-        // It can't see you but knows roughly where you are: it always moves, drifting your way.
-        toHero ??= walkDistances(level, hero.x, hero.z);
-        const move = seekerMove(level, enemy, [...world.balls, ...claimed], toHero, Math.random, world.statics);
-        if (!move) continue;
-        moves.push({ enemy, from, kind: 'patrol', ...move });
-        claimed.push({ x: move.target.x, z: move.target.z, radius: enemy.radius });
       } else if (patrollers.has(enemy) || onKey(enemy)) {
         // (One knocked onto a key always moves off it.)
         const move = patrolMove(level, enemy, [...world.balls, ...claimed], Math.random, world.statics);
@@ -1627,6 +1620,9 @@ export function createGame(container, levels, startIndex = 0) {
     }
   }
 
+  /** The ball that dealt a hit outcome (the other ball in its collision), or null. */
+  const attackerOf = (o) => (o.event?.type === 'ball' ? (o.event.a === o.target ? o.event.b : o.event.a) : null);
+
   function handleOutcomes(outcomes) {
     // Labels about you ride along above your ball; labels over enemies stay put.
     const floatAt = (ball, text, cls, lift = 0) =>
@@ -1642,7 +1638,7 @@ export function createGame(container, levels, startIndex = 0) {
         }
         else sfx.play('hit', 0.9, { pitch: 0.95 + Math.random() * 0.1, minInterval: 0.03 }); // enemies colliding land a punch too, as yours do
         if (o.amount) floatAt(o.target, `-${o.amount}`, o.type === 'combo' ? 'combo' : ''); // (a golem's split does no damage)
-        if (o.amount && o.target.hp > 0) enemyViews.get(o.target)?.ouch(CONFIG.render.enemyOuchSeconds); // >.<
+        if (o.amount && o.target.hp > 0) enemyViews.get(o.target)?.ouch(CONFIG.render.enemyOuchSeconds, attackerOf(o)); // >.<, looking at whoever hit it
         if (o.amount && o.target.hp > 0) {
           // A goblin cries out, over the punch (yours, or a combo's).
           const wound = cryOf(WOUND_SOUND, o.target);
@@ -1702,7 +1698,7 @@ export function createGame(container, levels, startIndex = 0) {
         // A Jekyll's attack on another enemy: no "Combo!", it isn't yours.
         sfx.play('hit', 0.9, { pitch: 0.8 });
         floatAt(o.target, `-${o.amount}`, 'hurt');
-        if (o.target.hp > 0) enemyViews.get(o.target)?.ouch(CONFIG.render.enemyOuchSeconds);
+        if (o.target.hp > 0) enemyViews.get(o.target)?.ouch(CONFIG.render.enemyOuchSeconds, attackerOf(o));
         if (o.target.hp > 0) {
           const wound = cryOf(WOUND_SOUND, o.target) ?? ['pain', 0.8];
           sfx.play(wound[0], wound[1], { pitch: 0.95 + Math.random() * 0.1 });

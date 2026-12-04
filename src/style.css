@@ -1444,6 +1444,12 @@ body {
 .card-chip.pop {
   animation: chip-pop 0.9s cubic-bezier(0.2, 1.4, 0.4, 1);
   transform-origin: 50% 100%;
+  position: relative;
+  z-index: 2; /* over the turn label and the level message in the stack above it */
+}
+/* ...and the whole bottom stack rises over the "Player Turn" toast meanwhile. */
+.bottom-stack:has(.card-chip.pop) {
+  z-index: 7;
 }
 @keyframes chip-pop {
   0% {

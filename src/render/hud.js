@@ -548,6 +548,7 @@ export function createHud(container) {
       chip.classList.remove('pop');
       void chip.offsetWidth; // restart it
       chip.classList.add('pop');
+      chip.onanimationend = () => chip.classList.remove('pop'); // (and the stack drops back under the toast)
     },
     /** The row of cards you hold. */
     setCards(ids) {

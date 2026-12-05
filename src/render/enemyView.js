@@ -622,12 +622,13 @@ function ushanka(r) {
     m.position.y = lift;
   }
   hat.add(domeHull, dome);
-  // The fur brim: puffs round the dome's edge, a little uneven.
+  // The fur brim: puffs along the dome's front edge, a little uneven.
   const rimR = R * Math.sin(cover);
   const rimY = R * Math.cos(cover);
   const puffGeo = new THREE.SphereGeometry(r * U.puffSize, 12, 8);
+  // Across the forehead only, from one earflap round the front to the other (not round the back).
   for (let i = 0; i < U.puffs; i++) {
-    const a = (i / U.puffs) * Math.PI * 2;
+    const a = 0.12 + (i / (U.puffs - 1)) * (Math.PI - 0.24);
     const p = new THREE.Mesh(puffGeo, fur);
     const k = 1 + 0.12 * Math.sin(i * 2.7);
     p.position.set(Math.cos(a) * rimR, rimY + 0.02 * r * Math.sin(i * 1.9), Math.sin(a) * rimR);

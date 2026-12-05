@@ -772,7 +772,7 @@ export const CONFIG = {
       crownHeight: 1.45, // the dome stretched this tall, so it reads from the high camera
       size: 1.15, // the crown's radius, in ball radii (the mockup's is about 1.4: smaller, so it doesn't hide the face from the high camera)
       forward: -1.0, // radians tipped back, onto the back of the head (as the goblin's hat): the brim must clear the eyes
-      puffs: 12, // fur puffs round the brim
+      puffs: 8, // fur puffs across the forehead, flap to flap
       puffSize: 0.27, // their radius, in ball radii
       flapDrop: 0.75, // how far the earflaps hang below the ball's middle, in ball radii
       labelLift: 0.2, // tiles: its HP bar and "!" sit this much higher, clear of the hat

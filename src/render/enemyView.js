@@ -200,6 +200,8 @@ export function createEnemyView(ball) {
     group.add(hat);
     fist = goblinFist(r, color);
     group.add(fist);
+    // Tiny pointy ears, on the face's pivot so they roll and turn with the face.
+    if (cap) cap.pivot.add(goblinEars(r, color));
   }
   // An Ice ball wears an ushanka (its shape cue, not just its colour): the same upright, wobbling, flying-off hat.
   if (ball.type === 'ice') {
@@ -256,6 +258,7 @@ export function createEnemyView(ball) {
   function popHelmet() {
     if (!helmet || helmetFly || !group.parent) return;
     group.parent.attach(helmet);
+    if (helmet === hat) ball.hatOff = true; // its labels drop to a bare head's height
     const a = Math.random() * Math.PI * 2;
     helmetFly = { vx: Math.cos(a) * 1.2, vy: 3.2, vz: Math.sin(a) * 1.2, spin: 9 + Math.random() * 5, axis: new THREE.Vector3(Math.sin(a), 0, -Math.cos(a)), t: 0 };
   }
@@ -724,6 +727,34 @@ function goblinHat(r) {
   hat.rotation.x = G.hatForward;
   hat.add(body);
   return hat;
+}
+
+/**
+ * A goblin's ears: two small pointed leaves either side of the face (the
+ * face looks along the pivot's +z), sticking out sideways and up, flattened
+ * front to back, outlined like everything else.
+ */
+function goblinEars(r, color) {
+  const G = CONFIG.render.goblin;
+  const skin = clearOccluder(toonMaterial(new THREE.Color(color).multiplyScalar(0.92)));
+  const len = r * G.earLength;
+  const geo = new THREE.ConeGeometry(r * G.earWidth, len, 8).translate(0, len / 2, 0); // its base at the origin
+  const ears = new THREE.Group();
+  for (const side of [-1, 1]) {
+    const ear = new THREE.Group();
+    const leaf = new THREE.Mesh(geo, skin);
+    const hull = new THREE.Mesh(geo, outlineHullMaterial);
+    hull.scale.set(1.25, 1.12, 1.25);
+    hull.position.y = -len * 0.06;
+    ear.add(hull, leaf);
+    ear.scale.z = 0.45; // flat, like a leaf
+    // At the side of the head, a little above the eyes and back from the face...
+    ear.position.set(side * r * 0.9, r * G.earUp, -r * 0.15);
+    // ...pointing out and up (the cone's tip is +y).
+    ear.rotation.z = -side * (Math.PI / 2 - G.earLift);
+    ears.add(ear);
+  }
+  return ears;
 }
 
 /** A goblin's fist: a round mitten with a thumb, floating at its side. */

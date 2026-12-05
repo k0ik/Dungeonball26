@@ -80,7 +80,8 @@ export function createOverlay(container, camera) {
     const radiusPx = Math.hypot(e.left - c.left, e.top - c.top);
     // A goblin's hat (and an Ice ball's ushanka) stands above its ball: labels clear that too.
     const G = CONFIG.render.goblin;
-    const extra = ball.kind !== 'enemy' ? 0 : !ball.type && G ? G.labelLift : ball.type === 'ice' ? CONFIG.render.ushanka.labelLift : 0;
+    // (Once the hat has come off, at 1 HP, they drop back to a bare head's height.)
+    const extra = ball.kind !== 'enemy' || ball.hatOff ? 0 : !ball.type && G ? G.labelLift : ball.type === 'ice' ? CONFIG.render.ushanka.labelLift : 0;
     return { left: c.left, top: c.top - radiusPx * (1 + (tiles + extra) / ball.radius) };
   }
 

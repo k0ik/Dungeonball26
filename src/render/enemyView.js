@@ -759,14 +759,21 @@ function goblinEars(r, color) {
 }
 
 /**
- * A goblin's nose: a short pointed cone between the eyes and the mouth,
- * sticking out of the face (the pivot's +z) and dipping down at its tip, in
+ * A goblin's nose: a big hooked cone, almost level with the eyes, sticking
+ * out of the face (the pivot's +z) and curling down at its tip, in
  * a shade darker than its skin so it stands off the face, outlined.
  */
 function goblinNose(r, color) {
   const G = CONFIG.render.goblin;
   const len = r * G.noseLength;
-  const geo = new THREE.ConeGeometry(r * G.noseWidth, len, 10).translate(0, len / 2, 0).rotateX(Math.PI / 2); // base at the origin, tip along +z
+  const geo = new THREE.ConeGeometry(r * G.noseWidth, len, 12, 6).translate(0, len / 2, 0).rotateX(Math.PI / 2); // base at the origin, tip along +z
+  // Hooked: the further out, the more it curls down.
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const t = Math.max(0, pos.getZ(i) / len);
+    pos.setY(i, pos.getY(i) - G.noseHook * len * t * t);
+  }
+  geo.computeVertexNormals();
   const nose = new THREE.Group();
   const flesh = new THREE.Mesh(geo, clearOccluder(toonMaterial(new THREE.Color(color).multiplyScalar(0.82))));
   const hull = new THREE.Mesh(geo, outlineHullMaterial);

@@ -42,6 +42,7 @@ function outlined(geo, color, scale = 1.12) {
   hull.scale.setScalar(scale);
   const xray = new THREE.Mesh(geo, xrayMaterial(color));
   xray.renderOrder = 10; // after the walls, so their depth is already there
+  xray.userData.xray = true; // (the inspector leaves it out: no walls there)
   g.add(hull, new THREE.Mesh(geo, toonMaterial(color)), xray);
   return g;
 }
@@ -73,8 +74,11 @@ export function itemMesh(item) {
       flask.position.y = r;
       const neck = outlined(new THREE.CylinderGeometry(0.035, 0.04, 0.08, 10), 0xe8e8ee);
       neck.position.y = r * 2 + 0.03;
+      // A cork in the neck, standing a little proud of it.
+      const cork = outlined(new THREE.CylinderGeometry(0.03, 0.026, 0.05, 10), C.cork, 1.2);
+      cork.position.y = r * 2 + 0.085;
       const bottle = new THREE.Group();
-      bottle.add(flask, neck);
+      bottle.add(flask, neck, cork);
       bottle.scale.setScalar(CONFIG.loot.itemScale); // a game piece, like the coins
       g.add(bottle);
       break;

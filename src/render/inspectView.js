@@ -42,10 +42,10 @@ export function createInspector(container, hold) {
   const plinth = new THREE.Group();
   const slabGeo = new THREE.CylinderGeometry(0.62, 0.66, 0.16, 8);
   const slab = new THREE.Mesh(slabGeo, toonMaterial(0x6b625a));
-  slab.position.y = -0.08;
+  slab.position.y = -0.082; // its top a hair below the floor the model stands on (shadows there would flicker)
   const slabHull = new THREE.Mesh(slabGeo, outlineHullMaterial);
   slabHull.scale.setScalar(1.03);
-  slabHull.position.y = -0.08;
+  slabHull.position.y = -0.082;
   plinth.add(slabHull, slab);
   scene.add(plinth);
   const turntable = new THREE.Group(); // dragged round (the plinth turns with it)

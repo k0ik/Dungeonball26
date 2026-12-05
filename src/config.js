@@ -1018,6 +1018,7 @@ export const CONFIG = {
     goop: 0x2fb7a8, // Sticky Icky's goop: teal, as the Sticky Icky (it was sickly green)
     hurtCoin: 0xd8242c, // a coin knocked out of you, while it can't be taken yet
     potion: 0xe8336f,
+    cork: 0xa9743f, // the potion bottle's cork
     superPotion: 0x9b5cff,
     shieldItem: 0x3a86ff,
     oneUpItem: 0xc9cdd4, // a little silver hero ball

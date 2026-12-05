@@ -683,7 +683,20 @@ export function createGame(container, levels, startIndex = 0) {
       const it = thing.item;
       const info = X[it.kind] ?? { name: it.kind, text: '' };
       const name = it.kind === 'key' ? `${it.color[0].toUpperCase()}${it.color.slice(1)} Key` : info.name;
-      return { name, text: info.text, build: () => ({ object: itemMesh({ kind: it.kind, color: it.color }) }) };
+      return {
+        name,
+        text: info.text,
+        build() {
+          // As on the floor, but without its see-through-walls copy (it drew
+          // the whole thing half-see-through here) or its floor shadow (it
+          // flickered against the plinth's top).
+          const object = itemMesh({ kind: it.kind, color: it.color });
+          const drop = [];
+          object.traverse((o) => (o.userData.xray || o === object.userData.shadow) && drop.push(o));
+          for (const o of drop) o.parent.remove(o);
+          return { object };
+        },
+      };
     }
     const info = X[thing.kind] ?? { name: thing.kind, text: '' };
     const C = CONFIG.colors;

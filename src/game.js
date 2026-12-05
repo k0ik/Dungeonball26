@@ -1435,7 +1435,7 @@ export function createGame(container, levels, startIndex = 0) {
         if (sold) return;
         const kind = KIND[it.id] ?? 'potion';
         const base = inspectEntry({ kind: 'item', item: { kind } });
-        inspector.open({ ...base, name: it.name, text: CONFIG.codex[kind]?.text ?? text(it), price: it.price, why: why(it) || null, onBuy: () => this.buy(i) });
+        inspector.open({ ...base, name: it.name, text: it.heal ? `Instantly heals you +${heal(it)} health point${heal(it) === 1 ? '' : 's'}.` : CONFIG.codex[kind]?.text ?? text(it), // (the shop's own line for a potion: you drink it at once) price: it.price, why: why(it) || null, onBuy: () => this.buy(i) });
       },
       buy(i) {
         const slot = slots[i];

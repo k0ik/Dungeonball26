@@ -217,6 +217,8 @@ export const CONFIG = {
         color: 0xe8b8a0, // calm: pale peach (it was sage green, too near the goblins)
         enragedColor: 0x6b1f4f, // enraged: dark plum...
         enragedScale: 1.12, // ...and visibly swollen (a shape cue as well as colour)
+        wakeSpeed: 0.6, // tiles/s: a Jekyll woken mid-move strikes once it's rolling slower than this...
+        wakeBeat: 0.15, // ...and this many seconds have passed
       },
       gold: {
         // A tool ball, not an enemy: no face, no will, never hurt. While it

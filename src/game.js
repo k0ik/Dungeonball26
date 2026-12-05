@@ -339,6 +339,33 @@ export function createGame(container, levels, startIndex = 0) {
     }
   }
 
+  /**
+   * The domino, at once: during an enemy move, a Jekyll woken in it (struck
+   * by another enemy) doesn't wait: as soon as it has nearly stopped rolling
+   * from the knock (and a short beat, jekyllWakeBeat), it lunges at the
+   * nearest ball it can see, in this same move, and any it wakes do the same.
+   */
+  function triggerJekylls(step) {
+    const J = CONFIG.enemy.types.jekyll;
+    for (const e of enemies()) {
+      if (e.type !== 'jekyll' || !e.enraged || e.hp <= 0 || !world.balls.includes(e)) continue;
+      if (speedOf(e) > J.wakeSpeed) {
+        e.wakeT = 0;
+        continue;
+      }
+      e.wakeT = (e.wakeT ?? 0) + step;
+      if (e.wakeT < J.wakeBeat) continue;
+      e.wakeT = 0;
+      e.enraged = false; // its one attack is now
+      const target = jekyllTarget(e);
+      if (!target) continue;
+      combat.addActor(e);
+      state.moves.push({ enemy: e, from: { x: e.x, z: e.z }, kind: 'lunge', target });
+      Object.assign(e, lungeVelocity(e, target));
+      sfx.play('lunge', 0.8);
+    }
+  }
+
   /** A lit bomb still waiting to go off: the shot (or enemy move) isn't over until it has. */
   const bombsPending = () => enemies().some((e) => e.type === 'bomb' && e.fuse != null && world.balls.includes(e));
 
@@ -2437,6 +2464,7 @@ export function createGame(container, levels, startIndex = 0) {
       // Which balls are sliding on ice (their faces stop rolling: faces.js).
       for (const b of world.balls) b.onIce = ice.get(`${Math.floor(b.x)},${Math.floor(b.z)}`)?.kind === 'ice';
       if (state.phase === 'shot' || state.phase === 'enemyMove') tickBombs(step);
+      if (state.phase === 'enemyMove') triggerJekylls(step);
       looks.noteHits(world.events, hasFace);
       rollGold(step);
       settleGhosts();
@@ -2516,7 +2544,9 @@ export function createGame(container, levels, startIndex = 0) {
         break;
       case 'enemyMove':
         // (And a bomb's blast gets its beat on screen before your turn comes.)
-        if (isAtRest(world) && !bombsPending() && !blasts.length && !deaths.length) {
+        // (Nor before a Jekyll woken in this move has struck: triggerJekylls.)
+        const jekyllsWaking = enemies().some((e) => e.type === 'jekyll' && e.enraged && e.hp > 0 && world.balls.includes(e));
+        if (isAtRest(world) && !bombsPending() && !blasts.length && !deaths.length && !jekyllsWaking) {
           state.moves = [];
           endMoveForGold();
           // The domino: a Jekyll woken in this move (struck by another

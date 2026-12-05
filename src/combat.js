@@ -261,6 +261,10 @@ export function createCombat() {
       actors = new Set([].concat(enemies));
       haveHit.clear();
     },
+    /** One more enemy joins this enemy move, mid-move (a Jekyll woken in it, striking at once). */
+    addActor(enemy) {
+      actors?.add(enemy);
+    },
     /** `actor` has had its go at the hero this phase (it was dodged): it can't hurt them again. */
     spend(actor) {
       haveHit.add(actor);
@@ -288,7 +292,7 @@ export function createCombat() {
       }
       if (actors) {
         // A sleeping Jekyll struck by an enemy ball on the enemy turn wakes,
-        // as if hit: enraged, it attacks on the next enemy move (whether or
+        // as if hit: enraged, it strikes at once, in this same move (whether or
         // not the blow hurt it: an attacker already spent still wakes it).
         for (const ev of world.events) {
           if (ev.type !== 'ball' || ev.speed < E.hitMinSpeed) continue;

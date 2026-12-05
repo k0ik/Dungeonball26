@@ -280,6 +280,10 @@ export function createShopView(container) {
     camera.position.set(0, S.camHeight, S.camDistance);
     camera.lookAt(0, S.lookAtY, 0);
     camera.updateProjectionMatrix();
+    // (Before the first frame draws: the tags are placed through this camera,
+    // and its view matrix is otherwise only brought up to date by a render.
+    // Without it the tags sat below their shelves until something was bought.)
+    camera.updateMatrixWorld();
   }
 
   /** The goods on the shelves, one per slot (none once sold). */
@@ -365,6 +369,7 @@ export function createShopView(container) {
     merchant.glass.material.color.setRGB(1, 0.78 * f, 0.35 * f);
     heroView.update(dt);
     renderer.render(scene, camera);
+    placeTags(); // kept on their shelves (a resize, a late layout)
   }
 
   el.querySelector('.sh-leave').addEventListener('click', () => actions?.leave());

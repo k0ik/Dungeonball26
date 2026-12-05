@@ -2022,3 +2022,118 @@ body {
   align-self: flex-start;
   margin-top: 6px;
 }
+
+/* The peddler's shop (shopView.js): the stall scene, your gold and HP, the
+   price tags under the goods, Continue. */
+.shop {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: none;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  background: #1d1c20;
+}
+.shop.on {
+  display: block;
+  animation: sc-in 0.3s ease-out both;
+}
+.shop canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.sh-top {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font: 900 26px/1 'Arial Black', Impact, system-ui, sans-serif;
+  text-shadow: 0 2px 0 #000, 0 0 8px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+.sh-gold,
+.sh-hp {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.sh-gold {
+  color: #fff;
+}
+.sh-gold .coin {
+  width: 26px;
+  height: 26px;
+}
+.sh-hp {
+  color: #7ee08a;
+  font-size: 22px;
+}
+.sh-heart {
+  width: 30px;
+  height: 27px;
+  background: #e8202e;
+  clip-path: path('M15 27 C 15 27 0 17 0 8 C 0 3 4 0 8 0 C 11 0 14 2 15 5 C 16 2 19 0 22 0 C 26 0 30 3 30 8 C 30 17 15 27 15 27 Z');
+  filter: drop-shadow(0 2px 0 #000);
+}
+.sh-tags {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.sh-tag,
+.sh-sold {
+  position: absolute;
+  translate: -50% -50%;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px 4px 7px;
+  border-radius: 7px;
+  font: 900 20px/1 'Arial Black', Impact, system-ui, sans-serif;
+}
+.sh-tag {
+  background: linear-gradient(#ffd25a, #e7a92a);
+  border: 2px solid #7a4a12;
+  color: #2a1606;
+  box-shadow: 0 3px 0 #5a3408, 0 4px 10px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
+.sh-tag .coin {
+  width: 18px;
+  height: 18px;
+}
+.sh-tag:not(:disabled):hover {
+  transform: translateY(-2px);
+  filter: brightness(1.08);
+}
+.sh-tag.off {
+  filter: grayscale(0.85) brightness(0.65);
+  cursor: not-allowed;
+}
+.sh-sold {
+  translate: -50% -110%;
+  rotate: -8deg;
+  padding: 6px 14px;
+  background: #c8202c;
+  border: 2px solid #6e0e14;
+  color: #fff;
+  letter-spacing: 0.04em;
+  box-shadow: 0 3px 0 #6e0e14, 0 4px 10px rgba(0, 0, 0, 0.45);
+}
+.sh-leave {
+  position: absolute;
+  left: 50%;
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  translate: -50% 0;
+  border-color: #ffd23f;
+  color: #ffd23f;
+  background: rgba(20, 18, 22, 0.85);
+  padding: 10px 30px;
+  font-size: 16px;
+}

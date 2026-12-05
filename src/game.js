@@ -43,6 +43,7 @@ import { createObjects, resolveObjects, blastObjects } from './objects.js';
 import { rollLoot, rollEnemyDrops, canCollect, collect, swingSword, endSwordShot, coinStreakBonus, hurtGold, splitGold } from './loot.js';
 import { createObjectsView, barrelMesh, chestMesh } from './render/objectsView.js';
 import { createInspector } from './render/inspectView.js';
+import { createShopView } from './render/shopView.js';
 import { createIceView } from './render/iceView.js';
 import { createIce, meltIce, stepIce } from './ice.js';
 import { createLooks } from './look.js';
@@ -81,6 +82,7 @@ export function createGame(container, levels, startIndex = 0) {
   container.appendChild(cutFrame);
   const hud = createHud(container);
   const inspector = createInspector(container, (on) => hud.hold(on));
+  const shopView = createShopView(container);
   const sfx = createAudio(rig.camera);
 
   // The hero persists across levels; the level, its world and its view don't.
@@ -1416,16 +1418,22 @@ export function createGame(container, levels, startIndex = 0) {
     const text = (it) =>
       it.heal ? `+${heal(it)} HP` : it.id === 'sword' ? `+${CONFIG.loot.swordAtk} ATK for your next shot.` : it.text;
     const useless = (it) => (it.heal ? hero.hp >= hero.maxHp : it.id === 'shield' ? hero.shield : it.id === 'sword' ? !!hero.sword : false);
+    const why = (it) => (useless(it) ? (it.heal ? 'you are at full health' : 'you already have one') : state.gold < it.price ? 'not enough gold' : '');
+    // The stall's places (peddler.slots), each sold once this visit.
+    const slots = CONFIG.peddler.slots.map((id) => ({ it: CONFIG.peddler.items.find((x) => x.id === id), sold: false }));
+    const KIND = { smallHealth: 'potion', shield: 'shield', sword: 'sword' };
     const model = () => ({
       gold: state.gold,
       hp: hero.hp,
       maxHp: hero.maxHp,
-      items: CONFIG.peddler.items.map((it) => ({ ...it, text: text(it), useless: useless(it), poor: state.gold < it.price })),
+      slots: slots.map(({ it, sold }) => ({ kind: KIND[it.id] ?? 'potion', name: it.name, price: it.price, text: text(it), sold, useless: useless(it), poor: state.gold < it.price, why: why(it) })),
     });
-    const shop = hud.showPeddler(model(), {
+    const shop = shopView.open(model(), {
       buy(i) {
-        const it = CONFIG.peddler.items[i];
-        if (!it || useless(it) || state.gold < it.price) return;
+        const slot = slots[i];
+        const it = slot?.it;
+        if (!it || slot.sold || useless(it) || state.gold < it.price) return;
+        slot.sold = true;
         state.gold -= it.price;
         if (it.heal) hero.hp = Math.min(hero.maxHp, hero.hp + heal(it));
         else collect({ kind: it.id }, hero, state);
@@ -2873,6 +2881,7 @@ export function createGame(container, levels, startIndex = 0) {
     rig,
     viewCam, // debugging
     hud, // debugging
+    openPeddler, // debugging (and the shop's screenshots)
     get ice() {
       return ice; // debugging: the ice and goop puddles
     },

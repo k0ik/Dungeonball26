@@ -470,6 +470,37 @@ export const CONFIG = {
       // Removed: no more 1-ups.
       // { id: 'oneUp', name: '1-up', icon: '❤️', price: 400, text: 'An extra life.' },
     ],
+    // The stall's four places (your mockup): two potions on the top shelf,
+    // the shield and the sword below. Each sells once a visit (then SOLD).
+    slots: ['smallHealth', 'smallHealth', 'shield', 'sword'],
+  },
+
+  // The shop scene (render/shopView.js), in its own units (about tiles).
+  shop: {
+    stallWidth: 2.2, // between the posts
+    shelfDepth: 0.45,
+    shelves: [0.72, 1.42], // the shelves' tops: bottom, top
+    awningFront: 2.25, // the awning's height at the front...
+    awningBack: 2.6, // ...and back
+    awningCols: 5,
+    awningColors: [0xb24a3c, 0xc87a86, 0xa8423a, 0xd9a05a, 0xb85c6e],
+    stitchColor: 0xe2c08a,
+    woodColor: 0xa65c2c,
+    robeColor: 0x6b3d72,
+    skinColor: 0xe2a27a,
+    capColor: 0xb83c30,
+    slotAt: [[-0.5, 1], [0.5, 1], [-0.5, 0], [0.5, 0]], // each slot's x and shelf (0 bottom, 1 top)
+    itemScale: 1.9,
+    heroAt: [-0.95, 1.9], // your ball's place (x, z), bottom left
+    heroScale: 1.15, // drawn this much bigger than in play
+    merchantAt: [0.95, 1.85], // the merchant's, bottom right
+    merchantScale: 0.62,
+    fov: 34,
+    camHeight: 2.4,
+    camDistance: 7.2,
+    lookAtY: 1.25,
+    fitWidth: 3.9, // the view keeps this much width in frame...
+    fitHeight: 4.6, // ...against this much height
   },
 
   cards: {

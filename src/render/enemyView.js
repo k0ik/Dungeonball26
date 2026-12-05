@@ -57,6 +57,44 @@ function furTexture() {
   return furTex;
 }
 
+/**
+ * A beach ball's skin: six gores from pole to pole (the sphere's u runs round
+ * its middle), pink, cream, blue, cream, yellow, cream, as in your mockup;
+ * the face sits on a cream gore (the body turns with the face).
+ */
+let beachTex = null;
+function beachTexture() {
+  if (beachTex) return beachTex;
+  const B = CONFIG.render.beachBall;
+  const c = document.createElement('canvas');
+  c.width = 384;
+  c.height = 16;
+  const g = c.getContext('2d');
+  B.gores.forEach((hex, i) => {
+    g.fillStyle = `#${hex.toString(16).padStart(6, '0')}`;
+    g.fillRect((i * c.width) / B.gores.length, 0, c.width / B.gores.length + 1, c.height);
+  });
+  beachTex = new THREE.CanvasTexture(c);
+  beachTex.colorSpace = THREE.SRGBColorSpace;
+  beachTex.wrapS = THREE.RepeatWrapping;
+  beachTex.offset.x = B.goreOffset; // a cream gore under the face
+  return beachTex;
+}
+/** The beach ball's valve cap at its top pole: a little cream disc with a raised ring. */
+function beachValve(r) {
+  const g = new THREE.Group();
+  const cream = clearOccluder(toonMaterial(0xf6ecdc));
+  const discGeo = new THREE.CylinderGeometry(r * 0.17, r * 0.19, r * 0.05, 20);
+  const hull = new THREE.Mesh(discGeo, outlineHullMaterial);
+  hull.scale.set(1.1, 1.4, 1.1);
+  g.add(hull, new THREE.Mesh(discGeo, cream));
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 0.09, r * 0.025, 6, 16).rotateX(Math.PI / 2), cream);
+  ring.position.y = r * 0.04;
+  g.add(ring);
+  g.position.y = r * 0.99;
+  return g;
+}
+
 const crackMat = new THREE.MeshBasicMaterial({ color: 0x4e3568 }); // a dark purple, a shade under the Golem's lilac
 /**
  * A Golem's crack: a zigzag right round the ball like an egg's (on a tilt
@@ -128,7 +166,10 @@ export function createEnemyView(ball) {
   const color = (ball.type && CONFIG.enemy.types[ball.type].color) ?? CONFIG.colors.enemy;
   let poisonShown = false;
   // A Brute is furry: a painted coat of short strands (its shape cue next to the similar-sized Golem).
-  const body = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 20), clearOccluder(toonMaterial(color, ball.type === 'brute' ? { map: furTexture() } : {})));
+  // A Rubber is a beach ball (your mockup): coloured gores and a valve cap.
+  const beach = ball.type === 'rubber';
+  const body = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 20), clearOccluder(toonMaterial(beach ? 0xffffff : color, ball.type === 'brute' ? { map: furTexture() } : beach ? { map: beachTexture() } : {})));
+  if (beach) body.add(beachValve(r));
   body.position.y = r;
   const outline = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), outlineHullMaterial);
   outline.scale.setScalar(CONFIG.render.outlineScale);
@@ -148,7 +189,7 @@ export function createEnemyView(ball) {
   const angryLook = goblin ? goblinAngryFace : brute ? bruteAngryFace : jekyll ? () => (ball.jekyllAttack ? jekyllAttackFace() : jekyllWokenFace()) : angryFace;
   const cap = ball.type === 'bomb' || ball.type === 'gold' ? null : faceCap(calm(), r);
   const face = cap?.face ?? null;
-  const patterned = ball.type === 'brute' || ball.type === 'golem';
+  const patterned = ball.type === 'brute' || ball.type === 'golem' || ball.type === 'rubber';
   let angry = false;
   const rollFace = cap ? faceRoller(cap.pivot, r, ball.x, ball.z) : null;
 

@@ -814,6 +814,11 @@ export const CONFIG = {
       noseDip: 0.35, // ...radians it points down from straight out...
       noseHook: 0.5, // ...and how far its tip curls down (a share of its length)
     },
+    // A Rubber's beach ball (your mockup): gores round it, from the face round.
+    beachBall: {
+      gores: [0xf6ecdc, 0x5aa6e8, 0xf6ecdc, 0xf6c445, 0xf6ecdc, 0xf06ba8], // cream, blue, cream, yellow, cream, pink
+      goreOffset: 0.8333, // turns the stripes round so a cream gore sits centred under the face (the face is at u = 0.25)
+    },
     // A Jekyll's nightcap (your mockup): lavender, flopping over to one side,
     // a paler rolled cuff and a gold tassel at its tip.
     nightcap: {

@@ -40,6 +40,7 @@ export function blinkOf(tex) {
   if (!name) return null;
   if (name in blinkCache) return blinkCache[name];
   if (name === 'goblinCalm' || name === 'goblinAngry') return (blinkCache[name] = faceTexture(`${name}Blink`, (g) => goblinFace(g, name === 'goblinAngry', true)));
+  if (name === 'bruteCalm' || name === 'bruteAngry') return (blinkCache[name] = faceTexture(`${name}Blink`, (g) => bruteFace(g, name === 'bruteAngry', true)));
   const eyes = EYES[name];
   if (!eyes) return (blinkCache[name] = null);
   const t = faceTexture(`${name}Blink`, (g) => {
@@ -162,6 +163,57 @@ function goblinFace(g, angry, closed = false) {
     g.stroke();
   }
 }
+
+/**
+ * A Brute's face (after your mockup): small dark eyes sunk under one heavy,
+ * shaggy brow ridge (scowling down in the middle when angry), and a deep
+ * downturned frown low on the face, under the snout and tusks (3D, on the
+ * face's pivot). `closed`: its blink.
+ */
+function bruteFace(g, angry, closed = false) {
+  const ink = '#1a0f08';
+  g.fillStyle = g.strokeStyle = ink;
+  const eyeY = 54;
+  for (const [x, side] of [[44, -1], [84, 1]]) {
+    if (closed) {
+      g.lineWidth = 6;
+      g.beginPath();
+      g.moveTo(x - 9, eyeY + 1);
+      g.quadraticCurveTo(x, eyeY + 7, x + 9, eyeY + 1);
+      g.stroke();
+    } else {
+      g.beginPath();
+      g.ellipse(x, eyeY + 2, 7.5, angry ? 6 : 7.5, 0, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#fff';
+      g.beginPath();
+      g.arc(x + side * -2, eyeY, 2.2, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = ink;
+    }
+    // The brow: a heavy wedge over each eye, its inner end dipping when angry.
+    const inner = x - side * 13;
+    const outer = x + side * 15;
+    const drop = angry ? 12 : 3;
+    g.beginPath();
+    g.moveTo(outer, eyeY - 14);
+    g.lineTo(inner, eyeY - 14 + drop);
+    g.lineTo(inner, eyeY - 6 + drop);
+    g.lineTo(outer, eyeY - 7);
+    g.closePath();
+    g.fill();
+  }
+  // The frown: a deep downturned arc, low on the face.
+  g.lineWidth = 8;
+  g.beginPath();
+  g.moveTo(38, 104);
+  g.quadraticCurveTo(64, angry ? 86 : 92, 90, 104);
+  g.stroke();
+}
+/** A Brute unaware of you. */
+export const bruteCalmFace = () => faceTexture('bruteCalm', (g) => bruteFace(g, false));
+/** A Brute that sees you. */
+export const bruteAngryFace = () => faceTexture('bruteAngry', (g) => bruteFace(g, true));
 
 /** A goblin unaware of you. */
 export const goblinCalmFace = () => faceTexture('goblinCalm', (g) => goblinFace(g, false));

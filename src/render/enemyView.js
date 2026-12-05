@@ -8,7 +8,7 @@ import { CONFIG } from '../config.js';
 import { toonMaterial, outlineHullMaterial, clearOccluder } from './materials.js';
 import { createBreather } from './breathe.js';
 import { createBlinker } from './blink.js';
-import { calmFace, angryFace, goblinCalmFace, goblinAngryFace, ouchFace, deadFace, faceCap, faceRoller, blinkOf } from './faces.js';
+import { calmFace, angryFace, goblinCalmFace, goblinAngryFace, bruteCalmFace, bruteAngryFace, ouchFace, deadFace, faceCap, faceRoller, blinkOf } from './faces.js';
 
 const shadowMaterial = new THREE.MeshBasicMaterial({
   color: CONFIG.colors.shadow,
@@ -140,8 +140,9 @@ export function createEnemyView(ball) {
   // A goblin (the basic enemy) has its own faces.
   const goblin = !ball.type && !!CONFIG.render.goblin;
   // A Jekyll left alone keeps its eyes closed (dozing, the calm face's blink); provoked, they open, angry.
-  const calm = goblin ? goblinCalmFace : ball.type === 'jekyll' ? () => blinkOf(calmFace()) : calmFace;
-  const angryLook = goblin ? goblinAngryFace : angryFace;
+  const brute = ball.type === 'brute';
+  const calm = goblin ? goblinCalmFace : brute ? bruteCalmFace : ball.type === 'jekyll' ? () => blinkOf(calmFace()) : calmFace;
+  const angryLook = goblin ? goblinAngryFace : brute ? bruteAngryFace : angryFace;
   const cap = ball.type === 'bomb' || ball.type === 'gold' ? null : faceCap(calm(), r);
   const face = cap?.face ?? null;
   const patterned = ball.type === 'brute' || ball.type === 'golem';
@@ -193,16 +194,34 @@ export function createEnemyView(ball) {
   let helmet = null;
   let helmetFly = null; // once it pops off: { vx, vy, vz, spin, t }
   let hat = null;
-  let fist = null;
+  const fists = []; // { mesh, side, cfg }: floating fists (a goblin's one, a Brute's two)
   if (!ball.type && CONFIG.render.goblin) {
     hat = goblinHat(r);
     helmet = hat; // flies off on death like the helmet
     group.add(hat);
-    fist = goblinFist(r, color);
+    const fist = goblinFist(r, color);
     group.add(fist);
+    fists.push({ mesh: fist, side: 1, cfg: CONFIG.render.goblin });
     // Tiny pointy ears, on the face's pivot so they roll and turn with the face.
     // ...and a pointy nose in the middle of it.
     if (cap) cap.pivot.add(goblinEars(r, color), goblinNose(r, color));
+  }
+  // A Brute (your mockup): a steel helmet with a red plume (upright, wobbling,
+  // flying off at 1 HP like the hats), a snout and tusks on its face, two
+  // big fists, and a shaggy coat of fur tufts.
+  if (brute) {
+    const B = CONFIG.render.brute;
+    hat = bruteHelmet(r);
+    helmet = hat;
+    group.add(hat);
+    for (const side of [-1, 1]) {
+      const f = goblinFist(r, new THREE.Color(color).multiplyScalar(0.9), B.fistSize);
+      f.scale.x *= side; // the left one mirrored (its thumb on the inside)
+      group.add(f);
+      fists.push({ mesh: f, side, cfg: B });
+    }
+    if (cap) cap.pivot.add(bruteSnout(r, color));
+    body.add(furCoat(r, color));
   }
   // An Ice ball wears an ushanka (its shape cue, not just its colour): the same upright, wobbling, flying-off hat.
   if (ball.type === 'ice') {
@@ -210,7 +229,7 @@ export function createEnemyView(ball) {
     helmet = hat;
     group.add(hat);
   }
-  const hatForward = ball.type === 'ice' ? CONFIG.render.ushanka.forward : CONFIG.render.goblin?.hatForward ?? 0;
+  const hatForward = ball.type === 'ice' ? CONFIG.render.ushanka.forward : brute ? CONFIG.render.brute.helmetForward : CONFIG.render.goblin?.hatForward ?? 0;
   if (!ball.type && CONFIG.render.helmet && ball.hp >= 2 && !hat) {
     const R = CONFIG.render;
     const hr = r * R.helmetScale;
@@ -301,17 +320,20 @@ export function createEnemyView(ball) {
   let fistT = Math.random() * 10;
   const fistAt = new THREE.Vector3();
   function moveFist(dt) {
-    const G = CONFIG.render.goblin;
     fistT += dt;
     const hurt = ouchLeft > 0 && ouchLeft < Infinity;
-    const shake = angry && !hurt ? Math.sin(fistT * 22) * 0.035 : 0;
-    fistAt.set(
-      r * G.fistOut - THREE.MathUtils.clamp(ball.vx * 0.03, -0.15, 0.15),
-      r * G.fistUp + Math.sin(fistT * 2.4) * 0.025 + (angry && !hurt ? 0.07 : 0) - (hurt ? 0.1 : 0) + shake,
-      r * 0.35 - THREE.MathUtils.clamp(ball.vz * 0.03, -0.15, 0.15),
-    );
-    fist.position.lerp(fistAt, 1 - Math.exp(-14 * dt));
-    fist.rotation.z = (angry ? -0.5 : -0.2) + shake * 4;
+    for (const { mesh, side, cfg: G } of fists) {
+      // (A Brute's two bob out of step, one shaking a beat behind the other.)
+      const t = fistT + (side < 0 ? 0.7 : 0);
+      const shake = angry && !hurt ? Math.sin(t * 22) * 0.035 : 0;
+      fistAt.set(
+        side * r * G.fistOut - THREE.MathUtils.clamp(ball.vx * 0.03, -0.15, 0.15),
+        r * G.fistUp + Math.sin(t * 2.4) * 0.025 + (angry && !hurt ? 0.07 : 0) - (hurt ? 0.1 : 0) + shake,
+        r * (G.fistForward ?? 0.35) - THREE.MathUtils.clamp(ball.vz * 0.03, -0.15, 0.15),
+      );
+      mesh.position.lerp(fistAt, 1 - Math.exp(-14 * dt));
+      mesh.rotation.z = side * ((angry ? -0.5 : -0.2) + shake * 4);
+    }
   }
   let ouchLeft = 0; // seconds left on the ouch face
   let ouchFrom = null; // the ball that hurt it: the wincing face looks at it
@@ -396,7 +418,7 @@ export function createEnemyView(ball) {
       // (a goblin's hat and an Ice ball's ushanka too: losing it says one more hit finishes it)
       if (helmet && !helmetFly && ball.hp <= 1 && ball.hp > 0 && dying < 0) popHelmet();
       if (hat && !helmetFly && helmet === hat) wobbleHat(dt);
-      if (fist && dying < 0) moveFist(dt);
+      if (fists.length && dying < 0) moveFist(dt);
       if (dying < 0) breathe(breath, dt, Math.hypot(ball.vx, ball.vz), angry);
       if (face && dying < 0) setMap(blink(faceTex, dt));
       rockHelmet(dt);
@@ -787,10 +809,10 @@ function goblinNose(r, color) {
 }
 
 /** A goblin's fist: a round mitten with a thumb, floating at its side. */
-function goblinFist(r, color) {
+function goblinFist(r, color, size = 0.4) {
   const skin = clearOccluder(toonMaterial(new THREE.Color(color).multiplyScalar(0.92)));
   const fist = new THREE.Group();
-  const s = r * 0.4;
+  const s = r * size;
   const ball = new THREE.SphereGeometry(s, 16, 12);
   const hand = new THREE.Mesh(ball, skin);
   hand.scale.set(1.1, 0.95, 1);
@@ -804,5 +826,169 @@ function goblinFist(r, color) {
   fist.add(hull, thumbHull, hand, thumb);
   fist.position.set(r * CONFIG.render.goblin.fistOut, r * CONFIG.render.goblin.fistUp, r * 0.35);
   return fist;
+}
+
+/**
+ * A Brute's helmet (your mockup): a steel dome with a raised rim band,
+ * rivets round it, a pyramid stud on its front and a red feather plume
+ * sweeping back from its crown. On a pivot at the ball's centre, tipped back
+ * like the hats, so the face shows under its rim.
+ */
+function bruteHelmet(r) {
+  const B = CONFIG.render.brute;
+  const R = r * B.helmetSize;
+  const cover = 1.0;
+  const steel = clearOccluder(toonMaterial(B.helmetColor));
+  const band = clearOccluder(toonMaterial(B.bandColor));
+  const brass = clearOccluder(toonMaterial(B.studColor));
+  const plumeMat = clearOccluder(toonMaterial(B.plumeColor));
+  const hat = new THREE.Group();
+  hat.position.y = r;
+  hat.rotation.x = B.helmetForward;
+  const outlined = (geo, mat, parent, hullScale = 1.08) => {
+    const m = new THREE.Mesh(geo, mat);
+    const h = new THREE.Mesh(geo, outlineHullMaterial);
+    h.scale.setScalar(hullScale);
+    const g = new THREE.Group();
+    g.add(h, m);
+    parent.add(g);
+    return g;
+  };
+  // The dome.
+  outlined(new THREE.SphereGeometry(R, 28, 12, 0, Math.PI * 2, 0, cover), steel, hat, 1.05);
+  // The rim band round its edge.
+  const rimR = R * Math.sin(cover);
+  const rimY = R * Math.cos(cover);
+  const rim = outlined(new THREE.CylinderGeometry(rimR * 1.04, rimR * 1.08, r * 0.2, 28, 1, true), band, hat, 1.06);
+  rim.position.y = rimY - r * 0.04;
+  // Rivets round the band (the front half: the back is hidden).
+  const rivetGeo = new THREE.SphereGeometry(r * 0.055, 8, 6);
+  for (let i = 0; i < 7; i++) {
+    const a = 0.25 + (i / 6) * (Math.PI - 0.5);
+    const rivet = new THREE.Mesh(rivetGeo, brass);
+    rivet.position.set(Math.cos(a) * rimR * 1.1, rimY - r * 0.04, Math.sin(a) * rimR * 1.1);
+    hat.add(rivet);
+  }
+  // The pyramid stud on the front of the dome.
+  const stud = outlined(new THREE.OctahedronGeometry(r * 0.16), brass, hat, 1.15);
+  stud.scale.set(1, 1.15, 0.6);
+  const fa = 0.55; // radians down from the top
+  stud.position.set(0, Math.cos(fa) * R, Math.sin(fa) * R);
+  stud.rotation.x = fa;
+  // The plume: red feathers fanned from the crown, sweeping back.
+  const plume = new THREE.Group();
+  plume.position.set(0, R * 0.96, -R * 0.12);
+  const featherGeo = new THREE.ConeGeometry(r * 0.17, r * B.plumeLength, 7).translate(0, (r * B.plumeLength) / 2, 0);
+  // Fanned out to one side and a little back, as in the mockup (straight up,
+  // from the high camera, it showed only as a spike).
+  for (const [lean, tilt, k] of [[-0.25, 0.35, 1], [-0.45, 0.75, 0.9], [-0.15, 0.05, 0.8], [-0.55, 1.1, 0.75], [-0.35, 0.55, 0.65]]) {
+    const f = outlined(featherGeo, plumeMat, plume, 1.12);
+    f.scale.set(k, k, k * 0.45); // flat, like a feather (its flat face to the front)
+    f.rotation.set(lean, 0, tilt);
+  }
+  hat.add(plume);
+  return hat;
+}
+
+/** A Brute's snout and tusks, on its face's pivot (the face looks along +z). */
+function bruteSnout(r, color) {
+  const B = CONFIG.render.brute;
+  const g = new THREE.Group();
+  const skin = clearOccluder(toonMaterial(new THREE.Color(color).multiplyScalar(0.75)));
+  const ivory = clearOccluder(toonMaterial(B.tuskColor));
+  // The snout: a broad, flattened knob just under the eyes, with two nostrils.
+  const snoutGeo = new THREE.SphereGeometry(r * 0.2, 14, 10);
+  const snout = new THREE.Mesh(snoutGeo, skin);
+  const snoutHull = new THREE.Mesh(snoutGeo, outlineHullMaterial);
+  snoutHull.scale.setScalar(1.14);
+  const knob = new THREE.Group();
+  knob.add(snoutHull, snout);
+  knob.scale.set(1.25, 0.75, 0.7);
+  knob.position.set(0, -r * 0.08, r * 0.93);
+  g.add(knob);
+  const nostril = new THREE.MeshBasicMaterial({ color: 0x1a0f08 });
+  for (const side of [-1, 1]) {
+    const n = new THREE.Mesh(new THREE.SphereGeometry(r * 0.045, 8, 6), nostril);
+    n.scale.set(1.3, 0.8, 0.5);
+    n.position.set(side * r * 0.09, -r * 0.1, r * 1.07);
+    g.add(n);
+  }
+  // Tusks: curved cones up from the lower jaw, either side of the frown.
+  const len = r * B.tuskLength;
+  const tuskGeo = new THREE.ConeGeometry(r * 0.075, len, 8, 4).translate(0, len / 2, 0);
+  const pos = tuskGeo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const t = Math.max(0, pos.getY(i) / len);
+    pos.setZ(i, pos.getZ(i) + 0.35 * len * t * t); // curving forward at the tip
+  }
+  tuskGeo.computeVertexNormals();
+  for (const side of [-1, 1]) {
+    const tusk = new THREE.Group();
+    const m = new THREE.Mesh(tuskGeo, ivory);
+    const h = new THREE.Mesh(tuskGeo, outlineHullMaterial);
+    h.scale.set(1.3, 1.08, 1.3);
+    h.position.y = -len * 0.04;
+    tusk.add(h, m);
+    tusk.position.set(side * r * 0.36, -r * 0.42, r * 0.86);
+    tusk.rotation.set(-0.25, 0, -side * 0.3);
+    g.add(tusk);
+  }
+  return g;
+}
+
+/**
+ * A Brute's shaggy coat: flat, pointed fur tufts in rows over the whole
+ * ball, each hanging down and out from where it grows, in a few shades of
+ * its brown, outlined, so its silhouette is ragged like your mockup's. Kept
+ * clear of the face (which looks along the body's +z: the body turns with
+ * the face). Two instanced meshes (the tufts and their outlines), so many
+ * Brutes stay cheap.
+ */
+function furCoat(r, color) {
+  const B = CONFIG.render.brute;
+  const len = r * B.tuftLength;
+  // A rounded clump (a flattened egg, its round end hanging down), like the mockup's scalloped tufts.
+  const geo = new THREE.SphereGeometry(1, 10, 8).scale(r * B.tuftWidth, len / 2, r * B.tuftWidth).translate(0, -len / 2, 0); // its top at the origin, hanging along -y
+  const spots = [];
+  const n = B.tufts;
+  const faceClear = Math.cos(THREE.MathUtils.degToRad(B.faceClearDeg));
+  for (let i = 0; i < n; i++) {
+    const y = 1 - (2 * (i + 0.5)) / n; // a Fibonacci sphere: evenly spread
+    const rad = Math.sqrt(1 - y * y);
+    const a = i * 2.39996;
+    const p = new THREE.Vector3(Math.cos(a) * rad, y, Math.sin(a) * rad);
+    if (p.z > faceClear) continue; // leave the face clear
+    if (p.y > 0.93) continue; // (the very top is under the helmet)
+    spots.push(p);
+  }
+  const tufts = new THREE.InstancedMesh(geo, clearOccluder(toonMaterial(0xffffff)), spots.length);
+  const hulls = new THREE.InstancedMesh(geo, outlineHullMaterial, spots.length);
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const sc = new THREE.Vector3();
+  const tip = new THREE.Vector3();
+  const base = new THREE.Color(color);
+  const shade = new THREE.Color();
+  const down = new THREE.Vector3(0, -1, 0);
+  spots.forEach((p, i) => {
+    // Hanging down along the surface and a little out from it (at the
+    // bottom, simply out): the cone's tip (-y) points that way.
+    tip.copy(down).addScaledVector(p, -down.dot(p)); // down, along the surface
+    if (tip.lengthSq() < 1e-4) tip.copy(p);
+    tip.normalize().multiplyScalar(0.9).addScaledVector(p, 0.3).normalize(); // mostly along the ball, like shingles
+    q.setFromUnitVectors(down, tip);
+    const k = 0.8 + 0.4 * ((i * 7919) % 13) / 13; // sizes vary a little
+    sc.set(k, k, k * 0.35); // flat, like a leaf
+    m.compose(p.clone().multiplyScalar(r * 0.92), q, sc);
+    tufts.setMatrixAt(i, m);
+    tufts.setColorAt(i, shade.copy(base).multiplyScalar(B.tuftShadeMin + (B.tuftShadeMax - B.tuftShadeMin) * ((i * 104729) % 11) / 10));
+    sc.set(sc.x * 1.12, sc.y * 1.08, sc.z * 1.6); // a thin outline
+    m.compose(p.clone().multiplyScalar(r * 0.92), q, sc);
+    hulls.setMatrixAt(i, m);
+  });
+  const coat = new THREE.Group();
+  coat.add(hulls, tufts);
+  coat.position.y = 0; // (the body's own frame: its centre)
+  return coat;
 }
 

@@ -807,6 +807,32 @@ export const CONFIG = {
       noseDip: 0.35, // ...radians it points down from straight out...
       noseHook: 0.5, // ...and how far its tip curls down (a share of its length)
     },
+    // A Brute (your mockup): a steel helmet with a rim band, rivets, a
+    // pyramid stud and a red plume (upright, wobbling, off at 1 HP like the
+    // hats); a snout and tusks on its face; two big fists; a shaggy coat of
+    // fur tufts.
+    brute: {
+      helmetColor: 0x6d6f78, // steel
+      bandColor: 0x9a9ca4, // its rim band, lighter
+      studColor: 0xd9b46a, // the stud and rivets: brass
+      plumeColor: 0xc4402c, // red feathers
+      helmetSize: 1.08, // the dome's radius, in ball radii
+      helmetForward: -0.65, // radians tipped back, so the face shows under the rim
+      plumeLength: 1.1, // feathers, in ball radii
+      tuskColor: 0xf1e6c8, // ivory
+      tuskLength: 0.34,
+      fistSize: 0.42, // its fists, in ball radii (a goblin's is 0.4 of a smaller ball)
+      fistOut: 1.12, // where they float: this many radii out to each side...
+      fistUp: 0.45, // ...up...
+      fistForward: 0.45, // ...and forward
+      tufts: 70, // fur tufts over the ball (fewer show: none on the face or under the helmet's crown)
+      tuftLength: 0.46, // in ball radii
+      tuftWidth: 0.26,
+      tuftShadeMin: 0.62, // the tufts' shades of its brown, darkest...
+      tuftShadeMax: 0.95, // ...to lightest
+      faceClearDeg: 48, // degrees round the face's middle kept clear of tufts
+      labelLift: 0.35, // tiles: its HP bar and "!" sit this much higher, clear of the helmet and plume
+    },
     // An Ice ball's ushanka (your mockup): a quilted purple crown, a brim of
     // cream fur puffs, earflaps hanging at the sides of the face with fur
     // trim, and a green button on one flap. It stays upright on top while the

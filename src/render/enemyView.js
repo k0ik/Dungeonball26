@@ -32,7 +32,7 @@ function furTexture() {
   g.lineCap = 'round';
   // Clumps first (soft light and dark patches), then strands, mostly running down the ball.
   for (let i = 0; i < 90; i++) {
-    g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.16)';
+    g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.07)';
     g.beginPath();
     g.ellipse(rnd() * c.width, rnd() * c.height, 10 + rnd() * 24, 6 + rnd() * 12, rnd() * Math.PI, 0, Math.PI * 2);
     g.fill();
@@ -43,7 +43,7 @@ function furTexture() {
     const len = 7 + rnd() * 10;
     const a = Math.PI / 2 + (rnd() - 0.5) * 0.9; // downward, with a little sway
     const light = rnd() < 0.45;
-    g.strokeStyle = light ? `rgba(255,255,255,${0.35 + rnd() * 0.4})` : `rgba(0,0,0,${0.3 + rnd() * 0.35})`;
+    g.strokeStyle = light ? `rgba(255,255,255,${0.25 + rnd() * 0.3})` : `rgba(0,0,0,${0.1 + rnd() * 0.15})`; // soft strands (lightened at your request)
     g.lineWidth = 1.2 + rnd() * 1.6;
     g.beginPath();
     g.moveTo(x, y);

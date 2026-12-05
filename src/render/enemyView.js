@@ -144,6 +144,7 @@ export function createEnemyView(ball) {
   const angryLook = goblin ? goblinAngryFace : angryFace;
   const cap = ball.type === 'bomb' || ball.type === 'gold' ? null : faceCap(calm(), r);
   const face = cap?.face ?? null;
+  const patterned = ball.type === 'brute' || ball.type === 'golem';
   let angry = false;
   const rollFace = cap ? faceRoller(cap.pivot, r, ball.x, ball.z) : null;
 
@@ -387,6 +388,8 @@ export function createEnemyView(ball) {
         winceLook.z = dz / d;
       }
       rollFace?.(ball, wincing && ouchFrom ? winceLook : ball.look, dt, wincing);
+      // A patterned body (a Brute's fur, a Golem's cracks) turns with the face, so it rolls with the ball.
+      if (patterned && cap) body.quaternion.copy(cap.pivot.quaternion);
       // Down to its last HP: the helmet is knocked off, so you can tell at a
       // glance it goes down to one more hit.
       if (helmet && helmet !== hat && !helmetFly && ball.hp <= 1 && ball.hp > 0 && dying < 0) popHelmet();

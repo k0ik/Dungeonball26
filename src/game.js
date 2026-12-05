@@ -1429,6 +1429,14 @@ export function createGame(container, levels, startIndex = 0) {
       slots: slots.map(({ it, sold }) => ({ kind: KIND[it.id] ?? 'potion', name: it.name, price: it.price, text: text(it), sold, useless: useless(it), poor: state.gold < it.price, why: why(it) })),
     });
     const shop = shopView.open(model(), {
+      /** A closer look at a shelf's thing (the inspector), with its price and BUY. */
+      inspect(i) {
+        const { it, sold } = slots[i];
+        if (sold) return;
+        const kind = KIND[it.id] ?? 'potion';
+        const base = inspectEntry({ kind: 'item', item: { kind } });
+        inspector.open({ ...base, name: it.name, text: CONFIG.codex[kind]?.text ?? text(it), price: it.price, why: why(it) || null, onBuy: () => this.buy(i) });
+      },
       buy(i) {
         const slot = slots[i];
         const it = slot?.it;

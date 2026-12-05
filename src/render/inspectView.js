@@ -25,7 +25,8 @@ export function createInspector(container, hold) {
   el.className = 'inspect';
   el.innerHTML = `<div class="ins-panel" role="dialog" aria-modal="true">
       <div class="ins-stage"><canvas></canvas><b class="ins-alert" hidden></b><span class="ins-turn">Drag to turn</span></div>
-      <div class="ins-info"><h2></h2><p></p><button type="button" class="card-skip ins-close">Close</button></div>
+      <div class="ins-info"><h2></h2><p></p><div class="ins-buy" hidden><span class="ins-price"><i class="coin"></i><b></b></span><button type="button" class="ins-buy-btn">BUY</button><small class="ins-why"></small></div><button type="button" class="card-skip ins-close">Close</button></div>
+      <button type="button" class="ins-x" aria-label="Close">×</button>
     </div>`;
   container.appendChild(el);
   const canvas = el.querySelector('canvas');
@@ -153,6 +154,14 @@ export function createInspector(container, hold) {
     if (!e.target.closest('.ins-panel')) close();
   });
   el.querySelector('.ins-close').addEventListener('click', () => close());
+  el.querySelector('.ins-x').addEventListener('click', () => close());
+  // In the shop: BUY (entry.onBuy), then it closes.
+  el.querySelector('.ins-buy-btn').addEventListener('click', () => {
+    const buy = current?.entry.onBuy;
+    if (!buy) return;
+    close();
+    buy();
+  });
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && current) {
       e.stopPropagation();
@@ -167,6 +176,15 @@ export function createInspector(container, hold) {
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     el.querySelector('h2').textContent = entry.name;
     el.querySelector('p').textContent = entry.text;
+    // From the shop's shelf: its price and BUY (greyed, with the reason, when you can't), and no Close (the × closes).
+    const shop = entry.price != null;
+    el.querySelector('.ins-buy').hidden = !shop;
+    el.querySelector('.ins-close').hidden = shop;
+    if (shop) {
+      el.querySelector('.ins-price b').textContent = entry.price;
+      el.querySelector('.ins-buy-btn').disabled = !!entry.why;
+      el.querySelector('.ins-why').textContent = entry.why ?? '';
+    }
     const model = entry.build();
     turntable.add(model.object);
     spin = I.startAngle;

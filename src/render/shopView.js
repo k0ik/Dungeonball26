@@ -298,7 +298,10 @@ export function createShopView(container) {
       g.scale.multiplyScalar(S.itemScale * (s.kind === 'potion' ? 0.42 : 1)); // (bottles small, clear of the awning's flaps)
       const [x, shelf] = S.slotAt[i];
       g.position.set(x, S.shelves[shelf], 0.02);
-      if (s.kind === 'sword') g.rotation.set(0, 0.3, -0.85); // leaning, as if laid on the shelf
+      if (s.kind === 'sword') {
+        g.rotation.set(0, 0.3, -0.85); // leaning, as if laid on the shelf...
+        g.position.x -= 0.18; // ...its middle over its tag (it leans to the right)
+      }
       if (s.kind === 'shield') g.rotation.y = 0.15;
       g.userData.baseY = g.position.y;
       g.userData.phase = i * 1.3;
@@ -338,8 +341,8 @@ export function createShopView(container) {
         tag.querySelector('b').textContent = s.price;
         tag.title = `${s.name}: ${s.text}${s.why ? ` (${s.why})` : ''}`;
         tag.setAttribute('aria-label', tag.title);
-        tag.disabled = s.useless || s.poor;
-        tag.addEventListener('click', () => actions.buy(i));
+        tag.classList.toggle('off', !!(s.useless || s.poor)); // (still clickable: it opens the closer look, which says why)
+        tag.addEventListener('click', () => actions.inspect(i)); // a closer look first, with BUY
         // Can't buy it: say why, right under the tag (a tooltip alone never shows on a phone).
         if (s.why) {
           const note = document.createElement('small');
@@ -373,6 +376,28 @@ export function createShopView(container) {
   }
 
   el.querySelector('.sh-leave').addEventListener('click', () => actions?.leave());
+  // Click a thing on the shelf for a closer look (with BUY): what's under the pointer.
+  const ray = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  canvas.addEventListener('click', (e) => {
+    if (!actions) return;
+    const r = canvas.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const hits = ray.intersectObjects(slotMeshes.filter(Boolean), true);
+    if (!hits.length) return;
+    let o = hits[0].object;
+    while (o && !slotMeshes.includes(o)) o = o.parent;
+    const i = slotMeshes.indexOf(o);
+    if (i >= 0) actions.inspect(i);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!actions) return;
+    const r = canvas.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    canvas.style.cursor = ray.intersectObjects(slotMeshes.filter(Boolean), true).length ? 'pointer' : '';
+  });
   const onResize = () => renderer && (size(), placeTags());
   window.addEventListener('resize', onResize);
 

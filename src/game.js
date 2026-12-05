@@ -883,6 +883,10 @@ export function createGame(container, levels, startIndex = 0) {
     state.phase = 'enemyWait';
     state.timer = Math.max(lunge ? CONFIG.enemy.lungeTelegraph : CONFIG.enemy.patrolDelay, CONFIG.enemy.turnRingBeat);
     state.waited = 0;
+    // Only angry Jekylls moving (after your shot, or a turn where nothing else moves): no wait for the camera
+    // or the telegraph, they charge at once (they were hopping three times
+    // first, a needless delay); the camera follows them as they go.
+    if (jekyllsOnly || moves.every((m) => m.enemy.type === 'jekyll')) launchEnemies();
   }
 
   /**

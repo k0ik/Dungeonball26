@@ -191,17 +191,19 @@ function bruteFace(g, angry, closed = false) {
       g.fill();
       g.fillStyle = ink;
     }
-    // The brow: a heavy wedge over each eye, its inner end dipping when angry.
-    const inner = x - side * 13;
-    const outer = x + side * 15;
-    const drop = angry ? 12 : 3;
+    // The brow: a shaggy ridge of lighter fur over each eye (not an inked
+    // line: your sketch), tipping down at its inner end when angry.
+    const tilt = (angry ? 0.32 : 0.08) * side;
+    g.save();
+    g.fillStyle = '#9a6a38';
+    g.strokeStyle = 'rgba(40, 22, 8, 0.55)';
+    g.lineWidth = 2;
     g.beginPath();
-    g.moveTo(outer, eyeY - 14);
-    g.lineTo(inner, eyeY - 14 + drop);
-    g.lineTo(inner, eyeY - 6 + drop);
-    g.lineTo(outer, eyeY - 7);
-    g.closePath();
+    g.ellipse(x + side * 2, eyeY - 13 + (angry ? 2 : 0), 16, 7.5, tilt, 0, Math.PI * 2);
     g.fill();
+    g.stroke();
+    g.restore();
+    g.fillStyle = g.strokeStyle = ink;
   }
   // The frown: a deep downturned arc, low on the face.
   g.lineWidth = 8;

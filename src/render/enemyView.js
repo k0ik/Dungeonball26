@@ -929,8 +929,9 @@ function bruteSnout(r, color) {
     h.scale.set(1.22, 1.1, 1.3);
     h.position.y = -len * 0.05;
     tusk.add(h, m);
-    tusk.position.set(side * r * 0.34, -r * 0.42, r * 0.86);
-    tusk.rotation.set(-0.3, 0, -side * 0.15);
+    // At the corners of the frown, over it, leaning out (your sketch).
+    tusk.position.set(side * r * 0.34, -r * 0.5, r * 0.84);
+    tusk.rotation.set(-0.55, 0, -side * 0.3);
     g.add(tusk);
   }
   return g;

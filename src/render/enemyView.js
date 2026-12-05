@@ -201,7 +201,8 @@ export function createEnemyView(ball) {
     fist = goblinFist(r, color);
     group.add(fist);
     // Tiny pointy ears, on the face's pivot so they roll and turn with the face.
-    if (cap) cap.pivot.add(goblinEars(r, color));
+    // ...and a pointy nose in the middle of it.
+    if (cap) cap.pivot.add(goblinEars(r, color), goblinNose(r, color));
   }
   // An Ice ball wears an ushanka (its shape cue, not just its colour): the same upright, wobbling, flying-off hat.
   if (ball.type === 'ice') {
@@ -755,6 +756,27 @@ function goblinEars(r, color) {
     ears.add(ear);
   }
   return ears;
+}
+
+/**
+ * A goblin's nose: a short pointed cone between the eyes and the mouth,
+ * sticking out of the face (the pivot's +z) and dipping down at its tip, in
+ * a shade darker than its skin so it stands off the face, outlined.
+ */
+function goblinNose(r, color) {
+  const G = CONFIG.render.goblin;
+  const len = r * G.noseLength;
+  const geo = new THREE.ConeGeometry(r * G.noseWidth, len, 10).translate(0, len / 2, 0).rotateX(Math.PI / 2); // base at the origin, tip along +z
+  const nose = new THREE.Group();
+  const flesh = new THREE.Mesh(geo, clearOccluder(toonMaterial(new THREE.Color(color).multiplyScalar(0.82))));
+  const hull = new THREE.Mesh(geo, outlineHullMaterial);
+  hull.scale.set(1.22, 1.22, 1.1);
+  hull.position.z = -len * 0.05;
+  nose.add(hull, flesh);
+  // Set into the face, just below the eyes, tipped down a little.
+  nose.position.set(0, -r * G.noseDown, r * 0.86);
+  nose.rotation.x = G.noseDip;
+  return nose;
 }
 
 /** A goblin's fist: a round mitten with a thumb, floating at its side. */

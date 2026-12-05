@@ -1165,6 +1165,25 @@ body {
 .bonuses li.none b {
   display: none;
 }
+.bonuses li[data-base] {
+  cursor: help;
+}
+/* A bonus's tooltip (hud.showBonuses): under the line you point at. */
+.bn-tip {
+  position: absolute;
+  translate: -50% 0;
+  z-index: 1;
+  max-width: min(84vw, 320px);
+  padding: 7px 11px;
+  border-radius: 8px;
+  background: rgba(16, 16, 20, 0.96);
+  border: 1px solid rgba(255, 210, 63, 0.5);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
+  color: #f2f0ea;
+  font: 600 13px/1.35 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
 .bn-go {
   margin-top: 8px;
   padding: 10px 30px;

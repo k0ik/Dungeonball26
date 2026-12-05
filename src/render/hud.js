@@ -276,6 +276,24 @@ export function createHud(container) {
       container.appendChild(el);
       const ul = el.querySelector('ul');
       const go = el.querySelector('.bn-go');
+      // Pointing at a line shows what the bonus is for (CONFIG.bonusTips), just under it.
+      const tip = document.createElement('div');
+      tip.className = 'bn-tip';
+      tip.hidden = true;
+      el.appendChild(tip);
+      const showTip = (li) => {
+        const text = li && CONFIG.bonusTips[li.dataset.base];
+        tip.hidden = !text;
+        if (!text) return;
+        tip.textContent = text;
+        const box = li.getBoundingClientRect();
+        const host = el.getBoundingClientRect();
+        tip.style.left = `${box.left - host.left + box.width / 2}px`;
+        tip.style.top = `${box.bottom - host.top + 4}px`;
+      };
+      ul.addEventListener('pointerover', (e) => showTip(e.target.closest('li')));
+      ul.addEventListener('pointerleave', () => showTip(null));
+      ul.addEventListener('scroll', () => showTip(null));
       const totalEl = el.querySelector('.bn-total b');
       let total = 0;
       let shown = 0;
@@ -301,6 +319,7 @@ export function createHud(container) {
           const li = document.createElement('li');
           li.innerHTML = '<span></span><b></b>';
           li.querySelector('span').textContent = b.name;
+          li.dataset.base = (b.base ?? b.name).replace(/ ×\d+$/, ''); // its tooltip's key
           const paid = b.gold ? onLine?.(b) ?? b.gold : 0;
           li.querySelector('b').textContent = paid ? `${paid}` : '';
           if (!paid) li.className = 'none';

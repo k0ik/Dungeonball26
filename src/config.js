@@ -355,6 +355,30 @@ export const CONFIG = {
   // Bonuses (design doc: "Bonuses and callouts"), paid the moment they're
   // earned with a callout; the last two as you reach the exit.
   // Trick shots (design doc: "Trick shots"): paid every time, once per shot each.
+  // What each bonus is for, shown as a tooltip when you point at its line on
+  // Bonuses Earned (keyed by the bonus's name, without any "×N").
+  bonusTips: {
+    "Best Kill Streak": "Your longest run of kills in a row on this level",
+    "All Enemies Vanquished": "You killed everyone",
+    "All Treasures Looted": "You opened every chest",
+    "One-Hit Wonder": "You killed all enemies in one shot",
+    "Unscathed": "You reached the exit without being killed",
+    "Ghost": "You reached the exit and nobody saw you",
+    "Pit Stop": "Collect a potion, then kill an enemy, in the same shot",
+    "Bring a Sword to a Ball Fight": "Collect a sword, then kill an enemy, in the same shot",
+    "Barrel of Fun": "On your shot, an enemy sets off a red barrel and the blast kills it",
+    "Bank Shot": "An enemy you hit runs into another, which then hits a barrel",
+    "Soup's On!": "Knock an enemy into lava",
+    "Boomerang": "An enemy you hit bounces off another and back into you, and that hit kills it",
+    "Backfire": "An enemy attacks you, bounces into a red barrel and dies",
+    "This is a Robbery": "Open a chest and kill an enemy in the same shot",
+    "Gold Digger": "Open 2 chests in one shot",
+    "Door Prize": "Unlock a door and kill an enemy in the same shot",
+    "Shopping Spree": "Collect a sword and a shield in the same shot",
+    "Double Tap": "Hit the same enemy twice within a quarter of a second, killing it with the second hit",
+    "Parting Shot": "Kill an enemy as you exit the level",
+  },
+
   tricks: {
     'Pit Stop': 10, // a potion, then a kill
     'Bring a Sword to a Ball Fight': 10, // a sword, then a kill

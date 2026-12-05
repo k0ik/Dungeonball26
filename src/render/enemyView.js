@@ -8,7 +8,7 @@ import { CONFIG } from '../config.js';
 import { toonMaterial, outlineHullMaterial, clearOccluder } from './materials.js';
 import { createBreather } from './breathe.js';
 import { createBlinker } from './blink.js';
-import { calmFace, angryFace, goblinCalmFace, goblinAngryFace, ouchFace, deadFace, faceCap, faceRoller } from './faces.js';
+import { calmFace, angryFace, goblinCalmFace, goblinAngryFace, ouchFace, deadFace, faceCap, faceRoller, blinkOf } from './faces.js';
 
 const shadowMaterial = new THREE.MeshBasicMaterial({
   color: CONFIG.colors.shadow,
@@ -139,7 +139,8 @@ export function createEnemyView(ball) {
   // front as it comes to rest, and looks about (faces.js faceRoller).
   // A goblin (the basic enemy) has its own faces.
   const goblin = !ball.type && !!CONFIG.render.goblin;
-  const calm = goblin ? goblinCalmFace : calmFace;
+  // A Jekyll left alone keeps its eyes closed (dozing, the calm face's blink); provoked, they open, angry.
+  const calm = goblin ? goblinCalmFace : ball.type === 'jekyll' ? () => blinkOf(calmFace()) : calmFace;
   const angryLook = goblin ? goblinAngryFace : angryFace;
   const cap = ball.type === 'bomb' || ball.type === 'gold' ? null : faceCap(calm(), r);
   const face = cap?.face ?? null;

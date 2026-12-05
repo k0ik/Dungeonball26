@@ -947,8 +947,9 @@ function bruteSnout(r, color) {
 function furCoat(r, color) {
   const B = CONFIG.render.brute;
   const len = r * B.tuftLength;
-  // A rounded clump (a flattened egg, its round end hanging down), like the mockup's scalloped tufts.
-  const geo = new THREE.SphereGeometry(1, 10, 8).scale(r * B.tuftWidth, len / 2, r * B.tuftWidth).translate(0, -len / 2, 0); // its top at the origin, hanging along -y
+  // A pointed lock of fur: a flat cone lying along the ball, its point hanging
+  // down (rounded clumps read as mushrooms; upright spikes as a chestnut).
+  const geo = new THREE.ConeGeometry(r * B.tuftWidth, len, 6).rotateX(Math.PI).translate(0, -len / 2, 0); // its base at the origin, point along -y
   const spots = [];
   const n = B.tufts;
   const faceClear = Math.cos(THREE.MathUtils.degToRad(B.faceClearDeg));
@@ -975,10 +976,10 @@ function furCoat(r, color) {
     // bottom, simply out): the cone's tip (-y) points that way.
     tip.copy(down).addScaledVector(p, -down.dot(p)); // down, along the surface
     if (tip.lengthSq() < 1e-4) tip.copy(p);
-    tip.normalize().multiplyScalar(0.9).addScaledVector(p, 0.3).normalize(); // mostly along the ball, like shingles
+    tip.normalize().multiplyScalar(0.95).addScaledVector(p, B.tuftLift).normalize(); // along the ball, lifting a little at the point, like shingles
     q.setFromUnitVectors(down, tip);
     const k = 0.8 + 0.4 * ((i * 7919) % 13) / 13; // sizes vary a little
-    sc.set(k, k, k * 0.35); // flat, like a leaf
+    sc.set(k, k, k * 0.28); // flat, lying on the ball
     m.compose(p.clone().multiplyScalar(r * 0.92), q, sc);
     tufts.setMatrixAt(i, m);
     tufts.setColorAt(i, shade.copy(base).multiplyScalar(B.tuftShadeMin + (B.tuftShadeMax - B.tuftShadeMin) * ((i * 104729) % 11) / 10));

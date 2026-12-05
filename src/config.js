@@ -825,9 +825,10 @@ export const CONFIG = {
       fistOut: 1.12, // where they float: this many radii out to each side...
       fistUp: 0.45, // ...up...
       fistForward: 0.45, // ...and forward
-      tufts: 70, // fur tufts over the ball (fewer show: none on the face or under the helmet's crown)
-      tuftLength: 0.46, // in ball radii
-      tuftWidth: 0.26,
+      tufts: 120, // fur tufts over the ball (fewer show: none on the face or under the helmet's crown)
+      tuftLength: 0.5, // in ball radii
+      tuftWidth: 0.17,
+      tuftLift: 0.22, // how far each lock's point lifts off the ball
       tuftShadeMin: 0.62, // the tufts' shades of its brown, darkest...
       tuftShadeMax: 0.95, // ...to lightest
       faceClearDeg: 48, // degrees round the face's middle kept clear of tufts

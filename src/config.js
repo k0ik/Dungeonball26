@@ -809,6 +809,20 @@ export const CONFIG = {
       noseDip: 0.35, // ...radians it points down from straight out...
       noseHook: 0.5, // ...and how far its tip curls down (a share of its length)
     },
+    // A Jekyll's nightcap (your mockup): lavender, flopping over to one side,
+    // a paler rolled cuff and a gold tassel at its tip.
+    nightcap: {
+      color: 0xc9b3d6, // lavender
+      cuffColor: 0xe9dcef,
+      tasselColor: 0xd9b46a,
+      size: 1.05, // the rim's radius, in ball radii
+      height: 2.0, // the cone's height before it flops, in ball radii
+      flop: 0.6, // how far the tip flops over sideways (share of the height)
+      droop: 0.45, // ...and down
+      seat: 0.55, // the rim's distance up from the ball's centre, in radii
+      forward: -0.62, // radians tipped back, so the face shows
+      labelLift: 0.35,
+    },
     // A Sticky Icky's spiked slime helm (your mockup): a dark steel-blue dome,
     // rim band and rivets, steel spikes, neon lime goop blobs and a drip.
     stickyHelm: {

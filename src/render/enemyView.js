@@ -228,6 +228,12 @@ export function createEnemyView(ball) {
     if (cap) cap.pivot.add(bruteSnout(r, color));
     body.add(furCoat(r, color));
   }
+  // A Jekyll wears a nightcap (your mockup): it's always dozing until provoked.
+  if (ball.type === 'jekyll') {
+    hat = nightcap(r);
+    helmet = hat;
+    group.add(hat);
+  }
   // A Sticky Icky wears a spiked steel-blue helmet, slimed (your mockup): upright, wobbling, off at 1 HP like the hats.
   if (ball.type === 'sticky') {
     hat = stickyHelm(r);
@@ -240,7 +246,7 @@ export function createEnemyView(ball) {
     helmet = hat;
     group.add(hat);
   }
-  const hatForward = ball.type === 'ice' ? CONFIG.render.ushanka.forward : brute ? CONFIG.render.brute.helmetForward : ball.type === 'sticky' ? CONFIG.render.stickyHelm.forward : CONFIG.render.goblin?.hatForward ?? 0;
+  const hatForward = ball.type === 'ice' ? CONFIG.render.ushanka.forward : brute ? CONFIG.render.brute.helmetForward : ball.type === 'sticky' ? CONFIG.render.stickyHelm.forward : ball.type === 'jekyll' ? CONFIG.render.nightcap.forward : CONFIG.render.goblin?.hatForward ?? 0;
   if (!ball.type && CONFIG.render.helmet && ball.hp >= 2 && !hat) {
     const R = CONFIG.render;
     const hr = r * R.helmetScale;
@@ -982,6 +988,67 @@ function stickyHelm(r) {
   const da = Math.PI / 2 - 0.45;
   drip.position.set(Math.cos(da) * rimR * 1.12, rimY - r * 0.24, Math.sin(da) * rimR * 1.12);
   drip.rotation.x = -S.forward; // hangs straight down
+  return hat;
+}
+
+/**
+ * A Jekyll's nightcap (your mockup): a soft lavender cone that flops over to
+ * one side and hangs down past the head, a rolled cuff round its rim in a
+ * paler shade, and a gold tassel at its tip.
+ */
+function nightcap(r) {
+  const N = CONFIG.render.nightcap;
+  const hr = r * N.size;
+  const h = r * N.height;
+  const cloth = clearOccluder(toonMaterial(N.color, { side: THREE.DoubleSide }));
+  const cuffMat = clearOccluder(toonMaterial(N.cuffColor));
+  const gold = clearOccluder(toonMaterial(N.tasselColor));
+  // The cone, from the rim up to a point, bent over to one side and down.
+  const pts = [];
+  for (let i = 0; i <= 10; i++) {
+    const t = i / 10;
+    pts.push(new THREE.Vector2(hr * (1 - t) ** 0.9 + 0.004, h * t));
+  }
+  const geo = new THREE.LatheGeometry(pts, 24);
+  const pos = geo.attributes.position;
+  const bend = (y) => {
+    const t = y / h;
+    return { dx: N.flop * h * t * t, dy: -N.droop * h * t * t * t };
+  };
+  for (let i = 0; i < pos.count; i++) {
+    const { dx, dy } = bend(pos.getY(i));
+    pos.setXYZ(i, pos.getX(i) + dx, pos.getY(i) + dy, pos.getZ(i));
+  }
+  geo.computeVertexNormals();
+  const body = new THREE.Group();
+  const hull = new THREE.Mesh(geo, outlineHullMaterial);
+  hull.scale.setScalar(1.06);
+  body.add(hull, new THREE.Mesh(geo, cloth));
+  // The rolled cuff.
+  const cuffGeo = new THREE.TorusGeometry(hr * 0.98, r * 0.13, 8, 28).rotateX(Math.PI / 2);
+  const cuffHull = new THREE.Mesh(cuffGeo, outlineHullMaterial);
+  cuffHull.scale.setScalar(1.05);
+  const cuff = new THREE.Group();
+  cuff.add(cuffHull, new THREE.Mesh(cuffGeo, cuffMat));
+  cuff.position.y = r * 0.06;
+  body.add(cuff);
+  // The tassel at the tip: a bead and a little skirt of threads.
+  const tip = bend(h);
+  const tassel = new THREE.Group();
+  tassel.position.set(tip.dx, h + tip.dy, 0);
+  const beadGeo = new THREE.SphereGeometry(r * 0.09, 10, 8);
+  const skirtGeo = new THREE.ConeGeometry(r * 0.13, r * 0.3, 8).translate(0, -r * 0.2, 0);
+  for (const [geoT, sc] of [[beadGeo, 1.2], [skirtGeo, 1.15]]) {
+    const hh = new THREE.Mesh(geoT, outlineHullMaterial);
+    hh.scale.setScalar(sc);
+    tassel.add(hh, new THREE.Mesh(geoT, gold));
+  }
+  body.add(tassel);
+  body.position.y = r * N.seat;
+  const hat = new THREE.Group();
+  hat.position.y = r;
+  hat.rotation.x = N.forward;
+  hat.add(body);
   return hat;
 }
 

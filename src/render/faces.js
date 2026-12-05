@@ -260,6 +260,22 @@ function bruteFace(g, angry, closed = false) {
     g.stroke();
   }
 }
+/**
+ * A dozing Jekyll snoring: eyes shut (the calm face's blink) and its mouth a
+ * small open "o" instead of the frown. It swaps between this and the closed
+ * mouth as it breathes (enemyView).
+ */
+export const snoreFace = () =>
+  faceTexture('snore', (g) => {
+    g.drawImage(blinkOf(calmFace()).image, 0, 0);
+    g.globalCompositeOperation = 'destination-out';
+    g.fillRect(28, 72, 72, 34); // the frown, gone
+    g.globalCompositeOperation = 'source-over';
+    g.beginPath();
+    g.ellipse(64, 90, 7, 9, 0, 0, Math.PI * 2);
+    g.fill();
+  });
+
 /** A Brute unaware of you. */
 export const bruteCalmFace = () => faceTexture('bruteCalm', (g) => bruteFace(g, false));
 /** A Brute that sees you. */

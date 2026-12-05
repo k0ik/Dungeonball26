@@ -8,7 +8,7 @@ import { CONFIG } from '../config.js';
 import { toonMaterial, outlineHullMaterial, clearOccluder } from './materials.js';
 import { createBreather } from './breathe.js';
 import { createBlinker } from './blink.js';
-import { calmFace, angryFace, goblinCalmFace, goblinAngryFace, bruteCalmFace, bruteAngryFace, ouchFace, deadFace, faceCap, faceRoller, blinkOf } from './faces.js';
+import { calmFace, angryFace, goblinCalmFace, goblinAngryFace, bruteCalmFace, bruteAngryFace, snoreFace, ouchFace, deadFace, faceCap, faceRoller, blinkOf } from './faces.js';
 
 const shadowMaterial = new THREE.MeshBasicMaterial({
   color: CONFIG.colors.shadow,
@@ -375,6 +375,7 @@ export function createEnemyView(ball) {
   let dying = -1;
   let hopT = -1; // seconds into a hop (spotting you), or -1
   let rageT = 0; // an enraged Jekyll's shaking clock
+  let snoreT = Math.random() * 3; // a dozing Jekyll's snore clock (each out of step)
   let rageHop = 0; // seconds to its next angry hop
   let falling = false;
 
@@ -442,6 +443,12 @@ export function createEnemyView(ball) {
       if (face && dying < 0) setMap(blink(faceTex, dt));
       rockHelmet(dt);
       if (ouchLeft > 0 && (ouchLeft -= dt) <= 0) showFace(angry ? angryLook() : calm());
+      // A dozing Jekyll snores: its mouth opens to an "o" and closes again, slowly.
+      if (ball.type === 'jekyll' && face && !angry && ouchLeft <= 0 && dying < 0) {
+        const R = CONFIG.render;
+        snoreT = (snoreT + dt) % R.snoreSeconds;
+        showFace(snoreT < R.snoreSeconds * R.snoreOpen ? snoreFace() : calm());
+      }
       if (ball.type === 'gold' && dying < 0) {
         // It shrinks as it wears down (its physics radius shrinks with it).
         const s = group.scale.x + (ball.radius / r - group.scale.x) * Math.min(1, dt * 6);

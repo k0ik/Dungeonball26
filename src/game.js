@@ -670,13 +670,16 @@ export function createGame(container, levels, startIndex = 0) {
   // After a short telegraph (red rings, "!"), they all launch together, and
   // it's your turn again once everything is at rest.
   /**
-   * `jekyllsOnly` (your shot's kill earned another shot, but a Jekyll is
-   * enraged): only the enraged Jekylls take their attack, then your bonus
-   * turn starts ("Shoot Again!"); no other enemy moves.
+   * `jekyllsOnly`: only the enraged Jekylls take their attack; no other
+   * enemy moves. Used when your shot's kill earned another shot but a Jekyll
+   * is enraged (`bonus`: then your bonus turn starts, "Shoot Again!"), and
+   * for the domino: a Jekyll woken during a move strikes straight after it,
+   * in a move of its own, and so on down the chain (`chained`), before your
+   * turn comes round.
    */
-  function startEnemyPhase({ jekyllsOnly = false } = {}) {
+  function startEnemyPhase({ jekyllsOnly = false, bonus = false, chained = false } = {}) {
     announced.clear();
-    state.bonusAfter = jekyllsOnly;
+    state.bonusAfter = bonus;
     const patrollers = pickPatrollers(enemies().filter((e) => !isTool(e) && e.type !== 'jekyll'));
     let toHero = null; // walking distances to you, for enemies working round a half-wall (worked out once, if any need it)
     const moves = [];
@@ -723,7 +726,11 @@ export function createGame(container, levels, startIndex = 0) {
     if (!moves.length) {
       state.phase = 'aim';
       newRound();
-      if (jekyllsOnly) shootAgain();
+      if (chained) {
+        state.returnBoost = CONFIG.camera.returnBoostSeconds; // back to you
+        rig.startTrip(CONFIG.camera.returnTripSeconds);
+      }
+      if (bonus) shootAgain();
       return;
     }
     combat.beginEnemyTurn(moves.map((m) => m.enemy));
@@ -2374,7 +2381,7 @@ export function createGame(container, levels, startIndex = 0) {
             // An enraged Jekyll still gets its attack first (it would
             // otherwise sit angry through your bonus turns): only it moves,
             // then your bonus turn. Its kills aren't yours.
-            if (enemies().some((e) => e.type === 'jekyll' && e.enraged && e.hp > 0)) startEnemyPhase({ jekyllsOnly: true });
+            if (enemies().some((e) => e.type === 'jekyll' && e.enraged && e.hp > 0)) startEnemyPhase({ jekyllsOnly: true, bonus: true });
             else {
               state.phase = 'aim';
               newRound();
@@ -2399,6 +2406,12 @@ export function createGame(container, levels, startIndex = 0) {
         if (isAtRest(world) && !bombsPending() && !blasts.length && !deaths.length) {
           state.moves = [];
           endMoveForGold();
+          // The domino: a Jekyll woken in this move (struck by another
+          // enemy) strikes at once, in a move of its own, before your turn.
+          if (enemies().some((e) => e.type === 'jekyll' && e.enraged && e.hp > 0)) {
+            startEnemyPhase({ jekyllsOnly: true, bonus: state.bonusAfter, chained: true });
+            break;
+          }
           state.phase = 'aim';
           newRound();
           state.returnBoost = CONFIG.camera.returnBoostSeconds; // back to you

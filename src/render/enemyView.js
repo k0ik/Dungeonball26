@@ -189,7 +189,7 @@ export function createEnemyView(ball) {
   const angryLook = goblin ? goblinAngryFace : brute ? bruteAngryFace : jekyll ? () => (ball.jekyllAttack ? jekyllAttackFace() : jekyllWokenFace()) : angryFace;
   const cap = ball.type === 'bomb' || ball.type === 'gold' ? null : faceCap(calm(), r);
   const face = cap?.face ?? null;
-  const patterned = ball.type === 'brute' || ball.type === 'golem' || ball.type === 'rubber';
+  const patterned = ball.type === 'brute' || ball.type === 'golem';
   let angry = false;
   const rollFace = cap ? faceRoller(cap.pivot, r, ball.x, ball.z) : null;
 
@@ -425,6 +425,10 @@ export function createEnemyView(ball) {
   let hopT = -1; // seconds into a hop (spotting you), or -1
   let rageT = 0; // an enraged Jekyll's shaking clock
   let glowT = 0;
+  let lastRollX = ball.x; // a beach ball's free roll
+  let lastRollZ = ball.z;
+  const rollQ = new THREE.Quaternion();
+  const rollAxis = new THREE.Vector3();
   let snoreT = Math.random() * 3; // a dozing Jekyll's snore clock (each out of step)
   let rageHop = 0; // seconds to its next angry hop
   let falling = false;
@@ -483,6 +487,16 @@ export function createEnemyView(ball) {
       rollFace?.(ball, wincing && ouchFrom ? winceLook : ball.look, dt, wincing);
       // A patterned body (a Brute's fur, a Golem's cracks) turns with the face, so it rolls with the ball.
       if (patterned && cap) body.quaternion.copy(cap.pivot.quaternion);
+      // A beach ball's stripes roll freely with the ball, on their own: they
+      // never come round upright when it stops (the face does, as on any enemy).
+      if (beach) {
+        const dx = ball.x - lastRollX;
+        const dz = ball.z - lastRollZ;
+        const d = Math.hypot(dx, dz);
+        if (d > 1e-6 && d < 2) body.quaternion.premultiply(rollQ.setFromAxisAngle(rollAxis.set(dz, 0, -dx).divideScalar(d), d / r));
+        lastRollX = ball.x;
+        lastRollZ = ball.z;
+      }
       // Down to its last HP: the helmet is knocked off, so you can tell at a
       // glance it goes down to one more hit.
       // (a goblin's hat and an Ice ball's ushanka too: losing it says one more hit finishes it)

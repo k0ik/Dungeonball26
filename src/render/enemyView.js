@@ -57,7 +57,7 @@ function furTexture() {
   return furTex;
 }
 
-const crackMat = new THREE.MeshBasicMaterial({ color: 0x24172f });
+const crackMat = new THREE.MeshBasicMaterial({ color: 0x4e3568 }); // a dark purple, a shade under the Golem's lilac
 /**
  * A Golem's crack: a zigzag right round the ball like an egg's (on a tilt
  * that differs from golem to golem), with a few short branches, as thin
@@ -70,7 +70,7 @@ function golemCracks(r, id = '') {
   const R = r * 1.004;
   const onSphere = (lat, lon) => new THREE.Vector3(Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon)).multiplyScalar(R);
   const group = new THREE.Group();
-  const width = r * 0.06;
+  const width = r * 0.025;
   const tube = (pts) => {
     const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0);
     group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, pts.length * 6, width, 4, false), crackMat));

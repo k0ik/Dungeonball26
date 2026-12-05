@@ -869,12 +869,11 @@ function bruteHelmet(r) {
     rivet.position.set(Math.cos(a) * rimR * 1.1, rimY - r * 0.04, Math.sin(a) * rimR * 1.1);
     hat.add(rivet);
   }
-  // The pyramid stud on the front of the dome.
+  // The pyramid stud on the front, set down on the band.
   const stud = outlined(new THREE.OctahedronGeometry(r * 0.16), brass, hat, 1.15);
   stud.scale.set(1, 1.15, 0.6);
-  const fa = 0.55; // radians down from the top
-  stud.position.set(0, Math.cos(fa) * R, Math.sin(fa) * R);
-  stud.rotation.x = fa;
+  // Sitting on the band's face, in the middle of it (flat side against it).
+  stud.position.set(0, rimY - r * 0.04, rimR * 1.12);
   // The plume: red feathers fanned from the crown, sweeping back.
   const plume = new THREE.Group();
   plume.position.set(0, R * 0.96, -R * 0.12);

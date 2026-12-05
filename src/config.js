@@ -261,9 +261,9 @@ export const CONFIG = {
     huntTries: 8,
     testType: 'random',
     // Testing aid: every goblin (a basic enemy, a digit in the map) on every
-    // level becomes this type, at its level. 'tarantula' while the first
-    // spider is tried out; null for goblins again.
-    goblinsAs: 'tarantula',
+    // level becomes this type, at its level (it was 'tarantula' while the
+    // first spider was tried out); null for goblins.
+    goblinsAs: null,
     testLevels: ['enemytester01'],
     // Testing aid for tool balls: on the test levels, every other enemy
     // becomes this tool ball instead (so there are still enemies to roll it).

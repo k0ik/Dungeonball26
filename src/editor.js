@@ -35,6 +35,7 @@ const TOOLS = [
   { ch: 'g', name: 'Golem' },
   { ch: 'j', name: 'Jekyll' },
   { ch: 'h', name: 'Ghost' },
+  { ch: 't', name: 'Tarantula' },
   { ch: 'd', name: 'Bomb' },
   { ch: '$', name: 'Gold ball' },
   { ch: 'r', name: 'Red key' },
@@ -395,6 +396,7 @@ export function createEditor({ getLevel, onPlay }) {
       case 'j':
       case 'k':
       case 'h':
+      case 't':
       case 'd': {
         // A species enemy: a ball in its own colour, with its level (none for a Golem or Bomb).
         const color = CONFIG.enemy.types[SPECIES[ch]].color;

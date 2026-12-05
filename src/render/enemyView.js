@@ -8,7 +8,7 @@ import { CONFIG } from '../config.js';
 import { toonMaterial, outlineHullMaterial, clearOccluder } from './materials.js';
 import { createBreather } from './breathe.js';
 import { createBlinker } from './blink.js';
-import { calmFace, angryFace, goblinCalmFace, goblinAngryFace, bruteCalmFace, bruteAngryFace, jekyllSleepFace, jekyllWokenFace, jekyllAttackFace, ouchFace, deadFace, faceCap, faceRoller, blinkOf } from './faces.js';
+import { calmFace, angryFace, goblinCalmFace, goblinAngryFace, bruteCalmFace, bruteAngryFace, tarantulaCalmFace, tarantulaAngryFace, jekyllSleepFace, jekyllWokenFace, jekyllAttackFace, ouchFace, deadFace, faceCap, faceRoller, blinkOf } from './faces.js';
 
 const shadowMaterial = new THREE.MeshBasicMaterial({
   color: CONFIG.colors.shadow,
@@ -183,15 +183,16 @@ export function createEnemyView(ball) {
   // A Jekyll left alone keeps its eyes closed (dozing, the calm face's blink); provoked, they open, angry.
   const brute = ball.type === 'brute';
   const jekyll = ball.type === 'jekyll';
+  const spider = ball.type === 'tarantula';
   let zzz = null; // a sleeping Jekyll's floating Z's
   // A Jekyll: asleep (snoring) until hit; woken it howls (><); attacking, its eyes glow yellow.
-  const calm = goblin ? goblinCalmFace : brute ? bruteCalmFace : jekyll ? () => jekyllSleepFace() : calmFace;
-  const angryLook = goblin ? goblinAngryFace : brute ? bruteAngryFace : jekyll ? () => (ball.jekyllAttack ? jekyllAttackFace() : jekyllWokenFace()) : angryFace;
+  const calm = goblin ? goblinCalmFace : brute ? bruteCalmFace : spider ? tarantulaCalmFace : jekyll ? () => jekyllSleepFace() : calmFace;
+  const angryLook = goblin ? goblinAngryFace : brute ? bruteAngryFace : spider ? tarantulaAngryFace : jekyll ? () => (ball.jekyllAttack ? jekyllAttackFace() : jekyllWokenFace()) : angryFace;
   const cap = ball.type === 'bomb' || ball.type === 'gold' ? null : faceCap(calm(), r);
   const face = cap?.face ?? null;
   const patterned = ball.type === 'brute' || ball.type === 'golem';
   let angry = false;
-  const rollFace = cap ? faceRoller(cap.pivot, r, ball.x, ball.z) : null;
+  const rollFace = cap ? faceRoller(cap.pivot, r, ball.x, ball.z, { walk: spider }) : null;
 
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(r * 0.95, 24), shadowMaterial);
   shadow.rotation.x = -Math.PI / 2;
@@ -199,6 +200,14 @@ export function createEnemyView(ball) {
 
   group.add(shadow, outline, body);
   if (cap) group.add(cap.pivot);
+  // A Tarantula stands up on eight legs (walking them, below), hairy.
+  const legs = spider ? spiderLegs(r) : null;
+  if (spider) {
+    const lift = r * CONFIG.render.tarantula.lift;
+    for (const o of [body, outline, cap.pivot]) o.position.y += lift;
+    body.add(spiderBristles(r));
+    group.add(legs.object);
+  }
   // A Golem that will still split is cracked round the middle like an egg
   // about to hatch (the last, smallest pieces just die, so they're whole).
   if (ball.type === 'golem' && (ball.stage ?? 0) < CONFIG.enemy.types.golem.stageHp.length - 1) body.add(golemCracks(r, ball.id));
@@ -486,6 +495,14 @@ export function createEnemyView(ball) {
       rollFace?.(ball, wincing && ouchFrom ? winceLook : ball.look, dt, wincing);
       // A patterned body (a Brute's fur, a Golem's cracks) turns with the face, so it rolls with the ball.
       if (patterned && cap) body.quaternion.copy(cap.pivot.quaternion);
+      // A Tarantula's body and legs turn (only about upright) with its face; the legs walk.
+      if (legs) {
+        faceAt.set(0, 0, 1).applyQuaternion(cap.pivot.quaternion);
+        const yaw = Math.atan2(faceAt.x, faceAt.z);
+        body.rotation.set(0, yaw, 0);
+        legs.object.rotation.y = yaw;
+        legs.walk(ball, dying < 0 ? dt : 0);
+      }
       // A beach ball's stripes roll freely with the ball, on their own: they
       // never come round upright when it stops (the face does, as on any enemy).
       if (beach) {
@@ -1243,3 +1260,129 @@ function furCoat(r, color) {
   return coat;
 }
 
+
+/**
+ * A Tarantula's eight legs (render.tarantula), four a side, each a short
+ * thick leg from a hip low on its body out and up to a knee, then down to a
+ * foot on the floor. In its own frame the face looks along +z (the legs
+ * turn with it). walk(ball, dt) steps them by the distance the ball moved:
+ * two sets of four (front and third legs on one side, second and fourth on
+ * the other) lift and swing forward in turn, as a real spider walks; the
+ * steps shrink to nothing as it slows, and its legs settle where they are.
+ */
+function spiderLegs(r) {
+  const T = CONFIG.render.tarantula;
+  const object = new THREE.Group();
+  const mat = clearOccluder(toonMaterial(T.legColor));
+  const hipY = r * (1 + T.lift - T.hipHeight);
+  const knee = new THREE.Vector3(r * T.kneeOut, r * T.kneeUp, 0);
+  const foot = new THREE.Vector3(r * T.footOut, -hipY + r * T.legWidth * 0.6, 0);
+  const width = r * T.legWidth;
+  // One leg's geometry (pointing out along +x from its hip at the origin): two tapered segments and a knee.
+  function segment(a, b, r0, r1) {
+    const len = a.distanceTo(b);
+    const geo = new THREE.CylinderGeometry(r1, r0, len, 7).translate(0, len / 2, 0);
+    geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()));
+    return geo.translate(a.x, a.y, a.z);
+  }
+  const parts = [segment(new THREE.Vector3(), knee, width * 1.1, width), segment(knee, foot, width, width * 0.55), new THREE.SphereGeometry(width * 1.05, 8, 6).translate(knee.x, knee.y, knee.z)].map((geo) => [geo, grownCopy(geo, width * 0.35)]);
+  const legs = [];
+  for (const side of [1, -1]) {
+    T.spread.forEach((deg, i) => {
+      // (Each part with its outline: a copy grown a little along its normals.)
+      const pivot = new THREE.Group();
+      for (const [geo, hull] of parts) pivot.add(new THREE.Mesh(hull, outlineHullMaterial), new THREE.Mesh(geo, mat));
+      pivot.position.y = hipY;
+      object.add(pivot);
+      // Its resting direction: `deg` ahead of straight out, on its side
+      // (+x, or -x); every other leg down each side in one step set, the
+      // other side the other way round.
+      legs.push({ pivot, side, a: THREE.MathUtils.degToRad(deg), set: (i + (side > 0 ? 0 : 1)) % 2 });
+    });
+  }
+  let phase = 0;
+  let size = 0; // how big the steps are (0 standing, 1 walking)
+  let lastX = null;
+  let lastZ = null;
+  function pose() {
+    for (const { pivot, side, a, set } of legs) {
+      const p = phase + set * Math.PI;
+      const up = Math.max(0, Math.sin(p)) * T.stepLift * size;
+      const swing = -Math.cos(p) * T.stepSwing * size; // forward while lifted
+      const ang = a + swing; // ahead of straight out
+      const dx = side * Math.cos(ang);
+      const dz = Math.sin(ang);
+      pivot.position.x = dx * r * T.hipOut;
+      pivot.position.z = dz * r * T.hipOut;
+      pivot.rotation.set(0, Math.atan2(-dz, dx), up);
+    }
+  }
+  pose();
+  return {
+    object,
+    walk(ball, dt) {
+      if (lastX == null) {
+        lastX = ball.x;
+        lastZ = ball.z;
+      }
+      const d = Math.hypot(ball.x - lastX, ball.z - lastZ);
+      lastX = ball.x;
+      lastZ = ball.z;
+      if (dt <= 0 || d > 2) return;
+      phase += (d / T.stride) * Math.PI * 2;
+      const speed = Math.hypot(ball.vx, ball.vz);
+      const want = Math.min(1, speed / T.walkSpeed);
+      size += (want - size) * (1 - Math.exp(-(want > size ? 12 : 5) * dt));
+      pose();
+    },
+  };
+}
+
+/** A copy of `geo` with every vertex pushed out along its normal by `by` (an outline hull that keeps a leg's shape). */
+function grownCopy(geo, by) {
+  const g = geo.clone();
+  g.computeVertexNormals();
+  const pos = g.attributes.position;
+  const nrm = g.attributes.normal;
+  for (let i = 0; i < pos.count; i++) pos.setXYZ(i, pos.getX(i) + nrm.getX(i) * by, pos.getY(i) + nrm.getY(i) * by, pos.getZ(i) + nrm.getZ(i) * by);
+  return g;
+}
+
+/**
+ * A Tarantula's hairs: short dark bristles sticking out all over its body
+ * (the spiky outline on your concept sheet), kept clear of its face (which
+ * looks along the body's +z, raised to its resting angle). Two instanced
+ * meshes, like the Brute's fur.
+ */
+function spiderBristles(r) {
+  const T = CONFIG.render.tarantula;
+  const len = r * T.bristleLength;
+  const geo = new THREE.ConeGeometry(r * T.bristleWidth, len, 5).translate(0, len / 2, 0); // its base at the origin, point along +y
+  const e = THREE.MathUtils.degToRad(CONFIG.look.restElevationDeg);
+  const faceDir = new THREE.Vector3(0, Math.sin(e), Math.cos(e));
+  const clear = Math.cos(THREE.MathUtils.degToRad(T.faceClearDeg));
+  const spots = [];
+  const n = Math.round(T.bristles * 1.5);
+  for (let i = 0; i < n; i++) {
+    const y = 1 - (2 * (i + 0.5)) / n;
+    const rad = Math.sqrt(1 - y * y);
+    const a = i * 2.39996;
+    const p = new THREE.Vector3(Math.cos(a) * rad, y, Math.sin(a) * rad);
+    if (p.dot(faceDir) > clear || p.y < -0.45) continue; // not on the face, nor underneath
+    spots.push(p);
+  }
+  const hairs = new THREE.InstancedMesh(geo, clearOccluder(toonMaterial(T.bristleColor)), spots.length);
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const out = new THREE.Vector3();
+  const UPV = new THREE.Vector3(0, 1, 0);
+  spots.forEach((p, i) => {
+    // Out from the ball, splayed a little at random.
+    out.copy(p).add(new THREE.Vector3(((i * 37) % 11) / 11 - 0.5, ((i * 53) % 7) / 7 - 0.5, ((i * 71) % 13) / 13 - 0.5).multiplyScalar(0.5)).normalize();
+    q.setFromUnitVectors(UPV, out);
+    const k = 0.7 + 0.6 * (((i * 7919) % 13) / 13);
+    m.compose(p.clone().multiplyScalar(r * 0.97), q, new THREE.Vector3(1, k, 1));
+    hairs.setMatrixAt(i, m);
+  });
+  return hairs;
+}

@@ -40,6 +40,7 @@ export function blinkOf(tex) {
   if (!name) return null;
   if (name in blinkCache) return blinkCache[name];
   if (name === 'goblinCalm' || name === 'goblinAngry') return (blinkCache[name] = faceTexture(`${name}Blink`, (g) => goblinFace(g, name === 'goblinAngry', true)));
+  if (name === 'tarantulaCalm' || name === 'tarantulaAngry') return (blinkCache[name] = faceTexture(`${name}Blink`, (g) => tarantulaFace(g, name === 'tarantulaAngry', true)));
   if (name === 'bruteCalm' || name === 'bruteAngry') return (blinkCache[name] = faceTexture(`${name}Blink`, (g) => bruteFace(g, name === 'bruteAngry', true)));
   const eyes = EYES[name];
   if (!eyes) return (blinkCache[name] = null);
@@ -438,6 +439,102 @@ export const jekyllAttackFace = () =>
   });
 
 /** A Brute unaware of you. */
+/**
+ * A Tarantula's face (after the brown spider on your concept sheet): big
+ * round yellow eyes with small dark pupils, heavy dark brows and a frown.
+ * Unaware, a grumpy look, brows level and a small frown; aware of you, the
+ * brows slam down in a V across the tops of its eyes, the frown deepens and
+ * two pale fangs show under it. `closed`: its blink.
+ */
+function tarantulaFace(g, angry, closed = false) {
+  const ink = '#1a0d06';
+  g.fillStyle = g.strokeStyle = ink;
+  g.translate(64, 64);
+  g.scale(1.22, 1.22);
+  g.translate(-64, -64);
+  const eyeY = angry ? 55 : 53;
+  for (const [x, side] of [
+    [45, -1],
+    [83, 1],
+  ]) {
+    if (closed) {
+      g.lineWidth = 6;
+      g.beginPath();
+      g.moveTo(x - 13, eyeY);
+      g.quadraticCurveTo(x, eyeY + 9, x + 13, eyeY);
+      g.stroke();
+    } else {
+      g.beginPath();
+      g.ellipse(x, eyeY, 14, angry ? 11 : 14, 0, 0, Math.PI * 2);
+      g.fillStyle = '#f4d64a';
+      g.fill();
+      g.lineWidth = 5;
+      g.strokeStyle = ink;
+      g.stroke();
+      g.beginPath();
+      g.arc(x - side * 2, eyeY + 2, angry ? 5 : 5.5, 0, Math.PI * 2);
+      g.fillStyle = ink;
+      g.fill();
+    }
+    // The brow: a thick bar, level and grumpy, or slammed down in a V.
+    const inner = x - side * 16;
+    const outer = x + side * 16;
+    g.lineWidth = 8;
+    g.beginPath();
+    if (angry) {
+      g.moveTo(outer, eyeY - 18);
+      g.lineTo(inner, eyeY - 6);
+    } else {
+      g.moveTo(outer, eyeY - 19);
+      g.lineTo(inner, eyeY - 15);
+    }
+    g.stroke();
+    if (angry && !closed) {
+      // The brow cuts across the top of the eye.
+      g.globalCompositeOperation = 'destination-out';
+      g.beginPath();
+      g.moveTo(outer + side * 2, eyeY - 22);
+      g.lineTo(outer + side * 2, eyeY - 14);
+      g.lineTo(inner, eyeY - 2);
+      g.lineTo(inner, eyeY - 22);
+      g.closePath();
+      g.fill();
+      g.globalCompositeOperation = 'source-over';
+      g.fillStyle = ink;
+      g.beginPath();
+      g.moveTo(outer, eyeY - 18);
+      g.lineTo(inner, eyeY - 6);
+      g.stroke();
+    }
+  }
+  g.strokeStyle = ink;
+  g.lineWidth = 7;
+  g.beginPath();
+  if (angry) {
+    g.moveTo(44, 96);
+    g.quadraticCurveTo(64, 80, 84, 96);
+  } else {
+    g.moveTo(50, 93);
+    g.quadraticCurveTo(64, 85, 78, 93);
+  }
+  g.stroke();
+  if (angry) {
+    // Two fangs hanging under the frown.
+    g.fillStyle = '#f2ead6';
+    g.lineWidth = 3;
+    for (const x of [55, 73]) {
+      g.beginPath();
+      g.moveTo(x - 5, 89);
+      g.lineTo(x, 102);
+      g.lineTo(x + 5, 89);
+      g.closePath();
+      g.fill();
+      g.stroke();
+    }
+  }
+}
+export const tarantulaCalmFace = () => faceTexture('tarantulaCalm', (g) => tarantulaFace(g, false));
+export const tarantulaAngryFace = () => faceTexture('tarantulaAngry', (g) => tarantulaFace(g, true));
 export const bruteCalmFace = () => faceTexture('bruteCalm', (g) => bruteFace(g, false));
 /** A Brute that sees you. */
 export const bruteAngryFace = () => faceTexture('bruteAngry', (g) => bruteFace(g, true));
@@ -721,7 +818,7 @@ export function faceCap(texture, r) {
  * ground, { sx, sy, amount } on screen, or null for straight ahead), so the
  * sphere's curve turns the face as a head would.
  */
-export function faceRoller(pivot, r, startX, startZ) {
+export function faceRoller(pivot, r, startX, startZ, { walk = false } = {}) {
   const L = CONFIG.look;
   let lastX = startX;
   let lastZ = startZ;
@@ -740,6 +837,7 @@ export function faceRoller(pivot, r, startX, startZ) {
   const restDir = new THREE.Vector3();
   const spinAxis = new THREE.Vector3(1, 0, 0);
   let spinRate = 0; // rad/s the face was last turning at (it coasts on ice)
+  const heading = new THREE.Quaternion(); // a walker's: facing the way it goes
   // `hold` (a wince): stop rolling and come round to the front, with the look, at once.
   return (ball, look, dt, hold = false) => {
     // Toward the active camera, from this ball (see setFaceView).
@@ -784,6 +882,15 @@ export function faceRoller(pivot, r, startX, startZ) {
     const dist = Math.hypot(dx, dz);
     if (hold) {
       spinRate = 0;
+    } else if (walk) {
+      // A walker (a spider) doesn't roll: it turns to face the way it's going.
+      if (dist > 1e-6 && dist < 2 && Math.hypot(ball.vx ?? 0, ball.vz ?? 0) >= L.restSpeed && dt > 0) {
+        const e = THREE.MathUtils.degToRad(L.walkElevationDeg);
+        dir.set((dx / dist) * Math.cos(e), Math.sin(e), (dz / dist) * Math.cos(e));
+        m.lookAt(dir, origin, UP);
+        heading.setFromRotationMatrix(m);
+        pivot.quaternion.slerp(heading, 1 - Math.exp(-L.walkTurnRate * dt));
+      }
     } else if (ball.onIce) {
       if (dt > 0 && spinRate > 1e-3) {
         spinRate *= Math.exp(-L.iceSpinDecay * dt);

@@ -234,6 +234,15 @@ export const CONFIG = {
         radiusByShotsLeft: [0.24, 0.32, 0.42], // tiles: small, medium, large (1, 2, 3 shots left)
         color: 0xf2c230, // gold
       },
+      tarantula: {
+        // The first spider (design doc: Enemy ideas, Spiders): it walks on its
+        // legs instead of rolling, and they grip the floor. A knock carries it
+        // only a short way, so it's hard to knock into things (or into lava);
+        // its own lunge is a quick scuttle that stops dead.
+        friction: 3, // of normal friction: a knock at 5 tiles/s carries it about 3 tiles (a goblin about 10)
+        lungeSpeed: 9, // tiles/s (basic 6): fast enough that its scuttle still reaches about 11 tiles
+        color: 0x7b4325, // a reddish tarantula brown
+      },
       ghost: {
         // Every other round it fades: while faded, balls pass through it and
         // it can't hurt or be hurt, though it doesn't know it and acts as
@@ -390,6 +399,7 @@ export const CONFIG = {
     golem: { name: 'Golem', text: 'Made of stone. Hit it and it splits in two, and the halves split again, until the smallest pieces crumble.' },
     bomb: { name: 'Bomb', text: 'Not an enemy, just a bomb. The first hit lights its fuse; it blows up where it comes to rest, hurting every ball nearby and setting off red barrels.' },
     jekyll: { name: 'Jekyll', text: 'Dozes peacefully until something hits it. Then it wakes in a rage and attacks whatever ball is nearest, friend or foe, which can wake other Jekylls in turn.' },
+    tarantula: { name: 'Tarantula', text: 'A hairy spider. It walks rather than rolls, and its legs grip the floor: hit it and it skids only a short way, so it is hard to knock into anything. It scuttles at you fast and stops dead.' },
     ghost: { name: 'Ghost', text: 'Fades in and out every round. While faded, balls pass straight through it and it can neither hurt nor be hurt.' },
     gold: { name: 'Gold Ball', text: 'A ball of gold. Knock it around and it sheds coins as it rolls, shrinking with each shot that hits it.' },
     barrel: { name: 'Barrel', text: 'A bumper that kicks balls off it faster. Two hits break it open, and it may hold a potion, a shield or a sword.' },
@@ -723,6 +733,8 @@ export const CONFIG = {
     restElevationDeg: 38, // at rest a face looks out at this angle above level, toward the camera's side (the camera is at camera.elevationDeg, 58)
     restSpeed: 0.05, // tiles/s: slower than this a ball is at rest (its face rolls freely until then)
     iceSpinDecay: 2.5, // 1/s: sliding on ice, a face's spin coasts and eases out at this rate
+    walkElevationDeg: 12, // a walker (a spider) looks this far above level the way it's going
+    walkTurnRate: 12, // 1/s: how quickly a walker turns to face the way it's going
     restBeat: 0.35, // seconds at rest, with the face where it fell, before it turns round to the front
     frontRate: 9, // 1/s: how quickly it then comes round (and follows the look)
     moveMin: 0.15, // tiles/s: slower than this isn't "moving"
@@ -843,6 +855,30 @@ export const CONFIG = {
       earLift: 0.45, // ...and radians they tip up from straight out
     },
     // A Rubber's beach ball (your mockup): gores round it, from the face round.
+    // A Tarantula (your concept sheet): a hairy brown ball on eight short
+    // legs. It never rolls: it turns to face the way it's going and walks
+    // there, its legs stepping in time with the distance it covers.
+    tarantula: {
+      legColor: 0x3a2214, // its legs, darker than its body
+      lift: 0.14, // its body stands this far up on its legs, in ball radii
+      hipHeight: 0.3, // hips this far below the body's middle (ball radii)...
+      hipOut: 0.78, // ...this far out from it...
+      kneeOut: 0.5, // ...the knee this far further out...
+      kneeUp: 0.55, // ...and up from the hip (the legs arch up and out, then down)...
+      footOut: 0.85, // ...the foot this far out from the hip, on the floor
+      legWidth: 0.1, // leg thickness (radius, ball radii)
+      spread: [42, 14, -16, -44], // degrees each pair of legs points ahead of straight out (front to back)
+      stride: 0.42, // tiles walked per full step cycle (each set of four legs lifts once)
+      stepLift: 0.5, // radians a stepping leg lifts...
+      stepSwing: 0.32, // ...and swings forward and back
+      walkSpeed: 1.2, // tiles/s at which the step reaches its full size (slower, smaller steps)
+      bristles: 150, // hairs sticking out of its body...
+      bristleLength: 0.3, // ...this long (ball radii)...
+      bristleWidth: 0.075, // ...and this thick at the base
+      bristleColor: 0x4a2716,
+      faceClearDeg: 50, // none within this angle of its face
+      labelLift: 0.06, // tiles: its HP bar sits a little higher (it stands up on its legs)
+    },
     beachBall: {
       gores: [0xf6ecdc, 0x5aa6e8, 0xf6ecdc, 0xf6c445, 0xf6ecdc, 0xf06ba8], // cream, blue, cream, yellow, cream, pink
       goreOffset: 0.8333, // turns the stripes round so a cream gore sits centred under the face (the face is at u = 0.25)

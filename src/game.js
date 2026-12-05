@@ -669,8 +669,14 @@ export function createGame(container, levels, startIndex = 0) {
   // will lunge, a random half of the rest patrol, and the others stay put.
   // After a short telegraph (red rings, "!"), they all launch together, and
   // it's your turn again once everything is at rest.
-  function startEnemyPhase() {
+  /**
+   * `jekyllsOnly` (your shot's kill earned another shot, but a Jekyll is
+   * enraged): only the enraged Jekylls take their attack, then your bonus
+   * turn starts ("Shoot Again!"); no other enemy moves.
+   */
+  function startEnemyPhase({ jekyllsOnly = false } = {}) {
     announced.clear();
+    state.bonusAfter = jekyllsOnly;
     const patrollers = pickPatrollers(enemies().filter((e) => !isTool(e) && e.type !== 'jekyll'));
     let toHero = null; // walking distances to you, for enemies working round a half-wall (worked out once, if any need it)
     const moves = [];
@@ -688,6 +694,7 @@ export function createGame(container, levels, startIndex = 0) {
         if (target) moves.push({ enemy, from, kind: 'lunge', target });
         continue;
       }
+      if (jekyllsOnly) continue;
       // A faded Ghost doesn't know it's harmless: it lunges like any enemy (and passes straight through).
       if (canSee(level, enemy, hero, world.balls, world.statics)) {
         if (lungeClear(level, enemy, hero)) moves.push({ enemy, from, kind: 'lunge' });
@@ -716,6 +723,7 @@ export function createGame(container, levels, startIndex = 0) {
     if (!moves.length) {
       state.phase = 'aim';
       newRound();
+      if (jekyllsOnly) shootAgain();
       return;
     }
     combat.beginEnemyTurn(moves.map((m) => m.enemy));
@@ -789,6 +797,12 @@ export function createGame(container, levels, startIndex = 0) {
       g.solidifying = false;
       g.phased = false;
     }
+  }
+
+  /** Your bonus turn (a kill in your shot): the callout once everything has come to rest. */
+  function shootAgain() {
+    hud.callout('Shoot Again!');
+    sfx.play('respawn', 0.7);
   }
 
   /** The nearest ball an enraged Jekyll can see (you or another enemy), or null. */
@@ -2357,10 +2371,15 @@ export function createGame(container, levels, startIndex = 0) {
           // earned one too, until your call); one bonus turn however many,
           // and the callout doesn't say why.
           if (combat.shotKills >= 1) {
-            state.phase = 'aim';
-            newRound();
-            hud.callout('Shoot Again!'); // once everything (your ball too) has come to rest
-            sfx.play('respawn', 0.7);
+            // An enraged Jekyll still gets its attack first (it would
+            // otherwise sit angry through your bonus turns): only it moves,
+            // then your bonus turn. Its kills aren't yours.
+            if (enemies().some((e) => e.type === 'jekyll' && e.enraged && e.hp > 0)) startEnemyPhase({ jekyllsOnly: true });
+            else {
+              state.phase = 'aim';
+              newRound();
+              shootAgain();
+            }
           } else {
             endStreak(); // a shot with no kill: the enemies get a move
             startEnemyPhase();
@@ -2384,6 +2403,8 @@ export function createGame(container, levels, startIndex = 0) {
           newRound();
           state.returnBoost = CONFIG.camera.returnBoostSeconds; // back to you
           rig.startTrip(CONFIG.camera.returnTripSeconds); // one eased trip
+          if (state.bonusAfter) shootAgain(); // the Jekylls had their attack: now your bonus turn
+          state.bonusAfter = false;
         }
         break;
       case 'down': {

@@ -646,17 +646,16 @@ function ushanka(r) {
     flap.position.set(side * r * 1.04, -r * U.flapDrop * 0.5 + r * 0.15, r * 0.05);
     const body = new THREE.Mesh(flapGeo, plain);
     body.scale.set(w, h, d);
+    body.position.x = side * w * 0.25; // a little out from the lining
+    // The fur lining: a white flap a little larger, just behind (inside) the
+    // blue one, showing as a white border round its edge (puffs here read as spots).
+    const lining = new THREE.Mesh(flapGeo, fur);
+    lining.scale.set(w * 0.95, h * 1.14, d * 1.2);
+    lining.position.y = -h * 0.05;
     const hull = new THREE.Mesh(flapGeo, outlineHullMaterial);
-    hull.scale.set(w * 1.15, h * 1.06, d * 1.08);
-    flap.add(hull, body);
-    // Fur trim down its front edge and round its foot.
-    for (let k = 0; k < 4; k++) {
-      const t = k / 3;
-      const p = new THREE.Mesh(puffGeo, fur);
-      p.scale.setScalar(0.62);
-      p.position.set(side * w * 0.2, h * (0.55 - 1.35 * t), d * (0.75 - 0.5 * t));
-      flap.add(p);
-    }
+    hull.scale.set(w * 1.3, h * 1.2, d * 1.28);
+    hull.position.copy(lining.position);
+    flap.add(hull, lining, body);
     if (side > 0) {
       const button = new THREE.Mesh(new THREE.SphereGeometry(r * 0.07, 10, 8), clearOccluder(toonMaterial(U.buttonColor)));
       button.position.set(w * 0.95, -h * 0.25, -d * 0.1);

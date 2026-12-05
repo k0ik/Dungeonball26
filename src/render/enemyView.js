@@ -368,6 +368,8 @@ export function createEnemyView(ball) {
 
   let dying = -1;
   let hopT = -1; // seconds into a hop (spotting you), or -1
+  let rageT = 0; // an enraged Jekyll's shaking clock
+  let rageHop = 0; // seconds to its next angry hop
   let falling = false;
 
   // Breathing (breathe.js): everything of the ball's, hat and fist included,
@@ -482,6 +484,21 @@ export function createEnemyView(ball) {
         body.material.color.setHex(hyde ? J.enragedColor : color);
         const s = group.scale.x + ((hyde ? J.enragedScale : 1) - group.scale.x) * Math.min(1, dt * 10);
         group.scale.setScalar(s);
+        // Enraged: it shakes with anger and keeps hopping in place.
+        const R = CONFIG.render;
+        if (hyde) {
+          rageT += dt;
+          hopper.position.x = Math.sin(rageT * R.rageShakeHz * Math.PI * 2) * r * R.rageShake;
+          hopper.position.z = Math.cos(rageT * R.rageShakeHz * Math.PI * 1.7) * r * R.rageShake * 0.6;
+          if ((rageHop -= dt) <= 0) {
+            if (hopT < 0) hopT = 0;
+            rageHop = R.rageHopEvery * (0.8 + 0.4 * Math.random());
+          }
+        } else if (rageT) {
+          rageT = 0;
+          rageHop = 0;
+          hopper.position.x = hopper.position.z = 0;
+        }
       }
       if (ball.type !== 'jekyll' && ball.type !== 'bomb' && dying < 0 && !!ball.poisoned !== poisonShown) {
         // Poisoned (the Poisoned Pen): tinted sickly green.

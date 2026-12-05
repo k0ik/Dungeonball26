@@ -893,6 +893,9 @@ export const CONFIG = {
     enemyHopHeight: 0.35, // tiles at the top of the hop
     enemyHopSeconds: 0.3,
     enemyHopSquash: 0.18, // how much it squashes (and stretches)
+    rageShake: 0.06, // an enraged Jekyll shakes this far (in ball radii)...
+    rageShakeHz: 9, // ...this fast...
+    rageHopEvery: 0.85, // ...and hops in place about this often (seconds)
     enemyHopRearm: 0.4, // seconds out of sight before spotting you again earns another hop (sight flicker at a corner doesn't)
     enemyOuchSeconds: 0.8, // an enemy hurt but not killed wears the ouch face (>.<) this long
     dangerHp: 1, // at this HP or less, a soft red glow pulses around the screen edge

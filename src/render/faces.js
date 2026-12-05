@@ -204,8 +204,9 @@ function bruteFace(g, angry, closed = false) {
         g.moveTo(outer, eyeY - 14);
         g.quadraticCurveTo(x, eyeY - 12, inner, eyeY - 4);
       } else {
-        g.moveTo(outer, eyeY - 9);
-        g.quadraticCurveTo(x + side * 2, eyeY - 14, inner, eyeY - 21);
+        // (Short, so its raised inner end stays clear of the helmet's stud.)
+        g.moveTo(x + side * 11, eyeY - 9);
+        g.quadraticCurveTo(x + side * 2, eyeY - 12, x - side * 7, eyeY - 17);
       }
     };
     g.save();

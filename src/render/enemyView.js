@@ -252,8 +252,7 @@ export function createEnemyView(ball) {
     group.add(fist);
     fists.push({ mesh: fist, side: 1, cfg: CONFIG.render.goblin });
     // Tiny pointy ears, on the face's pivot so they roll and turn with the face.
-    // ...and a pointy nose in the middle of it.
-    if (cap) cap.pivot.add(goblinEars(r, color), goblinNose(r, color));
+    if (cap) cap.pivot.add(goblinEars(r, color));
   }
   // A Brute (your mockup): a steel helmet with a red plume (upright, wobbling,
   // flying off at 1 HP like the hats), a snout (and painted teeth) on its face, two
@@ -889,34 +888,6 @@ function goblinEars(r, color) {
     ears.add(ear);
   }
   return ears;
-}
-
-/**
- * A goblin's nose: a big hooked cone, almost level with the eyes, sticking
- * out of the face (the pivot's +z) and curling down at its tip, in
- * a shade darker than its skin so it stands off the face, outlined.
- */
-function goblinNose(r, color) {
-  const G = CONFIG.render.goblin;
-  const len = r * G.noseLength;
-  const geo = new THREE.ConeGeometry(r * G.noseWidth, len, 12, 6).translate(0, len / 2, 0).rotateX(Math.PI / 2); // base at the origin, tip along +z
-  // Hooked: the further out, the more it curls down.
-  const pos = geo.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const t = Math.max(0, pos.getZ(i) / len);
-    pos.setY(i, pos.getY(i) - G.noseHook * len * t * t);
-  }
-  geo.computeVertexNormals();
-  const nose = new THREE.Group();
-  const flesh = new THREE.Mesh(geo, clearOccluder(toonMaterial(new THREE.Color(color).multiplyScalar(0.82))));
-  const hull = new THREE.Mesh(geo, outlineHullMaterial);
-  hull.scale.set(1.22, 1.22, 1.1);
-  hull.position.z = -len * 0.05;
-  nose.add(hull, flesh);
-  // Set into the face, just below the eyes, tipped down a little.
-  nose.position.set(0, -r * G.noseDown, r * 0.86);
-  nose.rotation.x = G.noseDip;
-  return nose;
 }
 
 /** A goblin's fist: a round mitten with a thumb, floating at its side. */

@@ -336,6 +336,13 @@ export function createShopView(container) {
         tag.setAttribute('aria-label', tag.title);
         tag.disabled = s.useless || s.poor;
         tag.addEventListener('click', () => actions.buy(i));
+        // Can't buy it: say why, right under the tag (a tooltip alone never shows on a phone).
+        if (s.why) {
+          const note = document.createElement('small');
+          note.className = 'sh-why';
+          note.textContent = s.why;
+          tag.append(note);
+        }
       }
       tagsEl.append(tag);
     });

@@ -1418,7 +1418,7 @@ export function createGame(container, levels, startIndex = 0) {
     const text = (it) =>
       it.heal ? `+${heal(it)} HP` : it.id === 'sword' ? `+${CONFIG.loot.swordAtk} ATK for your next shot.` : it.text;
     const useless = (it) => (it.heal ? hero.hp >= hero.maxHp : it.id === 'shield' ? hero.shield : it.id === 'sword' ? !!hero.sword : false);
-    const why = (it) => (useless(it) ? (it.heal ? 'you are at full health' : 'you already have one') : state.gold < it.price ? 'not enough gold' : '');
+    const why = (it) => (useless(it) ? (it.heal ? 'Full health' : 'Already held') : state.gold < it.price ? 'Not enough gold' : '');
     // The stall's places (peddler.slots), each sold once this visit.
     const slots = CONFIG.peddler.slots.map((id) => ({ it: CONFIG.peddler.items.find((x) => x.id === id), sold: false }));
     const KIND = { smallHealth: 'potion', shield: 'shield', sword: 'sword' };

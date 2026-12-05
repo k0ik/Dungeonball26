@@ -2124,6 +2124,19 @@ body {
   transform: translateY(-2px);
   filter: brightness(1.08);
 }
+.sh-why {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 6px);
+  translate: -50% 0;
+  white-space: nowrap;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(10, 10, 12, 0.85);
+  color: #f2f0ea;
+  font: 700 12px/1.2 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  filter: none;
+}
 .sh-tag.off {
   filter: grayscale(0.85) brightness(0.65);
   cursor: not-allowed;

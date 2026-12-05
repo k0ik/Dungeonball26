@@ -817,7 +817,8 @@ export const CONFIG = {
       studColor: 0xd9b46a, // the stud and rivets: brass
       plumeColor: 0xc4402c, // red feathers
       helmetSize: 1.08, // the dome's radius, in ball radii
-      helmetForward: -0.65, // radians tipped back, so the face shows under the rim
+      helmetForward: -0.65,
+      helmetLift: 0.1, // in ball radii: raised a titch, clear of the fur // radians tipped back, so the face shows under the rim
       plumeLength: 1.1, // feathers, in ball radii
       tuskColor: 0xf1e6c8, // ivory
       tuskLength: 0.34,
@@ -829,6 +830,7 @@ export const CONFIG = {
       tuftLength: 0.5, // in ball radii
       tuftWidth: 0.17,
       tuftLift: 0.22, // how far each lock's point lifts off the ball
+      tuftTop: 0.82, // no locks grow above this height on the ball (-1 bottom to 1 top): that's under the helmet
       tuftShadeMin: 0.62, // the tufts' shades of its brown, darkest...
       tuftShadeMax: 0.95, // ...to lightest
       faceClearDeg: 48, // degrees round the face's middle kept clear of tufts

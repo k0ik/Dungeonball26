@@ -843,7 +843,7 @@ function bruteHelmet(r) {
   const brass = clearOccluder(toonMaterial(B.studColor));
   const plumeMat = clearOccluder(toonMaterial(B.plumeColor));
   const hat = new THREE.Group();
-  hat.position.y = r;
+  hat.position.y = r * (1 + B.helmetLift); // raised a little, so no lock of fur pokes through the dome
   hat.rotation.x = B.helmetForward;
   const outlined = (geo, mat, parent, hullScale = 1.08) => {
     const m = new THREE.Mesh(geo, mat);
@@ -959,7 +959,7 @@ function furCoat(r, color) {
     const a = i * 2.39996;
     const p = new THREE.Vector3(Math.cos(a) * rad, y, Math.sin(a) * rad);
     if (p.z > faceClear) continue; // leave the face clear
-    if (p.y > 0.93) continue; // (the very top is under the helmet)
+    if (p.y > B.tuftTop) continue; // (the top is under the helmet)
     spots.push(p);
   }
   const tufts = new THREE.InstancedMesh(geo, clearOccluder(toonMaterial(0xffffff)), spots.length);

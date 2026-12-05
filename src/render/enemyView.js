@@ -142,6 +142,7 @@ export function createEnemyView(ball) {
   // A Jekyll left alone keeps its eyes closed (dozing, the calm face's blink); provoked, they open, angry.
   const brute = ball.type === 'brute';
   const jekyll = ball.type === 'jekyll';
+  let zzz = null; // a sleeping Jekyll's floating Z's
   // A Jekyll: asleep (snoring) until hit; woken it howls (><); attacking, its eyes glow yellow.
   const calm = goblin ? goblinCalmFace : brute ? bruteCalmFace : jekyll ? () => jekyllSleepFace() : calmFace;
   const angryLook = goblin ? goblinAngryFace : brute ? bruteAngryFace : jekyll ? () => (ball.jekyllAttack ? jekyllAttackFace() : jekyllWokenFace()) : angryFace;
@@ -235,6 +236,11 @@ export function createEnemyView(ball) {
     hat = nightcap(r);
     helmet = hat;
     group.add(hat);
+    // His bulbous nose, on the face's pivot (it rolls and turns with the face).
+    if (cap) cap.pivot.add(jekyllNose(r));
+    // "Z"s drifting up from him while he sleeps.
+    zzz = snoreZs(r);
+    group.add(zzz.object);
   }
   // A Sticky Icky wears a spiked steel-blue helmet, slimed (your mockup): upright, wobbling, off at 1 HP like the hats.
   if (ball.type === 'sticky') {
@@ -447,8 +453,9 @@ export function createEnemyView(ball) {
       rockHelmet(dt);
       if (ouchLeft > 0 && (ouchLeft -= dt) <= 0) showFace(angry ? angryLook() : calm());
       if (jekyll && face && ouchLeft <= 0 && dying < 0) {
+        zzz?.update(dt, !angry);
         if (!angry) {
-          // Asleep it snores: its smile opens to an "o" and closes again, slowly.
+          // Asleep it snores: its mouth opens to an "o" and closes again, slowly.
           const R = CONFIG.render;
           snoreT = (snoreT + dt) % R.snoreSeconds;
           showFace(jekyllSleepFace(snoreT < R.snoreSeconds * R.snoreOpen));
@@ -1065,6 +1072,66 @@ function nightcap(r) {
   hat.rotation.x = N.forward;
   hat.add(body);
   return hat;
+}
+
+/** A Jekyll's nose: a bulbous knob a shade darker than his skin, between the eyes and the moustache. */
+function jekyllNose(r) {
+  const geo = new THREE.SphereGeometry(r * 0.16, 14, 10);
+  const nose = new THREE.Group();
+  const hull = new THREE.Mesh(geo, outlineHullMaterial);
+  hull.scale.setScalar(1.14);
+  nose.add(hull, new THREE.Mesh(geo, clearOccluder(toonMaterial(CONFIG.enemy.types.jekyll.noseColor))));
+  nose.scale.set(1, 1.15, 0.8);
+  nose.position.set(0, -r * 0.08, r * 0.95);
+  return nose;
+}
+
+/**
+ * Z's drifting up from a sleeping Jekyll (your mockup): two blue letters,
+ * one big and one small, rising, swaying and fading in turn while he sleeps.
+ */
+let zTex = null;
+function snoreZs(r) {
+  if (!zTex) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d');
+    g.font = '900 54px system-ui, -apple-system, "Segoe UI", sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    g.lineWidth = 8;
+    g.strokeStyle = '#1b2433';
+    g.strokeText('Z', 32, 34);
+    g.fillStyle = '#7fb3e8';
+    g.fillText('Z', 32, 34);
+    zTex = new THREE.CanvasTexture(c);
+    zTex.colorSpace = THREE.SRGBColorSpace;
+  }
+  const object = new THREE.Group();
+  const zs = [0, 0.5].map((phase, i) => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: zTex, transparent: true, depthWrite: false }));
+    s.renderOrder = 15;
+    object.add(s);
+    return { s, phase, size: r * (i ? 0.45 : 0.62) };
+  });
+  let t = Math.random() * 3;
+  let shown = 1;
+  return {
+    object,
+    update(dt, asleep) {
+      t += dt;
+      shown += ((asleep ? 1 : 0) - shown) * Math.min(1, dt * 6);
+      object.visible = shown > 0.02;
+      const period = CONFIG.render.snoreSeconds * 1.2;
+      for (const z of zs) {
+        const u = ((t / period + z.phase) % 1 + 1) % 1; // 0 .. 1 up its rise
+        z.s.position.set(r * (0.5 + 0.25 * Math.sin(u * Math.PI * 2)) + r * 0.3 * u, r * (3.0 + 1.3 * u), -r * 0.2);
+        z.s.scale.setScalar(z.size * (0.6 + 0.6 * u));
+        z.s.material.opacity = shown * Math.min(1, u * 5) * (1 - u);
+      }
+    },
+  };
 }
 
 /** A Brute's snout, on its face's pivot (the face looks along +z). */

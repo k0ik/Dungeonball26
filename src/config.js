@@ -214,8 +214,9 @@ export const CONFIG = {
         // Passive until hurt; then enraged: on the next enemy move it lunges
         // at the nearest ball it can see (you or another enemy) and its hit
         // costs that ball 1 HP. Then it calms down until hurt again.
-        color: 0xe8b8a0, // calm: pale peach (it was sage green, too near the goblins)
-        enragedColor: 0xf09a86, // woken (enraged, howling): flushed...
+        color: 0xd99a6c, // calm: a ruddy tan, an old gentleman's (it was pale peach, then sage green)
+        noseColor: 0xc27a52, // his bulbous nose, a shade darker
+        enragedColor: 0xe27a52, // woken (enraged, bellowing): flushed...
         attackColor: 0xd8341f, // attacking: red, glowing...
         attackGlow: 0.55, // ...this strongly (its body's emissive), flickering, with a strong red light pool
         attackPool: 4.5, // the red light under it while it attacks (lighting)
@@ -816,9 +817,9 @@ export const CONFIG = {
     // A Jekyll's nightcap (your mockup): lavender, flopping over to one side,
     // a paler rolled cuff and a gold tassel at its tip.
     nightcap: {
-      color: 0xc9b3d6, // lavender
-      cuffColor: 0xe9dcef,
-      tasselColor: 0xd9b46a,
+      color: 0x9f6fd0, // purple (your mockup)
+      cuffColor: 0xf3dfe6, // a pinkish cream cuff
+      tasselColor: 0xe8b42a, // gold
       size: 1.05, // the rim's radius, in ball radii
       height: 2.0, // the cone's height before it flops, in ball radii
       flop: 0.6, // how far the tip flops over sideways (share of the height)

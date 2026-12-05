@@ -261,114 +261,180 @@ function bruteFace(g, angry, closed = false) {
   }
 }
 /**
- * A Jekyll's faces (your mockups), each with rosy cheeks and a curl of
- * brown hair on its forehead:
- *  - asleep: eyes shut, one lash at each eye's outer corner, a contented
- *    smile; snoring, the smile opens to a small "o" now and then;
- *  - woken (enraged, hopping and shaking): eyes squeezed shut, >< , mouth
- *    wide open in a howl;
- *  - attacking: glowing yellow eyes under angry brows, mouth open.
+ * A Jekyll's faces (your mockups): a grumpy old gentleman in a nightcap,
+ * with a big brown handlebar moustache, forehead wrinkles and heavy brows
+ * (his nose is 3D, on the face's pivot):
+ *  - asleep: brows drooping, eyes shut with bags under them, a small mouth
+ *    under the moustache that opens to an "o" as he snores;
+ *  - woken (enraged, hopping and shaking): brows slammed down, eyes squeezed
+ *    shut, mouth open in a bellow;
+ *  - attacking: glowing yellow eyes under the brows, teeth gritted.
  */
-function jekyllBase(g) {
-  // Rosy cheeks.
+const JK_INK = '#2a160c';
+function jekyllMoustache(g) {
   g.save();
-  g.fillStyle = 'rgba(232, 108, 108, 0.45)';
-  for (const x of [30, 98]) {
+  g.fillStyle = '#7a4a26';
+  g.strokeStyle = JK_INK;
+  g.lineWidth = 3;
+  for (const side of [-1, 1]) {
+    const s = side;
     g.beginPath();
-    g.ellipse(x, 80, 11, 8, 0, 0, Math.PI * 2);
+    g.moveTo(64, 74);
+    g.bezierCurveTo(64 + s * 12, 70, 64 + s * 26, 72, 64 + s * 36, 82);
+    g.bezierCurveTo(64 + s * 42, 88, 64 + s * 50, 84, 64 + s * 50, 76); // the curl, up at its tip
+    g.bezierCurveTo(64 + s * 54, 84, 64 + s * 46, 96, 64 + s * 32, 92);
+    g.bezierCurveTo(64 + s * 22, 90, 64 + s * 10, 88, 64, 86);
+    g.closePath();
     g.fill();
+    g.stroke();
+    // A few hair strokes.
+    g.lineWidth = 1.6;
+    for (const t of [0.3, 0.55, 0.8]) {
+      g.beginPath();
+      g.moveTo(64 + s * 36 * t, 76 + t * 4);
+      g.lineTo(64 + s * 36 * t + s * 6, 86 + t * 2);
+      g.stroke();
+    }
+    g.lineWidth = 3;
   }
-  // The curl of hair: a brown spiral on the forehead.
-  g.strokeStyle = '#7a4a2a';
-  g.lineWidth = 4.5;
-  g.beginPath();
-  for (let a = 0; a <= Math.PI * 3.2; a += 0.15) {
-    const rr = 2 + a * 1.9;
-    const x = 64 + Math.cos(a + Math.PI) * rr;
-    const y = 22 + Math.sin(a + Math.PI) * rr * 0.85;
-    if (a === 0) g.moveTo(x, y);
-    else g.lineTo(x, y);
-  }
-  g.stroke();
   g.restore();
 }
-function jekyllMouthOpen(g, w, h) {
-  g.beginPath();
-  g.ellipse(64, 94, w, h, 0, 0, Math.PI * 2);
-  g.fill();
+function jekyllWrinkles(g, angry) {
   g.save();
-  g.fillStyle = '#b5474f'; // its tongue, inside
-  g.beginPath();
-  g.ellipse(64, 94 + h * 0.45, w * 0.6, h * 0.35, 0, 0, Math.PI * 2);
-  g.fill();
+  g.strokeStyle = 'rgba(60, 28, 12, 0.55)';
+  g.lineWidth = 2.2;
+  for (const dy of [0, 6]) {
+    g.beginPath();
+    g.moveTo(46, 24 + dy);
+    g.quadraticCurveTo(64, angry ? 30 + dy : 20 + dy, 82, 24 + dy);
+    g.stroke();
+  }
+  if (angry) {
+    // A furrow between the brows.
+    g.beginPath();
+    g.moveTo(61, 36);
+    g.lineTo(62, 44);
+    g.moveTo(67, 36);
+    g.lineTo(66, 44);
+    g.stroke();
+  }
+  g.restore();
+}
+function jekyllBrows(g, angry) {
+  g.save();
+  g.fillStyle = '#6a3e1e';
+  g.strokeStyle = JK_INK;
+  g.lineWidth = 2;
+  for (const [x, side] of [[44, -1], [84, 1]]) {
+    const inner = x - side * 13;
+    const outer = x + side * 13;
+    g.beginPath();
+    if (angry) {
+      g.moveTo(outer, 34);
+      g.lineTo(inner, 42);
+      g.lineTo(inner, 48);
+      g.lineTo(outer, 40);
+    } else {
+      // Drooping: inner end up, outer end down (tired, a little worried).
+      g.moveTo(inner, 32);
+      g.quadraticCurveTo(x, 30, outer, 38);
+      g.lineTo(outer, 43);
+      g.quadraticCurveTo(x, 36, inner, 38);
+    }
+    g.closePath();
+    g.fill();
+    g.stroke();
+  }
   g.restore();
 }
 export const jekyllSleepFace = (snore = false) =>
   faceTexture(snore ? 'jekyllSnore' : 'jekyllSleep', (g) => {
-    jekyllBase(g);
-    g.lineWidth = 5;
-    for (const [x, side] of [[44, -1], [84, 1]]) {
+    g.fillStyle = g.strokeStyle = JK_INK;
+    jekyllWrinkles(g, false);
+    jekyllBrows(g, false);
+    g.lineWidth = 4;
+    for (const x of [44, 84]) {
       g.beginPath();
-      g.arc(x, 52, 10, 0.15 * Math.PI, 0.85 * Math.PI); // a shut eye, curving down
+      g.arc(x, 50, 9, 0.12 * Math.PI, 0.88 * Math.PI); // shut, curving down
       g.stroke();
-      // One lash at its outer corner.
-      const ox = x + side * 10 * Math.cos(0.15 * Math.PI);
-      g.lineWidth = 3.5;
+      g.save();
+      g.lineWidth = 2;
+      g.strokeStyle = 'rgba(60, 28, 12, 0.5)';
       g.beginPath();
-      g.moveTo(ox, 52 + 10 * Math.sin(0.15 * Math.PI));
-      g.lineTo(ox + side * 7, 52 + 2);
+      g.arc(x, 55, 8, 0.25 * Math.PI, 0.75 * Math.PI); // a bag under it
       g.stroke();
-      g.lineWidth = 5;
+      g.restore();
     }
-    if (snore) {
-      g.beginPath();
-      g.ellipse(64, 92, 6, 7.5, 0, 0, Math.PI * 2);
-      g.fill();
-    } else {
-      g.beginPath();
-      g.arc(64, 82, 13, 0.2 * Math.PI, 0.8 * Math.PI); // a contented smile
-      g.stroke();
-    }
+    jekyllMoustache(g);
+    g.fillStyle = JK_INK;
+    g.beginPath();
+    if (snore) g.ellipse(64, 99, 5, 6, 0, 0, Math.PI * 2);
+    else g.ellipse(64, 98, 5, 2.5, 0, 0, Math.PI * 2);
+    g.fill();
   });
 export const jekyllWokenFace = () =>
   faceTexture('jekyllWoken', (g) => {
-    jekyllBase(g);
-    g.lineWidth = 6;
+    g.fillStyle = g.strokeStyle = JK_INK;
+    jekyllWrinkles(g, true);
+    jekyllBrows(g, true);
+    g.lineWidth = 5;
     for (const [x, side] of [[44, -1], [84, 1]]) {
       // > and <: squeezed shut.
       g.beginPath();
-      g.moveTo(x + side * 10, 44);
-      g.lineTo(x - side * 6, 53);
-      g.lineTo(x + side * 10, 62);
+      g.moveTo(x + side * 9, 46);
+      g.lineTo(x - side * 5, 52);
+      g.lineTo(x + side * 9, 58);
       g.stroke();
     }
-    jekyllMouthOpen(g, 14, 15);
+    // A bellow: mouth wide open under the moustache, top teeth showing.
+    g.beginPath();
+    g.ellipse(64, 99, 13, 12, 0, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#b5474f';
+    g.beginPath();
+    g.ellipse(64, 105, 8, 5, 0, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#f2ead8';
+    g.fillRect(56, 88, 16, 5);
+    jekyllMoustache(g);
   });
 export const jekyllAttackFace = () =>
   faceTexture('jekyllAttack', (g) => {
-    jekyllBase(g);
+    g.fillStyle = g.strokeStyle = JK_INK;
+    jekyllWrinkles(g, true);
     for (const [x, side] of [[44, -1], [84, 1]]) {
-      // Glowing yellow eyes, slanted, outlined...
+      // Glowing yellow eyes...
       g.save();
       g.fillStyle = '#ffe14a';
       g.shadowColor = '#ffb020';
-      g.shadowBlur = 8;
+      g.shadowBlur = 10;
       g.beginPath();
-      g.ellipse(x, 56, 10, 7, side * -0.35, 0, Math.PI * 2);
+      g.ellipse(x, 52, 9, 7, side * -0.3, 0, Math.PI * 2);
       g.fill();
       g.restore();
-      g.lineWidth = 3;
+      g.lineWidth = 2.5;
       g.beginPath();
-      g.ellipse(x, 56, 10, 7, side * -0.35, 0, Math.PI * 2);
-      g.stroke();
-      // ...under hard brows.
-      g.lineWidth = 7;
-      g.beginPath();
-      g.moveTo(x + side * 13, 40);
-      g.lineTo(x - side * 11, 50);
+      g.ellipse(x, 52, 9, 7, side * -0.3, 0, Math.PI * 2);
       g.stroke();
     }
-    jekyllMouthOpen(g, 10, 11);
+    jekyllBrows(g, true); // ...under the brows, cutting across their tops
+    // Gritted teeth: a white bar with dividing lines, under the moustache.
+    g.fillStyle = '#f2ead8';
+    g.lineWidth = 2.5;
+    g.beginPath();
+    g.rect(46, 90, 36, 13);
+    g.fill();
+    g.stroke();
+    g.beginPath();
+    g.moveTo(46, 96.5);
+    g.lineTo(82, 96.5);
+    for (const x of [53, 59, 64, 69, 75]) {
+      g.moveTo(x, 90);
+      g.lineTo(x, 103);
+    }
+    g.lineWidth = 1.5;
+    g.stroke();
+    jekyllMoustache(g);
   });
 
 /** A Brute unaware of you. */

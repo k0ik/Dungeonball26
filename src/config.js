@@ -821,7 +821,8 @@ export const CONFIG = {
       helmetLift: 0.1, // in ball radii: raised a titch, clear of the fur // radians tipped back, so the face shows under the rim
       plumeLength: 1.1, // feathers, in ball radii
       tuskColor: 0xf1e6c8, // ivory
-      tuskLength: 0.34,
+      tuskLength: 0.3,
+      toothWidth: 0.17, // its two teeth: wide and square-topped
       fistSize: 0.42, // its fists, in ball radii (a goblin's is 0.4 of a smaller ball)
       fistOut: 1.12, // where they float: this many radii out to each side...
       fistUp: 0.45, // ...up...

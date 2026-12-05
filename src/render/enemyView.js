@@ -912,24 +912,25 @@ function bruteSnout(r, color) {
     n.position.set(side * r * 0.09, -r * 0.1, r * 1.07);
     g.add(n);
   }
-  // Tusks: curved cones up from the lower jaw, either side of the frown.
+  // Teeth: two wide, square-topped blocks up from the lower jaw, either side
+  // of the frown (they were pointed, curved tusks), a little narrower at the top.
   const len = r * B.tuskLength;
-  const tuskGeo = new THREE.ConeGeometry(r * 0.075, len, 8, 4).translate(0, len / 2, 0);
+  const tuskGeo = new THREE.BoxGeometry(r * B.toothWidth, len, r * B.toothWidth * 0.6, 1, 2, 1).translate(0, len / 2, 0);
   const pos = tuskGeo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const t = Math.max(0, pos.getY(i) / len);
-    pos.setZ(i, pos.getZ(i) + 0.35 * len * t * t); // curving forward at the tip
+    pos.setX(i, pos.getX(i) * (1 - 0.18 * t)); // tapering a little
   }
   tuskGeo.computeVertexNormals();
   for (const side of [-1, 1]) {
     const tusk = new THREE.Group();
     const m = new THREE.Mesh(tuskGeo, ivory);
     const h = new THREE.Mesh(tuskGeo, outlineHullMaterial);
-    h.scale.set(1.3, 1.08, 1.3);
-    h.position.y = -len * 0.04;
+    h.scale.set(1.22, 1.1, 1.3);
+    h.position.y = -len * 0.05;
     tusk.add(h, m);
-    tusk.position.set(side * r * 0.36, -r * 0.42, r * 0.86);
-    tusk.rotation.set(-0.25, 0, -side * 0.3);
+    tusk.position.set(side * r * 0.34, -r * 0.42, r * 0.86);
+    tusk.rotation.set(-0.3, 0, -side * 0.15);
     g.add(tusk);
   }
   return g;

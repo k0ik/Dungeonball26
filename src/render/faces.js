@@ -40,6 +40,7 @@ export function blinkOf(tex) {
   if (!name) return null;
   if (name in blinkCache) return blinkCache[name];
   if (name === 'goblinCalm' || name === 'goblinAngry') return (blinkCache[name] = faceTexture(`${name}Blink`, (g) => goblinFace(g, name === 'goblinAngry', true)));
+  if (name === 'beachCoolL' || name === 'beachCoolR') return (blinkCache[name] = faceTexture(`${name}Blink`, (g) => beachCool(g, name === 'beachCoolR' ? 1 : -1, true)));
   if (name === 'tarantulaCalm' || name === 'tarantulaAngry') return (blinkCache[name] = faceTexture(`${name}Blink`, (g) => tarantulaFace(g, name === 'tarantulaAngry', true)));
   if (name === 'bruteCalm' || name === 'bruteAngry') return (blinkCache[name] = faceTexture(`${name}Blink`, (g) => bruteFace(g, name === 'bruteAngry', true)));
   const eyes = EYES[name];
@@ -533,6 +534,156 @@ function tarantulaFace(g, angry, closed = false) {
     }
   }
 }
+// A Rubber's faces (your beach ball sheet): cool, excited, hurt.
+const BEACH_INK = '#1c1420';
+const BEACH_BLUSH = '#f27aa0';
+/** Three short slanted pink strokes on a cheek. */
+function blushMarks(g, x, y, n = 3) {
+  g.strokeStyle = BEACH_BLUSH;
+  g.lineWidth = 3;
+  for (let i = 0; i < n; i++) {
+    g.beginPath();
+    g.moveTo(x - 6 + i * 6, y + 4);
+    g.lineTo(x - 3 + i * 6, y - 4);
+    g.stroke();
+  }
+}
+/**
+ * Idle, cool: half-lidded eyes glancing to one side (`side` -1 left, 1
+ * right), one brow flat and one raised, a sideways smirk and a blush
+ * (the sheet's sparkle left out). Drawn for a glance right and mirrored for a glance left.
+ * `closed`: its blink.
+ */
+function beachCool(g, side, closed = false) {
+  if (side < 0) {
+    g.translate(128, 0);
+    g.scale(-1, 1);
+  }
+  g.strokeStyle = g.fillStyle = BEACH_INK;
+  g.lineWidth = 6;
+  // Brows: the left flat, tipped a little down to the middle; the right raised in an arch.
+  g.beginPath();
+  g.moveTo(26, 34);
+  g.lineTo(52, 39);
+  g.stroke();
+  g.beginPath();
+  g.moveTo(76, 40);
+  g.quadraticCurveTo(88, 26, 103, 33);
+  g.stroke();
+  for (const x of [41, 88]) {
+    if (closed) {
+      g.lineWidth = 5;
+      g.beginPath();
+      g.moveTo(x - 12, 53);
+      g.quadraticCurveTo(x, 58, x + 12, 53);
+      g.stroke();
+      continue;
+    }
+    // A heavy lid line, the pupil under it at the outer side.
+    g.beginPath();
+    g.ellipse(x + 5, 52, 8.5, 9.5, 0, 0, Math.PI);
+    g.fill();
+    g.lineWidth = 6;
+    g.beginPath();
+    g.moveTo(x - 15, 52);
+    g.lineTo(x + 14, 50);
+    g.stroke();
+  }
+  // A smirk, up at the right.
+  g.lineWidth = 6;
+  g.beginPath();
+  g.moveTo(48, 84);
+  g.quadraticCurveTo(70, 98, 92, 78);
+  g.stroke();
+  g.beginPath();
+  g.moveTo(90, 74);
+  g.lineTo(95, 80);
+  g.stroke();
+  blushMarks(g, 30, 72);
+}
+const beachCoolL = () => faceTexture('beachCoolL', (g) => beachCool(g, -1));
+const beachCoolR = () => faceTexture('beachCoolR', (g) => beachCool(g, 1));
+/** Idle: cool, glancing to `side` (-1 left, 1 right). */
+export const beachCoolFace = (side) => (side < 0 ? beachCoolL() : beachCoolR());
+/** Aware of you, and attacking: thrilled: happy ^ ^ eyes, a big open grin, rosy cheeks. */
+export const beachExcitedFace = () =>
+  faceTexture('beachExcited', (g) => {
+    g.strokeStyle = BEACH_INK;
+    g.lineWidth = 7;
+    for (const x of [40, 88]) {
+      g.beginPath();
+      g.moveTo(x - 13, 50);
+      g.quadraticCurveTo(x, 30, x + 13, 50);
+      g.stroke();
+    }
+    // Rosy cheeks: a soft pink oval with blush strokes.
+    for (const x of [24, 104]) {
+      g.fillStyle = 'rgba(242, 122, 160, 0.55)';
+      g.beginPath();
+      g.ellipse(x, 66, 11, 7, 0, 0, Math.PI * 2);
+      g.fill();
+      blushMarks(g, x, 66);
+    }
+    // The grin: a wide open D, dark inside, a pink tongue.
+    g.beginPath();
+    g.moveTo(42, 68);
+    g.lineTo(86, 68);
+    g.quadraticCurveTo(86, 108, 64, 108);
+    g.quadraticCurveTo(42, 108, 42, 68);
+    g.closePath();
+    g.fillStyle = '#6b1d2c';
+    g.fill();
+    g.save();
+    g.clip();
+    g.fillStyle = '#f0708a';
+    g.beginPath();
+    g.ellipse(64, 108, 18, 14, 0, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+    g.strokeStyle = BEACH_INK;
+    g.lineWidth = 6;
+    g.stroke();
+  });
+/** Hurt: eyes squeezed shut (> <), teeth gritted and a blush of strain (the sheet's sweat drops left out). */
+export const beachHurtFace = () =>
+  faceTexture('beachHurt', (g) => {
+    g.strokeStyle = BEACH_INK;
+    g.lineWidth = 8;
+    g.beginPath();
+    g.moveTo(26, 36);
+    g.lineTo(50, 48);
+    g.lineTo(26, 58);
+    g.moveTo(102, 36);
+    g.lineTo(78, 48);
+    g.lineTo(102, 58);
+    g.stroke();
+    // Gritted teeth: a white rounded box, outlined, with its teeth marked.
+    g.beginPath();
+    g.roundRect(38, 72, 52, 26, 10);
+    g.fillStyle = '#f6f1ee';
+    g.fill();
+    g.lineWidth = 6;
+    g.stroke();
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(41, 85);
+    g.lineTo(87, 85);
+    for (const x of [51, 64, 77]) {
+      g.moveTo(x, 74);
+      g.lineTo(x, 96);
+    }
+    g.stroke();
+    g.strokeStyle = BEACH_INK;
+    g.lineWidth = 3;
+    for (const [x, d] of [[22, -1], [106, 1]]) {
+      g.beginPath();
+      for (let i = 0; i < 3; i++) {
+        g.moveTo(x + d * i * 2, 70 + i * 5);
+        g.lineTo(x + d * (i * 2 + 6), 68 + i * 5);
+      }
+      g.stroke();
+    }
+  });
 export const tarantulaCalmFace = () => faceTexture('tarantulaCalm', (g) => tarantulaFace(g, false));
 export const tarantulaAngryFace = () => faceTexture('tarantulaAngry', (g) => tarantulaFace(g, true));
 export const bruteCalmFace = () => faceTexture('bruteCalm', (g) => bruteFace(g, false));

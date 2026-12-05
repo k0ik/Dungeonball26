@@ -8,7 +8,7 @@ import { CONFIG } from '../config.js';
 import { toonMaterial, outlineHullMaterial, clearOccluder } from './materials.js';
 import { createBreather } from './breathe.js';
 import { createBlinker } from './blink.js';
-import { calmFace, angryFace, goblinCalmFace, goblinAngryFace, bruteCalmFace, bruteAngryFace, tarantulaCalmFace, tarantulaAngryFace, jekyllSleepFace, jekyllWokenFace, jekyllAttackFace, ouchFace, deadFace, faceCap, faceRoller, blinkOf } from './faces.js';
+import { calmFace, angryFace, goblinCalmFace, goblinAngryFace, bruteCalmFace, bruteAngryFace, tarantulaCalmFace, tarantulaAngryFace, beachCoolFace, beachExcitedFace, beachHurtFace, jekyllSleepFace, jekyllWokenFace, jekyllAttackFace, ouchFace, deadFace, faceCap, faceRoller, blinkOf } from './faces.js';
 
 const shadowMaterial = new THREE.MeshBasicMaterial({
   color: CONFIG.colors.shadow,
@@ -186,8 +186,10 @@ export function createEnemyView(ball) {
   const spider = ball.type === 'tarantula';
   let zzz = null; // a sleeping Jekyll's floating Z's
   // A Jekyll: asleep (snoring) until hit; woken it howls (><); attacking, its eyes glow yellow.
-  const calm = goblin ? goblinCalmFace : brute ? bruteCalmFace : spider ? tarantulaCalmFace : jekyll ? () => jekyllSleepFace() : calmFace;
-  const angryLook = goblin ? goblinAngryFace : brute ? bruteAngryFace : spider ? tarantulaAngryFace : jekyll ? () => (ball.jekyllAttack ? jekyllAttackFace() : jekyllWokenFace()) : angryFace;
+  // A Rubber (your beach ball sheet): cool when idle, glancing the way it looks; thrilled to see you (and to attack).
+  let glance = 1;
+  const calm = beach ? () => beachCoolFace(glance) : goblin ? goblinCalmFace : brute ? bruteCalmFace : spider ? tarantulaCalmFace : jekyll ? () => jekyllSleepFace() : calmFace;
+  const angryLook = beach ? beachExcitedFace : goblin ? goblinAngryFace : brute ? bruteAngryFace : spider ? tarantulaAngryFace : jekyll ? () => (ball.jekyllAttack ? jekyllAttackFace() : jekyllWokenFace()) : angryFace;
   const cap = ball.type === 'bomb' || ball.type === 'gold' ? null : faceCap(calm(), r);
   const face = cap?.face ?? null;
   const patterned = ball.type === 'brute' || ball.type === 'golem';
@@ -523,6 +525,15 @@ export function createEnemyView(ball) {
       if (face && dying < 0) setMap(blink(faceTex, dt));
       rockHelmet(dt);
       if (ouchLeft > 0 && (ouchLeft -= dt) <= 0) showFace(angry ? angryLook() : calm());
+      // A beach ball at ease glances about coolly: its eyes follow its look, left or right.
+      if (beach && face && !angry && ouchLeft <= 0 && dying < 0) {
+        const L = ball.look;
+        const lx = L && L.amount > 0.15 ? (L.sx ?? L.x) : 0;
+        if (Math.abs(lx) > 0.2 && Math.sign(lx) !== glance) {
+          glance = Math.sign(lx);
+          showFace(calm());
+        }
+      }
       if (jekyll && face && ouchLeft <= 0 && dying < 0) {
         zzz?.update(dt, !angry);
         if (!angry) {
@@ -673,7 +684,7 @@ export function createEnemyView(ball) {
       if (!face) return;
       ouchLeft = seconds;
       ouchFrom = from;
-      showFace(ouchFace());
+      showFace(beach ? beachHurtFace() : ouchFace());
     },
     /** Spotted you: hop once in place. */
     hop() {

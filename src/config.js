@@ -1086,8 +1086,8 @@ export const CONFIG = {
     explosive: 0xd01818,
     explosiveTop: 0xd84a40, // the red barrel's lid (under its X planks)
     barrelIron: 0x4a4a4e, // barrel hoops and nails
-    chest: 0x7c4a28, // oak, a shade darker than the barrels
-    chestIron: 0x3c3e43, // its straps, corners and lid rim
+    chest: 0xb5502a, // rust-orange planks (your mockup; it was a darker oak)
+    chestIron: 0xb9b3b0, // pale steel: its straps, corner brackets, rivets and hinges
     chestGold: 0xffd84a, // the lock plate, and the glow while it's closed
     explosion: 0xff9a2a,
     coin: 0xffc24a,

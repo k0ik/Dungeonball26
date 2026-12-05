@@ -260,6 +260,10 @@ export const CONFIG = {
     // that ends closest to you by walking distance (turns.js seekerMove).
     huntTries: 8,
     testType: 'random',
+    // Testing aid: every goblin (a basic enemy, a digit in the map) on every
+    // level becomes this type, at its level. 'tarantula' while the first
+    // spider is tried out; null for goblins again.
+    goblinsAs: 'tarantula',
     testLevels: ['enemytester01'],
     // Testing aid for tool balls: on the test levels, every other enemy
     // becomes this tool ball instead (so there are still enemies to roll it).

@@ -313,6 +313,27 @@ test('Jekyll: a hit enrages it; on the enemy move its hit costs another enemy 1 
   assert.equal(other.hp, other.maxHp - 1, 'one attack per move');
 });
 
+test('Jekyll: a sleeping one struck by an enemy on the enemy turn wakes, even when the blow does no damage', () => {
+  const ctx = setup([]);
+  const { world, hero, combat } = ctx;
+  const a = createEnemy({ x: 6, z: 4.5, level: 2, id: 'a', type: 'jekyll' });
+  const b = createEnemy({ x: 7, z: 4.5, level: 2, id: 'b', type: 'jekyll' });
+  const c = createEnemy({ x: 8, z: 4.5, level: 2, id: 'c', type: 'jekyll' });
+  world.balls.push(a, b, c);
+  world.time = 1;
+  combat.beginEnemyTurn([a]);
+  // a's attack lands on b (it's hurt, and wakes)...
+  world.events.push({ type: 'ball', a, b, speed: 6, nx: 1, nz: 0 });
+  combat.resolve(world, hero);
+  world.events.length = 0;
+  assert.ok(b.enraged, 'the one it attacked wakes');
+  // ...then a, spent, bumps into c: no damage, but c wakes too.
+  world.events.push({ type: 'ball', a, b: c, speed: 4, nx: 1, nz: 0 });
+  combat.resolve(world, hero);
+  assert.equal(c.hp, c.maxHp, 'no second attack');
+  assert.ok(c.enraged, 'struck all the same: awake');
+});
+
 test('strike: damage from outside a collision (Bug Zapper, Rogue\'s Dagger) counts as a combo and kills leave the board', async () => {
   const { createCombat, createEnemy } = await import('../src/combat.js');
   const { createWorld } = await import('../src/physics.js');

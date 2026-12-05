@@ -287,6 +287,15 @@ export function createCombat() {
         }
       }
       if (actors) {
+        // A sleeping Jekyll struck by an enemy ball on the enemy turn wakes,
+        // as if hit: enraged, it attacks on the next enemy move (whether or
+        // not the blow hurt it: an attacker already spent still wakes it).
+        for (const ev of world.events) {
+          if (ev.type !== 'ball' || ev.speed < E.hitMinSpeed) continue;
+          for (const [j, other] of [[ev.a, ev.b], [ev.b, ev.a]]) {
+            if (j.type === 'jekyll' && !j.enraged && j.hp > 0 && !actors.has(j) && other.kind === 'enemy') j.enraged = true;
+          }
+        }
         for (const ev of world.events) {
           if (ev.type !== 'ball' || ev.speed < E.hitMinSpeed) continue;
           // An enraged Jekyll can attack another enemy: its hit costs it 1 HP.

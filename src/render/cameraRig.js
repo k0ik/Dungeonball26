@@ -217,6 +217,7 @@ export function createCameraRig() {
     },
     /** Slide the view by (dx, dz) on the ground (a map drag), kept inside the level. */
     panBy(dx, dz) {
+      trip = null;
       Object.assign(goal, { x: target.x + dx, z: target.z + dz, width: viewWidth });
       clampGoal();
       target.x = goal.x;
@@ -225,6 +226,7 @@ export function createCameraRig() {
     },
     /** Jump straight to a ground point at the resting zoom. */
     snapTo(x, z) {
+      trip = null;
       Object.assign(goal, { x, z, width: K.baseViewWidth });
       clampGoal();
       target.x = goal.x;
@@ -305,6 +307,10 @@ export function createCameraRig() {
     },
     /** Start an aim drag: remember where `ball` sits on screen right now. */
     beginAim(ball) {
+      // Aiming takes the view from wherever it is: any trip still under way
+      // ends here. (Left pending, it sat frozen through the shot and then
+      // resumed from where it had started: the view jumped, then eased back.)
+      trip = null;
       const ax = axes(yaw);
       const squash = Math.sin(elevation);
       const b = toScreen(ball, ax, squash); // the ground point under the ball, where the ring is drawn

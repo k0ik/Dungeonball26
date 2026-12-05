@@ -389,7 +389,8 @@ export function createEnemyView(ball) {
       if (patterned && cap) body.quaternion.copy(cap.pivot.quaternion);
       // Down to its last HP: the helmet is knocked off, so you can tell at a
       // glance it goes down to one more hit.
-      if (helmet && helmet !== hat && !helmetFly && ball.hp <= 1 && ball.hp > 0 && dying < 0) popHelmet();
+      // (a goblin's hat and an Ice ball's ushanka too: losing it says one more hit finishes it)
+      if (helmet && !helmetFly && ball.hp <= 1 && ball.hp > 0 && dying < 0) popHelmet();
       if (hat && !helmetFly && helmet === hat) wobbleHat(dt);
       if (fist && dying < 0) moveFist(dt);
       if (dying < 0) breathe(breath, dt, Math.hypot(ball.vx, ball.vz), angry);

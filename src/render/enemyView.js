@@ -8,7 +8,7 @@ import { CONFIG } from '../config.js';
 import { toonMaterial, outlineHullMaterial, clearOccluder } from './materials.js';
 import { createBreather } from './breathe.js';
 import { createBlinker } from './blink.js';
-import { calmFace, angryFace, goblinCalmFace, goblinAngryFace, bruteCalmFace, bruteAngryFace, snoreFace, ouchFace, deadFace, faceCap, faceRoller, blinkOf } from './faces.js';
+import { calmFace, angryFace, goblinCalmFace, goblinAngryFace, bruteCalmFace, bruteAngryFace, jekyllSleepFace, jekyllWokenFace, jekyllAttackFace, ouchFace, deadFace, faceCap, faceRoller, blinkOf } from './faces.js';
 
 const shadowMaterial = new THREE.MeshBasicMaterial({
   color: CONFIG.colors.shadow,
@@ -141,8 +141,10 @@ export function createEnemyView(ball) {
   const goblin = !ball.type && !!CONFIG.render.goblin;
   // A Jekyll left alone keeps its eyes closed (dozing, the calm face's blink); provoked, they open, angry.
   const brute = ball.type === 'brute';
-  const calm = goblin ? goblinCalmFace : brute ? bruteCalmFace : ball.type === 'jekyll' ? () => blinkOf(calmFace()) : calmFace;
-  const angryLook = goblin ? goblinAngryFace : brute ? bruteAngryFace : angryFace;
+  const jekyll = ball.type === 'jekyll';
+  // A Jekyll: asleep (snoring) until hit; woken it howls (><); attacking, its eyes glow yellow.
+  const calm = goblin ? goblinCalmFace : brute ? bruteCalmFace : jekyll ? () => jekyllSleepFace() : calmFace;
+  const angryLook = goblin ? goblinAngryFace : brute ? bruteAngryFace : jekyll ? () => (ball.jekyllAttack ? jekyllAttackFace() : jekyllWokenFace()) : angryFace;
   const cap = ball.type === 'bomb' || ball.type === 'gold' ? null : faceCap(calm(), r);
   const face = cap?.face ?? null;
   const patterned = ball.type === 'brute' || ball.type === 'golem';
@@ -375,6 +377,7 @@ export function createEnemyView(ball) {
   let dying = -1;
   let hopT = -1; // seconds into a hop (spotting you), or -1
   let rageT = 0; // an enraged Jekyll's shaking clock
+  let glowT = 0;
   let snoreT = Math.random() * 3; // a dozing Jekyll's snore clock (each out of step)
   let rageHop = 0; // seconds to its next angry hop
   let falling = false;
@@ -443,11 +446,13 @@ export function createEnemyView(ball) {
       if (face && dying < 0) setMap(blink(faceTex, dt));
       rockHelmet(dt);
       if (ouchLeft > 0 && (ouchLeft -= dt) <= 0) showFace(angry ? angryLook() : calm());
-      // A dozing Jekyll snores: its mouth opens to an "o" and closes again, slowly.
-      if (ball.type === 'jekyll' && face && !angry && ouchLeft <= 0 && dying < 0) {
-        const R = CONFIG.render;
-        snoreT = (snoreT + dt) % R.snoreSeconds;
-        showFace(snoreT < R.snoreSeconds * R.snoreOpen ? snoreFace() : calm());
+      if (jekyll && face && ouchLeft <= 0 && dying < 0) {
+        if (!angry) {
+          // Asleep it snores: its smile opens to an "o" and closes again, slowly.
+          const R = CONFIG.render;
+          snoreT = (snoreT + dt) % R.snoreSeconds;
+          showFace(jekyllSleepFace(snoreT < R.snoreSeconds * R.snoreOpen));
+        } else showFace(angryLook()); // woken (><) or attacking (glowing eyes)
       }
       if (ball.type === 'gold' && dying < 0) {
         // It shrinks as it wears down (its physics radius shrinks with it).
@@ -491,10 +496,13 @@ export function createEnemyView(ball) {
         group.scale.y += (1 - 0.16 * s - group.scale.y) * k;
       }
       if (ball.type === 'jekyll' && dying < 0) {
-        // Enraged (or mid-attack): dark plum and swollen; calm: sage green.
+        // Woken: flushed and swollen; attacking: red, swollen and glowing; asleep: peach.
         const J = CONFIG.enemy.types.jekyll;
         const hyde = angry;
-        body.material.color.setHex(hyde ? J.enragedColor : color);
+        const attacking = hyde && ball.jekyllAttack;
+        body.material.color.setHex(attacking ? J.attackColor : hyde ? J.enragedColor : color);
+        glowT += dt;
+        body.material.emissive.setHex(J.attackColor).multiplyScalar(attacking ? J.attackGlow * (0.75 + 0.25 * Math.sin(glowT * 14)) : 0);
         const s = group.scale.x + ((hyde ? J.enragedScale : 1) - group.scale.x) * Math.min(1, dt * 10);
         group.scale.setScalar(s);
         // Enraged: it shakes with anger and keeps hopping in place.

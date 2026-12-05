@@ -121,7 +121,9 @@ export function createLighting(scene) {
       for (const b of balls) {
         if (b.kind !== 'enemy' || b.dead) continue;
         const type = b.type && CONFIG.enemy.types[b.type];
-        add(b.x, b.z, L.enemyPoolRadius, tmp.set(type?.color ?? CONFIG.colors.enemy), L.enemyPool);
+        // An attacking Jekyll throws a strong red light round it.
+        if (b.jekyllAttack) add(b.x, b.z, type.attackPoolRadius, tmp.set(type.attackColor), type.attackPool * (0.85 + 0.15 * Math.sin(clock * 14)));
+        else add(b.x, b.z, L.enemyPoolRadius, tmp.set(type?.color ?? CONFIG.colors.enemy), L.enemyPool);
       }
       // The exit can glow (exitPool), pulsing slowly, so you can spot it from afar.
       clock += dt;

@@ -2700,6 +2700,7 @@ export function createGame(container, levels, startIndex = 0) {
         // Once its attack connects (you or an enemy), it's spent and calm again.
         const lunging = lungers.has(enemy) && !combat.hasHitHero(enemy);
         const on = enemy.enraged || lunging;
+        enemy.jekyllAttack = lunging && !enemy.enraged && enemyMove; // its lunge: red, glowing, yellow-eyed
         enemy.watching = on ? (jekyllTarget(enemy) ?? null) : null;
         overlay.setAlert(enemy, on, lunging);
         enemyViews.get(enemy)?.setAngry(on);

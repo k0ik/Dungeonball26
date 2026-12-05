@@ -261,19 +261,114 @@ function bruteFace(g, angry, closed = false) {
   }
 }
 /**
- * A dozing Jekyll snoring: eyes shut (the calm face's blink) and its mouth a
- * small open "o" instead of the frown. It swaps between this and the closed
- * mouth as it breathes (enemyView).
+ * A Jekyll's faces (your mockups), each with rosy cheeks and a curl of
+ * brown hair on its forehead:
+ *  - asleep: eyes shut, one lash at each eye's outer corner, a contented
+ *    smile; snoring, the smile opens to a small "o" now and then;
+ *  - woken (enraged, hopping and shaking): eyes squeezed shut, >< , mouth
+ *    wide open in a howl;
+ *  - attacking: glowing yellow eyes under angry brows, mouth open.
  */
-export const snoreFace = () =>
-  faceTexture('snore', (g) => {
-    g.drawImage(blinkOf(calmFace()).image, 0, 0);
-    g.globalCompositeOperation = 'destination-out';
-    g.fillRect(28, 72, 72, 34); // the frown, gone
-    g.globalCompositeOperation = 'source-over';
+function jekyllBase(g) {
+  // Rosy cheeks.
+  g.save();
+  g.fillStyle = 'rgba(232, 108, 108, 0.45)';
+  for (const x of [30, 98]) {
     g.beginPath();
-    g.ellipse(64, 90, 7, 9, 0, 0, Math.PI * 2);
+    g.ellipse(x, 80, 11, 8, 0, 0, Math.PI * 2);
     g.fill();
+  }
+  // The curl of hair: a brown spiral on the forehead.
+  g.strokeStyle = '#7a4a2a';
+  g.lineWidth = 4.5;
+  g.beginPath();
+  for (let a = 0; a <= Math.PI * 3.2; a += 0.15) {
+    const rr = 2 + a * 1.9;
+    const x = 64 + Math.cos(a + Math.PI) * rr;
+    const y = 22 + Math.sin(a + Math.PI) * rr * 0.85;
+    if (a === 0) g.moveTo(x, y);
+    else g.lineTo(x, y);
+  }
+  g.stroke();
+  g.restore();
+}
+function jekyllMouthOpen(g, w, h) {
+  g.beginPath();
+  g.ellipse(64, 94, w, h, 0, 0, Math.PI * 2);
+  g.fill();
+  g.save();
+  g.fillStyle = '#b5474f'; // its tongue, inside
+  g.beginPath();
+  g.ellipse(64, 94 + h * 0.45, w * 0.6, h * 0.35, 0, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+}
+export const jekyllSleepFace = (snore = false) =>
+  faceTexture(snore ? 'jekyllSnore' : 'jekyllSleep', (g) => {
+    jekyllBase(g);
+    g.lineWidth = 5;
+    for (const [x, side] of [[44, -1], [84, 1]]) {
+      g.beginPath();
+      g.arc(x, 52, 10, 0.15 * Math.PI, 0.85 * Math.PI); // a shut eye, curving down
+      g.stroke();
+      // One lash at its outer corner.
+      const ox = x + side * 10 * Math.cos(0.15 * Math.PI);
+      g.lineWidth = 3.5;
+      g.beginPath();
+      g.moveTo(ox, 52 + 10 * Math.sin(0.15 * Math.PI));
+      g.lineTo(ox + side * 7, 52 + 2);
+      g.stroke();
+      g.lineWidth = 5;
+    }
+    if (snore) {
+      g.beginPath();
+      g.ellipse(64, 92, 6, 7.5, 0, 0, Math.PI * 2);
+      g.fill();
+    } else {
+      g.beginPath();
+      g.arc(64, 82, 13, 0.2 * Math.PI, 0.8 * Math.PI); // a contented smile
+      g.stroke();
+    }
+  });
+export const jekyllWokenFace = () =>
+  faceTexture('jekyllWoken', (g) => {
+    jekyllBase(g);
+    g.lineWidth = 6;
+    for (const [x, side] of [[44, -1], [84, 1]]) {
+      // > and <: squeezed shut.
+      g.beginPath();
+      g.moveTo(x + side * 10, 44);
+      g.lineTo(x - side * 6, 53);
+      g.lineTo(x + side * 10, 62);
+      g.stroke();
+    }
+    jekyllMouthOpen(g, 14, 15);
+  });
+export const jekyllAttackFace = () =>
+  faceTexture('jekyllAttack', (g) => {
+    jekyllBase(g);
+    for (const [x, side] of [[44, -1], [84, 1]]) {
+      // Glowing yellow eyes, slanted, outlined...
+      g.save();
+      g.fillStyle = '#ffe14a';
+      g.shadowColor = '#ffb020';
+      g.shadowBlur = 8;
+      g.beginPath();
+      g.ellipse(x, 56, 10, 7, side * -0.35, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+      g.lineWidth = 3;
+      g.beginPath();
+      g.ellipse(x, 56, 10, 7, side * -0.35, 0, Math.PI * 2);
+      g.stroke();
+      // ...under hard brows.
+      g.lineWidth = 7;
+      g.beginPath();
+      g.moveTo(x + side * 13, 40);
+      g.lineTo(x - side * 11, 50);
+      g.stroke();
+    }
+    jekyllMouthOpen(g, 10, 11);
   });
 
 /** A Brute unaware of you. */

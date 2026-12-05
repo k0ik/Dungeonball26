@@ -178,9 +178,14 @@ export function createEnemyView(ball) {
 
   // A Sticky Icky has blobs of goop stuck on it (its shape cue).
   if (ball.type === 'sticky') {
-    const goop = toonMaterial(0x5a7d1e);
-    for (const [ang, h, s] of [[0.4, 0.55, 0.085], [2.3, 0.35, 0.07], [4.1, 0.7, 0.075], [5.4, 0.25, 0.06], [1.2, 0.9, 0.065]]) {
-      const blob = new THREE.Mesh(new THREE.SphereGeometry(r * s * 4, 10, 8), goop);
+    // Neon lime blobs (they were dark green), outlined, on its lower half (the helmet covers the top).
+    const goop = toonMaterial(CONFIG.render.stickyHelm.goopColor);
+    for (const [ang, h, s] of [[0.4, 0.3, 0.085], [2.3, 0.15, 0.07], [4.1, 0.42, 0.075], [5.4, 0.1, 0.06], [1.2, 0.5, 0.065], [3.2, 0.35, 0.06]]) {
+      const geo = new THREE.SphereGeometry(r * s * 4, 10, 8);
+      const blob = new THREE.Group();
+      const hull = new THREE.Mesh(geo, outlineHullMaterial);
+      hull.scale.setScalar(1.18);
+      blob.add(hull, new THREE.Mesh(geo, goop));
       const y = r * (0.3 + h * 1.4);
       const rr = Math.sqrt(Math.max(0, r * r - (y - r) ** 2)) * 0.97;
       blob.position.set(Math.cos(ang) * rr, y, Math.sin(ang) * rr);
@@ -223,13 +228,19 @@ export function createEnemyView(ball) {
     if (cap) cap.pivot.add(bruteSnout(r, color));
     body.add(furCoat(r, color));
   }
+  // A Sticky Icky wears a spiked steel-blue helmet, slimed (your mockup): upright, wobbling, off at 1 HP like the hats.
+  if (ball.type === 'sticky') {
+    hat = stickyHelm(r);
+    helmet = hat;
+    group.add(hat);
+  }
   // An Ice ball wears an ushanka (its shape cue, not just its colour): the same upright, wobbling, flying-off hat.
   if (ball.type === 'ice') {
     hat = ushanka(r);
     helmet = hat;
     group.add(hat);
   }
-  const hatForward = ball.type === 'ice' ? CONFIG.render.ushanka.forward : brute ? CONFIG.render.brute.helmetForward : CONFIG.render.goblin?.hatForward ?? 0;
+  const hatForward = ball.type === 'ice' ? CONFIG.render.ushanka.forward : brute ? CONFIG.render.brute.helmetForward : ball.type === 'sticky' ? CONFIG.render.stickyHelm.forward : CONFIG.render.goblin?.hatForward ?? 0;
   if (!ball.type && CONFIG.render.helmet && ball.hp >= 2 && !hat) {
     const R = CONFIG.render;
     const hr = r * R.helmetScale;
@@ -886,6 +897,74 @@ function bruteHelmet(r) {
     f.rotation.set(lean, 0, tilt);
   }
   hat.add(plume);
+  return hat;
+}
+
+/**
+ * A Sticky Icky's helmet (your mockup "Spiked Slime Helm"): a dark steel-blue
+ * dome with a lighter rim band and rivets, steel spikes standing out round
+ * its crown, and neon lime goop on it: blobs on the dome and a drip hanging
+ * off the band over one eye.
+ */
+function stickyHelm(r) {
+  const S = CONFIG.render.stickyHelm;
+  const R = r * S.size;
+  const cover = 1.0;
+  const dome = clearOccluder(toonMaterial(S.domeColor));
+  const band = clearOccluder(toonMaterial(S.bandColor));
+  const spikeMat = clearOccluder(toonMaterial(S.spikeColor));
+  const goop = clearOccluder(toonMaterial(S.goopColor));
+  const hat = new THREE.Group();
+  hat.position.y = r * (1 + S.lift);
+  hat.rotation.x = S.forward;
+  const outlined = (geo, mat, hullScale = 1.08) => {
+    const g = new THREE.Group();
+    const h = new THREE.Mesh(geo, outlineHullMaterial);
+    h.scale.setScalar(hullScale);
+    g.add(h, new THREE.Mesh(geo, mat));
+    hat.add(g);
+    return g;
+  };
+  outlined(new THREE.SphereGeometry(R, 28, 12, 0, Math.PI * 2, 0, cover), dome, 1.05);
+  const rimR = R * Math.sin(cover);
+  const rimY = R * Math.cos(cover);
+  const rim = outlined(new THREE.CylinderGeometry(rimR * 1.04, rimR * 1.1, r * 0.2, 28, 1, true), band, 1.06);
+  rim.position.y = rimY - r * 0.04;
+  const rivetGeo = new THREE.SphereGeometry(r * 0.05, 8, 6);
+  for (let i = 0; i < 7; i++) {
+    const a = 0.25 + (i / 6) * (Math.PI - 0.5);
+    const rivet = new THREE.Mesh(rivetGeo, band);
+    rivet.position.set(Math.cos(a) * rimR * 1.11, rimY - r * 0.04, Math.sin(a) * rimR * 1.11);
+    hat.add(rivet);
+  }
+  // Spikes: one on the crown and a ring round the dome, each standing out along it.
+  const len = r * S.spikeLength;
+  const spikeGeo = new THREE.ConeGeometry(r * 0.13, len, 8).translate(0, len / 2, 0);
+  const up = new THREE.Vector3(0, 1, 0);
+  const dir = new THREE.Vector3();
+  const spots = [[0, 0]];
+  for (let i = 0; i < S.spikes; i++) spots.push([0.62, (i / S.spikes) * Math.PI * 2 + 0.3]);
+  for (const [polar, az] of spots) {
+    dir.set(Math.sin(polar) * Math.cos(az), Math.cos(polar), Math.sin(polar) * Math.sin(az));
+    const sp = outlined(spikeGeo, spikeMat, 1.15);
+    sp.position.copy(dir).multiplyScalar(R * 0.97);
+    sp.quaternion.setFromUnitVectors(up, dir);
+  }
+  // Goop: blobs on the dome...
+  const blobGeo = new THREE.SphereGeometry(r * 0.13, 10, 8);
+  for (const [polar, az, k] of [[0.45, 2.0, 1], [0.7, 0.9, 0.8], [0.35, 4.2, 0.9]]) {
+    dir.set(Math.sin(polar) * Math.cos(az), Math.cos(polar), Math.sin(polar) * Math.sin(az));
+    const b = outlined(blobGeo, goop, 1.15);
+    b.position.copy(dir).multiplyScalar(R * 1.0);
+    b.scale.set(k * 1.2, k * 0.7, k * 1.2);
+    b.quaternion.setFromUnitVectors(up, dir);
+  }
+  // ...and a drip hanging off the band at the front, to one side.
+  const dripGeo = new THREE.CapsuleGeometry(r * 0.07, r * 0.28, 4, 8);
+  const drip = outlined(dripGeo, goop, 1.15);
+  const da = Math.PI / 2 - 0.45;
+  drip.position.set(Math.cos(da) * rimR * 1.12, rimY - r * 0.24, Math.sin(da) * rimR * 1.12);
+  drip.rotation.x = -S.forward; // hangs straight down
   return hat;
 }
 

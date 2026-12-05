@@ -807,6 +807,20 @@ export const CONFIG = {
       noseDip: 0.35, // ...radians it points down from straight out...
       noseHook: 0.5, // ...and how far its tip curls down (a share of its length)
     },
+    // A Sticky Icky's spiked slime helm (your mockup): a dark steel-blue dome,
+    // rim band and rivets, steel spikes, neon lime goop blobs and a drip.
+    stickyHelm: {
+      domeColor: 0x3a5a9a,
+      bandColor: 0x6b86b8,
+      spikeColor: 0xa9c0dc,
+      goopColor: 0xb6ff2e, // neon lime (its body's goop blobs too)
+      size: 1.08, // the dome's radius, in ball radii
+      lift: 0.05,
+      forward: -0.75, // radians tipped back, so the face shows
+      spikes: 5, // round the dome (plus one on top)
+      spikeLength: 0.5,
+      labelLift: 0.3,
+    },
     // A Brute (your mockup): a steel helmet with a rim band, rivets, a
     // pyramid stud and a red plume (upright, wobbling, off at 1 HP like the
     // hats); a snout and tusks on its face; two big fists; a shaggy coat of

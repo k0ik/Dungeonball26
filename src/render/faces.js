@@ -165,14 +165,15 @@ function goblinFace(g, angry, closed = false) {
 }
 
 /**
- * A Brute's face (after your mockup): small dark eyes sunk under one heavy,
- * shaggy brow ridge (scowling down in the middle when angry), and a deep
- * downturned frown low on the face, under the snout and tusks (3D, on the
- * face's pivot). `closed`: its blink.
+ * A Brute's face (after your sketches): unaware, small dark eyes under
+ * upturned, worried brows and a small mouth; aware of you, scowling wedge
+ * brows, a deep frown and two square teeth at its corners. (The snout is 3D,
+ * on the face's pivot.) `closed`: its blink.
  */
 function bruteFace(g, angry, closed = false) {
   const ink = '#1a0f08';
   g.fillStyle = g.strokeStyle = ink;
+  g.lineCap = 'round';
   const eyeY = 54;
   for (const [x, side] of [[44, -1], [84, 1]]) {
     if (closed) {
@@ -191,41 +192,71 @@ function bruteFace(g, angry, closed = false) {
       g.fill();
       g.fillStyle = ink;
     }
-    // The brow: a shaggy ridge of lighter fur over each eye (not an inked
-    // line: your sketch), tipping down at its inner end when angry.
-    const tilt = (angry ? 0.32 : 0.08) * side;
+    const inner = x - side * 13;
+    const outer = x + side * 15;
+    // The brow: a raised ridge of lighter fur (a thick fur-coloured stroke,
+    // dark-edged, lit along its top so it reads as standing off the face).
+    // Unaware: upturned, worried, its inner end raised; aware: a scowl, its
+    // inner end dipping.
+    const path = () => {
+      g.beginPath();
+      if (angry) {
+        g.moveTo(outer, eyeY - 14);
+        g.quadraticCurveTo(x, eyeY - 12, inner, eyeY - 4);
+      } else {
+        g.moveTo(outer, eyeY - 9);
+        g.quadraticCurveTo(x + side * 2, eyeY - 14, inner, eyeY - 21);
+      }
+    };
     g.save();
-    g.fillStyle = '#9a6a38';
-    g.strokeStyle = 'rgba(40, 22, 8, 0.55)';
-    g.lineWidth = 2;
-    g.beginPath();
-    g.ellipse(x + side * 2, eyeY - 13 + (angry ? 2 : 0), 16, 7.5, tilt, 0, Math.PI * 2);
-    g.fill();
-    g.stroke();
+    g.lineCap = 'round';
+    path();
+    g.strokeStyle = ink;
+    g.lineWidth = 15;
+    g.stroke(); // its dark edge
+    path();
+    g.strokeStyle = '#9a6a38';
+    g.lineWidth = 10;
+    g.stroke(); // the fur
+    g.translate(0, -2);
+    path();
+    g.strokeStyle = 'rgba(255, 225, 180, 0.45)';
+    g.lineWidth = 3;
+    g.stroke(); // lit along its top
     g.restore();
     g.fillStyle = g.strokeStyle = ink;
   }
-  // The frown: a deep downturned arc, low on the face.
-  g.lineWidth = 8;
-  g.beginPath();
-  g.moveTo(38, 104);
-  g.quadraticCurveTo(64, angry ? 86 : 92, 90, 104);
-  g.stroke();
-  // Two big square teeth of old ivory at its corners, pointing up over it
-  // and leaning out (your sketch; drawn, since 3D blocks read as points from above).
-  const ivory = `#${CONFIG.render.brute.tuskColor.toString(16).padStart(6, '0')}`;
-  for (const [x, lean] of [[38, -0.22], [90, 0.22]]) {
-    g.save();
-    g.translate(x, 102);
-    g.rotate(lean);
-    g.fillStyle = ivory;
-    g.strokeStyle = ink;
-    g.lineWidth = 3;
+  if (angry) {
+    // The frown: a deep downturned arc, low on the face...
+    g.lineWidth = 8;
     g.beginPath();
-    g.rect(-8, -20, 16, 20);
-    g.fill();
+    g.moveTo(38, 104);
+    g.quadraticCurveTo(64, 86, 90, 104);
     g.stroke();
-    g.restore();
+    // ...with two big square teeth of old ivory at its corners, pointing up
+    // over it and leaning out (drawn: 3D blocks read as points from above).
+    const ivory = `#${CONFIG.render.brute.tuskColor.toString(16).padStart(6, '0')}`;
+    for (const [x, lean] of [[38, -0.22], [90, 0.22]]) {
+      g.save();
+      g.translate(x, 102);
+      g.rotate(lean);
+      g.fillStyle = ivory;
+      g.strokeStyle = ink;
+      g.lineWidth = 3;
+      g.beginPath();
+      g.rect(-8, -20, 16, 20);
+      g.fill();
+      g.stroke();
+      g.restore();
+    }
+  } else {
+    // A small, unsure mouth: a short wavering line, no teeth.
+    g.lineWidth = 6;
+    g.beginPath();
+    g.moveTo(52, 98);
+    g.quadraticCurveTo(58, 94, 64, 96);
+    g.quadraticCurveTo(70, 98, 76, 96);
+    g.stroke();
   }
 }
 /** A Brute unaware of you. */

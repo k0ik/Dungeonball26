@@ -1019,7 +1019,7 @@ export function createGame(container, levels, startIndex = 0) {
     // You lose your gear now, and your artifacts: they're tossed up out of
     // the inventory and fall away off the screen.
     if (state.cards.length) {
-      hud.tossCards(0.3);
+      hud.tossCards(CONFIG.render.cardTossDelay);
       state.cards = [];
       applyCards();
     }

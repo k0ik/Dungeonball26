@@ -152,7 +152,7 @@ export const CONFIG = {
         // The Slider grown up: it glides far on every move, lunges included...
         friction: 0.25, // of normal friction
         patrolRadius: 6, // tiles; its patrols range further too
-        color: 0xa9dcf5, // pale ice blue, with a crown of ice crystals
+        color: 0xa9dcf5, // pale ice blue, in a purple ushanka (render.ushanka; it wore a crown of ice crystals)
         // ...and leaves an icy puddle on every floor tile it crosses (src/ice.js).
         puddleKick: 1.5, // tiles/s added to a ball rolling onto a puddle (once per puddle per move; never past the max launch speed)
         puddleMoves: 1, // a puddle lasts the move it's laid in and this many more, then melts
@@ -758,6 +758,23 @@ export const CONFIG = {
       fistOut: 1.35, // the fist's place: this many radii out to the right...
       fistUp: 0.6, // ...and up
       labelLift: 0.32, // tiles: its HP bar and "!" sit this much higher, clear of the hat
+    },
+    // An Ice ball's ushanka (your mockup): a quilted purple crown, a brim of
+    // cream fur puffs, earflaps hanging at the sides of the face with fur
+    // trim, and a green button on one flap. It stays upright on top while the
+    // ball rolls or slides, wobbles like the goblin's hat (the same spring)
+    // and flies off when it dies.
+    ushanka: {
+      crownColor: 0x5e3f8c, // purple
+      quiltColor: 0x3f2a62, // the quilting's stitched lines
+      furColor: 0xeae3cf, // cream
+      buttonColor: 0x4cae4f, // green
+      size: 1.15, // the crown's radius, in ball radii (the mockup's is about 1.4: smaller, so it doesn't hide the face from the high camera)
+      forward: -1.0, // radians tipped back, onto the back of the head (as the goblin's hat): the brim must clear the eyes
+      puffs: 12, // fur puffs round the brim
+      puffSize: 0.27, // their radius, in ball radii
+      flapDrop: 0.75, // how far the earflaps hang below the ball's middle, in ball radii
+      labelLift: 0.2, // tiles: its HP bar and "!" sit this much higher, clear of the hat
     },
     helmetColor: 0x5f646d, // steel grey (lighter greys read beige under the torch)
     helmetRimColor: 0x3b3f46,

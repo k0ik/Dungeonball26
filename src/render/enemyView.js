@@ -175,16 +175,6 @@ export function createEnemyView(ball) {
   }
   let sparkT = 0;
 
-  // An Ice ball wears a crown of ice crystals (its shape cue, not just its colour).
-  if (ball.type === 'ice') {
-    const crystal = toonMaterial(0xf2fbff);
-    for (const [ang, tilt, h] of [[0, 0, 0.28], [2.1, 0.5, 0.21], [4.2, 0.5, 0.19], [1.05, 0.55, 0.15]]) {
-      const c = new THREE.Mesh(new THREE.ConeGeometry(0.06, h, 5).translate(0, h / 2, 0), crystal);
-      c.position.set(Math.cos(ang) * 0.06 * Math.sign(tilt), r * 2 - 0.03, Math.sin(ang) * 0.06 * Math.sign(tilt));
-      c.rotation.set(Math.sin(ang) * tilt, 0, -Math.cos(ang) * tilt);
-      group.add(c);
-    }
-  }
   // A Sticky Icky has blobs of goop stuck on it (its shape cue).
   if (ball.type === 'sticky') {
     const goop = toonMaterial(0x5a7d1e);
@@ -211,6 +201,13 @@ export function createEnemyView(ball) {
     fist = goblinFist(r, color);
     group.add(fist);
   }
+  // An Ice ball wears an ushanka (its shape cue, not just its colour): the same upright, wobbling, flying-off hat.
+  if (ball.type === 'ice') {
+    hat = ushanka(r);
+    helmet = hat;
+    group.add(hat);
+  }
+  const hatForward = ball.type === 'ice' ? CONFIG.render.ushanka.forward : CONFIG.render.goblin?.hatForward ?? 0;
   if (!ball.type && CONFIG.render.helmet && ball.hp >= 2 && !hat) {
     const R = CONFIG.render;
     const hr = r * R.helmetScale;
@@ -293,7 +290,7 @@ export function createEnemyView(ball) {
         hatTilt[k] += hatTilt[v] * h;
       }
     }
-    hat.rotation.set(G.hatForward + hatTilt.x, hatTilt.y, hatTilt.z);
+    hat.rotation.set(hatForward + hatTilt.x, hatTilt.y, hatTilt.z);
   }
   // The fist floats at its side, bobbing; shakes when angry; drops when
   // hurt; trails behind when the ball moves.
@@ -554,6 +551,116 @@ export function createEnemyView(ball) {
       helmet?.parent?.remove(helmet);
     },
   };
+}
+
+/** The quilting on an ushanka's crown: diamond stitching over the purple, drawn once. */
+let quiltTex = null;
+function quiltTexture() {
+  if (quiltTex) return quiltTex;
+  const U = CONFIG.render.ushanka;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
+  // A soft highlight in each diamond, so the quilt looks padded.
+  g.fillStyle = hex(U.crownColor);
+  g.fillRect(0, 0, 128, 128);
+  const grad = g.createRadialGradient(64, 64, 4, 64, 64, 60);
+  grad.addColorStop(0, 'rgba(255,255,255,0.22)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grad;
+  g.beginPath();
+  g.moveTo(64, 0);
+  g.lineTo(128, 64);
+  g.lineTo(64, 128);
+  g.lineTo(0, 64);
+  g.closePath();
+  g.fill();
+  g.strokeStyle = hex(U.quiltColor);
+  g.lineWidth = 5;
+  g.beginPath();
+  g.moveTo(64, 0);
+  g.lineTo(128, 64);
+  g.lineTo(64, 128);
+  g.lineTo(0, 64);
+  g.closePath();
+  g.stroke();
+  quiltTex = new THREE.CanvasTexture(c);
+  quiltTex.colorSpace = THREE.SRGBColorSpace;
+  quiltTex.wrapS = quiltTex.wrapT = THREE.RepeatWrapping;
+  quiltTex.repeat.set(7, 2);
+  return quiltTex;
+}
+
+/**
+ * An Ice ball's ushanka (your mockup): a quilted dome over the top, a ring
+ * of cream fur puffs round its edge, and earflaps (fur-trimmed, a green
+ * button on one) hanging either side of the face. On a pivot at the ball's
+ * centre, tipped back like the goblin's hat; the flaps are counter-tipped so
+ * they hang straight down.
+ */
+function ushanka(r) {
+  const U = CONFIG.render.ushanka;
+  const R = r * U.size;
+  const cover = 1.0; // radians of the dome down from its top
+  const squash = 1; // (squashed lower, the ball's own top poked through the crown)
+  const purple = clearOccluder(toonMaterial(0xffffff, { map: quiltTexture() }));
+  const plain = clearOccluder(toonMaterial(U.crownColor));
+  const fur = clearOccluder(toonMaterial(U.furColor));
+  const hat = new THREE.Group();
+  hat.position.y = r;
+  hat.rotation.x = U.forward;
+  // The crown.
+  const domeGeo = new THREE.SphereGeometry(R, 28, 12, 0, Math.PI * 2, 0, cover);
+  const dome = new THREE.Mesh(domeGeo, purple);
+  const domeHull = new THREE.Mesh(domeGeo, outlineHullMaterial);
+  domeHull.scale.setScalar(1.05);
+  for (const m of [dome, domeHull]) m.scale.y *= squash;
+  hat.add(domeHull, dome);
+  // The fur brim: puffs round the dome's edge, a little uneven.
+  const rimR = R * Math.sin(cover);
+  const rimY = R * Math.cos(cover) * squash;
+  const puffGeo = new THREE.SphereGeometry(r * U.puffSize, 12, 8);
+  for (let i = 0; i < U.puffs; i++) {
+    const a = (i / U.puffs) * Math.PI * 2;
+    const p = new THREE.Mesh(puffGeo, fur);
+    const k = 1 + 0.12 * Math.sin(i * 2.7);
+    p.position.set(Math.cos(a) * rimR, rimY + 0.02 * r * Math.sin(i * 1.9), Math.sin(a) * rimR);
+    p.scale.set(k, 0.85 * k, k);
+    hat.add(p);
+  }
+  // The earflaps, hanging straight down at the sides of the face.
+  const flaps = new THREE.Group();
+  flaps.rotation.x = -U.forward;
+  const flapGeo = new THREE.SphereGeometry(1, 16, 12);
+  for (const side of [-1, 1]) {
+    const flap = new THREE.Group();
+    const w = r * 0.26;
+    const h = r * (0.55 + U.flapDrop * 0.5);
+    const d = r * 0.5;
+    flap.position.set(side * r * 1.04, -r * U.flapDrop * 0.5 + r * 0.15, r * 0.05);
+    const body = new THREE.Mesh(flapGeo, plain);
+    body.scale.set(w, h, d);
+    const hull = new THREE.Mesh(flapGeo, outlineHullMaterial);
+    hull.scale.set(w * 1.15, h * 1.06, d * 1.08);
+    flap.add(hull, body);
+    // Fur trim down its front edge and round its foot.
+    for (let k = 0; k < 4; k++) {
+      const t = k / 3;
+      const p = new THREE.Mesh(puffGeo, fur);
+      p.scale.setScalar(0.62);
+      p.position.set(side * w * 0.2, h * (0.55 - 1.35 * t), d * (0.75 - 0.5 * t));
+      flap.add(p);
+    }
+    if (side > 0) {
+      const button = new THREE.Mesh(new THREE.SphereGeometry(r * 0.07, 10, 8), clearOccluder(toonMaterial(U.buttonColor)));
+      button.position.set(w * 0.95, -h * 0.25, -d * 0.1);
+      flap.add(button);
+    }
+    flaps.add(flap);
+  }
+  hat.add(flaps);
+  return hat;
 }
 
 /** A goblin's floppy felt hat: a drooping brim and a cone whose tip flops over. */

@@ -84,10 +84,31 @@ export function itemMesh(item) {
       break;
     }
     case 'shield': {
-      const disc = outlined(new THREE.CylinderGeometry(0.15, 0.15, 0.04, 20), C.shieldItem);
-      disc.rotation.x = Math.PI / 2;
-      disc.position.y = 0.17;
-      g.add(disc);
+      // A heater shield, as its icon beside your ball: flat-topped, sides
+      // curving to a point at the bottom, a raised steel rim, and a light
+      // stripe down its middle; standing on its point, leaning back a little.
+      const sh = new THREE.Shape();
+      const W = 0.15;
+      const top = 0.18;
+      sh.moveTo(-W, top);
+      sh.lineTo(W, top);
+      sh.lineTo(W, 0.03);
+      sh.quadraticCurveTo(W, -0.12, 0, -0.2);
+      sh.quadraticCurveTo(-W, -0.12, -W, 0.03);
+      sh.closePath();
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.035, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.014, bevelSegments: 2, curveSegments: 10 }).translate(0, 0, -0.0175);
+      const body = outlined(geo, C.shieldItem, 1.08);
+      const rimGeo = new THREE.ShapeGeometry(sh, 10);
+      const rim = new THREE.Mesh(rimGeo, toonMaterial(C.shieldRim));
+      rim.scale.setScalar(1.08);
+      rim.position.z = -0.033; // the steel edge showing round it, behind
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.3, 0.01), toonMaterial(C.shieldStripe));
+      stripe.position.set(0, -0.005, 0.034);
+      const plate = new THREE.Group();
+      plate.add(rim, body, stripe);
+      plate.position.y = 0.22;
+      plate.rotation.x = -0.2;
+      g.add(plate);
       break;
     }
     case 'sword': {

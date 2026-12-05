@@ -479,9 +479,9 @@ export const CONFIG = {
   shop: {
     stallWidth: 2.2, // between the posts
     shelfDepth: 0.45,
-    shelves: [0.72, 1.42], // the shelves' tops: bottom, top
-    awningFront: 2.25, // the awning's height at the front...
-    awningBack: 2.6, // ...and back
+    shelves: [0.7, 1.95], // the shelves' tops: bottom, top (the gap tall enough that the top shelf's tags clear the shield)
+    awningFront: 2.85, // the awning's height at the front...
+    awningBack: 3.2, // ...and back
     awningCols: 5,
     awningColors: [0xb24a3c, 0xc87a86, 0xa8423a, 0xd9a05a, 0xb85c6e],
     stitchColor: 0xe2c08a,
@@ -498,9 +498,9 @@ export const CONFIG = {
     fov: 34,
     camHeight: 2.4,
     camDistance: 7.2,
-    lookAtY: 1.25,
+    lookAtY: 1.5,
     fitWidth: 3.9, // the view keeps this much width in frame...
-    fitHeight: 4.6, // ...against this much height
+    fitHeight: 5.0, // ...against this much height
   },
 
   cards: {
@@ -1129,6 +1129,8 @@ export const CONFIG = {
     cork: 0xa9743f, // the potion bottle's cork
     superPotion: 0x9b5cff,
     shieldItem: 0x3a86ff,
+    shieldRim: 0xb9bcc4, // its steel edge
+    shieldStripe: 0x9cc2ff, // the light stripe down its middle
     oneUpItem: 0xc9cdd4, // a little silver hero ball
     // Keys and their doors.
     keys: { red: 0xe8413c, blue: 0x3a86ff, yellow: 0xffd23f },

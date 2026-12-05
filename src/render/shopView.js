@@ -295,7 +295,7 @@ export function createShopView(container) {
       const drop = [];
       g.traverse((o) => (o.userData.xray || o === g.userData.shadow) && drop.push(o));
       for (const o of drop) o.parent.remove(o);
-      g.scale.multiplyScalar(S.itemScale * (s.kind === 'potion' ? 0.55 : 1));
+      g.scale.multiplyScalar(S.itemScale * (s.kind === 'potion' ? 0.42 : 1)); // (bottles small, clear of the awning's flaps)
       const [x, shelf] = S.slotAt[i];
       g.position.set(x, S.shelves[shelf], 0.02);
       if (s.kind === 'sword') g.rotation.set(0, 0.3, -0.85); // leaning, as if laid on the shelf

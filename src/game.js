@@ -41,11 +41,12 @@ import { createViewCam } from './render/viewCam.js';
 import { createAudio } from './audio.js';
 import { createObjects, resolveObjects, blastObjects } from './objects.js';
 import { rollLoot, rollEnemyDrops, canCollect, collect, swingSword, endSwordShot, coinStreakBonus, hurtGold, splitGold } from './loot.js';
-import { createObjectsView } from './render/objectsView.js';
+import { createObjectsView, barrelMesh, chestMesh } from './render/objectsView.js';
+import { createInspector } from './render/inspectView.js';
 import { createIceView } from './render/iceView.js';
 import { createIce, meltIce, stepIce } from './ice.js';
 import { createLooks } from './look.js';
-import { createItemsView } from './render/itemsView.js';
+import { createItemsView, itemMesh } from './render/itemsView.js';
 import { createLighting } from './render/lighting.js';
 import { createEffects } from './render/effects.js';
 import { createDoorsView } from './render/doorsView.js';
@@ -79,6 +80,7 @@ export function createGame(container, levels, startIndex = 0) {
   cutFrame.innerHTML = '<div class="cut-vignette"></div><div class="cut-bar top"></div><div class="cut-bar bottom"></div>';
   container.appendChild(cutFrame);
   const hud = createHud(container);
+  const inspector = createInspector(container, (on) => hud.hold(on));
   const sfx = createAudio(rig.camera);
 
   // The hero persists across levels; the level, its world and its view don't.
@@ -572,7 +574,14 @@ export function createGame(container, levels, startIndex = 0) {
       if (pointerOn(groundPlane, e, tmp)) rig.panBy(pan.grab.x - tmp.x, pan.grab.z - tmp.z);
       return;
     }
-    if (!state.aiming || (e.pointerId !== state.pointerId && !aimLocked)) return;
+    if (!state.aiming) {
+      // Over something you could inspect (on your turn): a pointing hand.
+      const rect = canvas.getBoundingClientRect();
+      const over = state.phase === 'aim' && !hud.paused && pickAt(e.clientX - rect.left, e.clientY - rect.top);
+      canvas.style.cursor = over ? 'pointer' : '';
+      return;
+    }
+    if (e.pointerId !== state.pointerId && !aimLocked) return;
     // The drag is the sum of the pointer's movements (raw while locked, so
     // the cursor stays put); with Shift held, at fineAim of the speed, for
     // aim finer than a pixel.
@@ -600,6 +609,91 @@ export function createGame(container, levels, startIndex = 0) {
     return shotFromDrag(hero, { x: hero.x + state.pointer.x - press.x, z: hero.z + state.pointer.z - press.z }, drag);
   }
 
+  // --- Inspecting (design doc: Inspecting things) ---------------------------
+  /**
+   * What's under canvas point (px, py): the nearest enemy, barrel, chest or
+   * pickup whose drawn shape covers it (each projected through the camera
+   * at its middle height), or null. Your own ball isn't inspectable.
+   */
+  const pickPos = new THREE.Vector3();
+  function pickAt(px, py) {
+    const rect = canvas.getBoundingClientRect();
+    const cam = viewCam.camera;
+    const toPx = (x, y, z) => {
+      pickPos.set(x, y, z).project(cam);
+      return { x: ((pickPos.x + 1) / 2) * rect.width, y: ((1 - pickPos.y) / 2) * rect.height, behind: pickPos.z > 1 };
+    };
+    const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0);
+    let best = null;
+    const consider = (thing, x, y, z, r) => {
+      const c = toPx(x, y, z);
+      if (c.behind) return;
+      const e = toPx(x + right.x * r, y + right.y * r, z + right.z * r);
+      const rPx = Math.hypot(e.x - c.x, e.y - c.y) * 1.15 + 4;
+      const d = Math.hypot(px - c.x, py - c.y);
+      if (d <= rPx && (!best || d / rPx < best.score)) best = { thing, score: d / rPx };
+    };
+    for (const b of world.balls) if (b.kind === 'enemy' && b.hp > 0 && !b.fallen) consider({ kind: 'enemy', ball: b }, b.x, b.radius, b.z, b.radius);
+    for (const s of world.statics) {
+      if (s.kind === 'chest') consider({ kind: 'chest', obj: s }, s.x, 0.2, s.z, Math.max(s.halfX, s.halfZ));
+      else consider({ kind: s.kind, obj: s }, s.x, 0.33, s.z, s.radius);
+    }
+    for (const it of world.items) if (!it.fly) consider({ kind: 'item', item: it }, it.x, 0.2, it.z, 0.22);
+    return best?.thing ?? null;
+  }
+
+  /** The inspector's entry for a picked thing: its name and text (CONFIG.codex) and how to build its close-up. */
+  function inspectEntry(thing) {
+    const X = CONFIG.codex;
+    if (thing.kind === 'enemy') {
+      const e = thing.ball;
+      const key = e.type ?? 'goblin';
+      const info = X[key] ?? { name: key, text: '' };
+      return {
+        name: e.type === 'golem' || isTool(e) ? info.name : `${info.name} (level ${e.level})`,
+        text: info.text,
+        build() {
+          // A stand-in of it, full of health, standing still, with its own looks.
+          const ball = createEnemy({ x: 0, z: 0, level: e.level, id: `inspect-${e.id}`, type: e.type ?? null, stage: e.stage ?? 0 });
+          const view = createEnemyView(ball);
+          const looks = createLooks();
+          const tool = isTool(e);
+          return {
+            object: view.object,
+            update(dt) {
+              if (!tool) looks.update(ball, dt, null, false);
+              view.update(dt);
+            },
+            aware: tool
+              ? null
+              : (on) => {
+                  // A Jekyll stays asleep through it all (only a hit wakes it): it just stirs.
+                  if (ball.type === 'jekyll') {
+                    if (on) view.hop();
+                    return;
+                  }
+                  view.setAngry(on);
+                  if (on) view.hop();
+                },
+          };
+        },
+      };
+    }
+    if (thing.kind === 'item') {
+      const it = thing.item;
+      const info = X[it.kind] ?? { name: it.kind, text: '' };
+      const name = it.kind === 'key' ? `${it.color[0].toUpperCase()}${it.color.slice(1)} Key` : info.name;
+      return { name, text: info.text, build: () => ({ object: itemMesh({ kind: it.kind, color: it.color }) }) };
+    }
+    const info = X[thing.kind] ?? { name: thing.kind, text: '' };
+    const C = CONFIG.colors;
+    return {
+      name: info.name,
+      text: info.text,
+      build: () => ({ object: (thing.kind === 'chest' ? chestMesh() : thing.kind === 'explosive' ? barrelMesh(C.explosive, C.explosiveTop, true) : barrelMesh(C.barrel, C.barrelTop)).group }),
+    };
+  }
+
   /** Drop the aim in progress without firing (Esc). */
   function cancelAim() {
     if (!state.aiming) return;
@@ -620,6 +714,12 @@ export function createGame(container, levels, startIndex = 0) {
     aimView.hide();
     unlockPointer();
     if (!fire || state.phase !== 'aim') return;
+    // A click (a press that hardly moved) on something: inspect it instead.
+    if (Math.hypot(aimPx.x - aimPx.pressX, aimPx.y - aimPx.pressY) < CONFIG.inspect.clickPx) {
+      const thing = pickAt(aimPx.pressX, aimPx.pressY);
+      if (thing) inspector.open(inspectEntry(thing));
+      return;
+    }
     // Fire exactly the shot the preview last showed. Re-reading the release
     // point instead lets a finger's lift-off jitter nudge the angle, which a
     // long bank shot turns into a visible miss.

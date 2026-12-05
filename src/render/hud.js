@@ -168,6 +168,10 @@ export function createHud(container) {
     get paused() {
       return paused;
     },
+    /** Hold the game still (or let it go) for a modal of another module's (the inspector). */
+    hold(on) {
+      paused = on;
+    },
     /** The level's name, shown at the top right. */
     setLevelName(name) {
       levelName.textContent = name ?? '';

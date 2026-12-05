@@ -27,7 +27,7 @@ function barrelProfile(R, H) {
   return pts;
 }
 
-function barrelMesh(side, top, explosive = false) {
+export function barrelMesh(side, top, explosive = false) {
   const group = new THREE.Group();
   const R = O.barrelRadius;
   const H = BARREL_HEIGHT;
@@ -87,7 +87,7 @@ function barrelMesh(side, top, explosive = false) {
 // the lid and down the front and back, iron corners, a rim round the lid's
 // lip) with a gold lock plate on the front, toward the camera. It's hollow,
 // so an open chest shows its inside.
-function chestMesh() {
+export function chestMesh() {
   const group = new THREE.Group();
   const w = O.chestHalfX * 2;
   const d = O.chestHalfZ * 2;

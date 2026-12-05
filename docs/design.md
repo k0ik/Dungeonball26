@@ -267,6 +267,13 @@ Open choices:
 
 Dropped: Drop Shot and Long Drop (enemies into bottomless pits), and Double Kill (10) and Triple Kill (25), now that the kill streak pays for kills in a row. The kill tricks count any kill in the shot (a dagger's or a zap's included). Credit for a hit passes along a chain: an enemy you hit is "knocked by you", and an enemy it runs into is "combo-knocked" (Bank Shot's).
 
+## Inspecting things
+
+**Built** (your idea; also a way to review character designs up close). On your turn, click an enemy, a barrel, red barrel or chest, or a pickup on the floor (a potion, shield, sword, key or coin) to learn about it: a click is a press that hardly moves (under 7 pixels, `inspect.clickPx`), so it never fires a shot; the pointer turns to a hand over anything you can inspect. A modal opens over the paused board, like the artifact card: on the left a close-up of the thing standing on a small stone plinth, on the right its name (an enemy's with its level) and what it does (`CONFIG.codex`, one short entry per kind, for you to reword). Close it with Close, a click outside it, or Esc.
+
+- **The close-up** is drawn by its own small renderer (a second canvas, made the first time it opens), from the south and a little above (38°, level with where faces look at rest), framed to fit whatever's on the plinth. Drag it to turn it round (it coasts a little after a flick); things with no idle of their own (barrels, chests, pickups) turn slowly by themselves.
+- **A creature is alive:** a full-health stand-in of it breathes, blinks and glances about as on the board; after a couple of seconds it spots you, "!" (it hops and its face turns angry), then loses you, "?", and idles again, round and round every few seconds (`inspect.*`). A Jekyll stays asleep (only a hit wakes it) and just stirs; a Bomb and the Gold ball (tools, no faces) only idle.
+
 ## Objects
 
 Barrels, chests, keys and doors are the level's furniture. Chest gold is granted immediately with a short floating label above the hero; barrel loot lands on the floor for you to roll over.

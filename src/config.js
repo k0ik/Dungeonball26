@@ -357,6 +357,45 @@ export const CONFIG = {
   // Trick shots (design doc: "Trick shots"): paid every time, once per shot each.
   // What each bonus is for, shown as a tooltip when you point at its line on
   // Bonuses Earned (keyed by the bonus's name, without any "×N").
+  // The inspector (click a thing on your turn): its close-up's camera and the
+  // creature's awareness cycle (idle, then "!", then "?", then idle again).
+  inspect: {
+    fov: 30,
+    elevationDeg: 38, // the close-up looks down this steeply: lower than the game's camera, level with where faces look at rest (look.restElevationDeg)
+    fit: 1.12, // the margin round the model: its bounding sphere fills 1/fit of the view
+    startAngle: -0.35, // radians the turntable starts turned (a three-quarter view)
+    autoSpin: 0.45, // radians/s a thing with no idle of its own (a barrel, a sword) turns by itself
+    firstAware: 2.5, // seconds before a creature first spots you
+    awareSeconds: 1.6, // its "!" lasts this long...
+    lostSeconds: 1.2, // ...then its "?"...
+    idleMin: 3.5, // ...then it idles this long (random in between) before it spots you again
+    idleMax: 7,
+    clickPx: 7, // a press that moves less than this many pixels is a click (inspect), not an aim
+  },
+
+  // What the inspector says about each thing: its name and what it does.
+  codex: {
+    goblin: { name: 'Goblin', text: 'The everyday dungeon dweller. Spots you within 6 tiles and lunges to hit you on its turn; otherwise it wanders. Tougher at higher levels. Its hat comes off when one more hit will finish it.' },
+    ice: { name: 'Ice Ball', text: 'Glides far on every move and leaves a trail of ice behind it. Any ball rolling over the ice speeds up, you included. It loses its hat when one more hit will finish it.' },
+    sticky: { name: 'Sticky Icky', text: 'Creeps along under its own power, leaving a trail of goop. Balls rolling through the goop slow down hard, so it can stop your shot dead.' },
+    rubber: { name: 'Rubber', text: 'Bouncy! Hit it and you both spring away at double speed, so a shot off a Rubber is hard to predict.' },
+    brute: { name: 'Brute', text: 'Big, heavy and tough. It hits hard and barely moves when you hit it, so knock other things into it instead.' },
+    golem: { name: 'Golem', text: 'Made of stone. Hit it and it splits in two, and the halves split again, until the smallest pieces crumble.' },
+    bomb: { name: 'Bomb', text: 'Not an enemy, just a bomb. The first hit lights its fuse; it blows up where it comes to rest, hurting every ball nearby and setting off red barrels.' },
+    jekyll: { name: 'Jekyll', text: 'Dozes peacefully until something hits it. Then it wakes in a rage and attacks whatever ball is nearest, friend or foe, which can wake other Jekylls in turn.' },
+    ghost: { name: 'Ghost', text: 'Fades in and out every round. While faded, balls pass straight through it and it can neither hurt nor be hurt.' },
+    gold: { name: 'Gold Ball', text: 'A ball of gold. Knock it around and it sheds coins as it rolls, shrinking with each shot that hits it.' },
+    barrel: { name: 'Barrel', text: 'A bumper that kicks balls off it faster. Two hits break it open, and it may hold a potion, a shield or a sword.' },
+    explosive: { name: 'Red Barrel', text: 'Explosive! It goes off when anything hits it, hurting the ball that set it off.' },
+    chest: { name: 'Chest', text: 'Roll into it to open it: gold, and an artifact to take or skip.' },
+    potion: { name: 'Health Potion', text: 'Heals you when you roll over it. It stays on the floor while you are at full health.' },
+    superPotion: { name: 'Super Potion', text: 'A big heal when you roll over it.' },
+    shield: { name: 'Shield', text: 'Blocks the next hit or blast that would hurt you, then breaks.' },
+    sword: { name: 'Sword', text: '+3 attack for your next shot that hits an enemy. It breaks when that shot comes to rest.' },
+    key: { name: 'Key', text: 'Opens every door of its colour, as you roll up to it.' },
+    coin: { name: 'Coin', text: 'Gold. Roll over it to take it.' },
+  },
+
   bonusTips: {
     "Best Kill Streak": "Your longest run of kills in a row on this level",
     "All Enemies Vanquished": "You killed everyone",

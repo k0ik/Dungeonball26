@@ -51,7 +51,7 @@ const SHADOW_RADIUS = { potion: 0.2, superPotion: 0.24, shield: 0.18, sword: 0.1
 const shadowGeo = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2);
 const shadowMaterial = new THREE.MeshBasicMaterial({ color: CONFIG.colors.shadow, transparent: true, opacity: 0.35, depthWrite: false });
 
-function itemMesh(item) {
+export function itemMesh(item) {
   const { kind } = item;
   const g = new THREE.Group();
   switch (kind) {

@@ -1119,9 +1119,10 @@ body {
   gap: 10px;
 }
 .bonuses li {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
+  /* The name takes what room is left and wraps; the coin and value keep their column at the right. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
   gap: 12px;
   font-size: 19px;
   font-weight: 900;
@@ -1129,9 +1130,19 @@ body {
   text-shadow: 0 2px 0 #000;
   animation: bn-in 0.25s cubic-bezier(0.2, 1.6, 0.4, 1) both;
 }
+.bonuses li span {
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+}
 .bonuses li b {
   color: #ffd23f;
   font-size: 22px;
+  white-space: nowrap;
+  /* A fixed-width box, coin at its left and the value at its right, so the
+     coins line up in one column whatever the number of digits. */
+  display: flex;
+  align-items: center;
+  min-width: 3.4em;
 }
 .bonuses li b::before {
   content: '';
@@ -1143,9 +1154,12 @@ body {
   background: #ffc24a;
   box-shadow: inset 0 0 0 2px #e0a02c, 0 1px 0 #000;
   vertical-align: 0;
+  flex: none;
+  margin-right: auto;
 }
 .bonuses li.none {
-  justify-content: center;
+  grid-template-columns: 1fr;
+  text-align: center;
   color: #8b8d94;
 }
 .bonuses li.none b {

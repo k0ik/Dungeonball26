@@ -2650,9 +2650,11 @@ export function createGame(container, levels, startIndex = 0) {
     // the enemies' from the first enemy move until it's back to you.
     // (Not during your death scene: no "Enemy Turn" label pops up then.)
     if (state.phase !== 'down') hud.setTurn(['enemyWait', 'enemyMove'].includes(state.phase) ? 'enemy' : 'player');
+    // (Not over the scorecard, the peddler or the win screen: you've gone down the stairs.)
+    const away = ['score', 'shop', 'won'].includes(state.phase);
     overlay.setGear(hero, {
-      sword: hero.sword ? 'whole' : null,
-      shield: hero.shield,
+      sword: hero.sword && !away ? 'whole' : null,
+      shield: hero.shield && !away,
       descent: heroView.descent, // down the stairs, they go with your ball
     });
 

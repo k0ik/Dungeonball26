@@ -547,7 +547,9 @@ export function createHud(container) {
         container.appendChild(c);
         const mid = (chips.length - 1) / 2;
         const drift = (i - mid) * 34 + (Math.random() - 0.5) * 16; // fanning out a little
-        const spin = (i - mid) * 40 + (Math.random() - 0.5) * 50;
+        // Tumbling on the way down: at least a good quarter turn, either way.
+        const dirn = i - mid !== 0 ? Math.sign(i - mid) : Math.random() < 0.5 ? -1 : 1;
+        const spin = dirn * (110 + Math.random() * 90);
         const fall = box.bottom - r.top + r.height * 1.5;
         const up = -r.height * R.cardTossHeight;
         const k = R.cardTossScale;
@@ -556,9 +558,9 @@ export function createHud(container) {
           [
             { transform: 'translate(0, 0) rotate(0deg) scale(1)', easing: 'cubic-bezier(0.2, 0.75, 0.4, 1)' },
             // Up high and big, so you see what you're losing...
-            { transform: `translate(${drift * 0.3}px, ${up}px) rotate(${spin * 0.15}deg) scale(${k})`, offset: 0.32, easing: 'ease-in-out' },
-            // ...hanging there a moment...
-            { transform: `translate(${drift * 0.4}px, ${up * 0.96}px) rotate(${spin * 0.25}deg) scale(${k})`, offset: 0.5, easing: 'cubic-bezier(0.55, 0, 0.9, 0.45)' },
+            { transform: `translate(${drift * 0.3}px, ${up}px) rotate(${spin * 0.06}deg) scale(${k})`, offset: 0.28, easing: 'ease-in-out' },
+            // ...hanging there a beat...
+            { transform: `translate(${drift * 0.35}px, ${up * 0.97}px) rotate(${spin * 0.1}deg) scale(${k})`, offset: 0.38, easing: 'cubic-bezier(0.55, 0, 0.9, 0.45)' },
             // ...then dropping away off the screen.
             { transform: `translate(${drift}px, ${fall}px) rotate(${spin}deg) scale(${k * 0.8})` },
           ],

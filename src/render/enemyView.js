@@ -605,7 +605,11 @@ function ushanka(r) {
   const cover = 1.0; // radians of the dome down from its top
   const squash = U.crownHeight; // stretched tall so the dome reads (squashed lower, the ball's own top poked through)
   const quilted = clearOccluder(toonMaterial(0xffffff, { map: quiltTexture() }));
-  const plain = clearOccluder(toonMaterial(U.crownColor));
+  // The flaps are quilted too: the crown's pattern, at a size to suit a flap.
+  const flapQuilt = quiltTexture().clone();
+  flapQuilt.repeat.set(3, 2);
+  flapQuilt.needsUpdate = true;
+  const flapMat = clearOccluder(toonMaterial(0xffffff, { map: flapQuilt }));
   const fur = clearOccluder(toonMaterial(U.furColor));
   const hat = new THREE.Group();
   hat.position.y = r;
@@ -645,17 +649,20 @@ function ushanka(r) {
     const h = r * (0.55 + U.flapDrop * 0.5);
     const d = r * 0.5;
     flap.position.set(side * r * 1.04, -r * U.flapDrop * 0.5 + r * 0.15, r * 0.05);
-    const body = new THREE.Mesh(flapGeo, plain);
-    body.scale.set(w, h, d);
-    body.position.x = side * w * 0.25; // a little out from the lining
-    // The fur lining: a white flap a little larger, just behind (inside) the
-    // blue one, showing as a white border round its edge (puffs here read as spots).
+    // The blue flap runs up into the crown (no white showing at its top,
+    // so dome and flap read as one piece of the hat)...
+    const body = new THREE.Mesh(flapGeo, flapMat);
+    body.scale.set(w, h * 1.22, d * 0.95);
+    body.position.set(side * w * 0.25, h * 0.2, 0); // a little out from the lining, and up
+    // ...over its fur lining: a white flap a little larger, lower, just
+    // behind (inside) the blue one, showing only as a white edge round its
+    // front, back and foot (puffs here read as spots).
     const lining = new THREE.Mesh(flapGeo, fur);
-    lining.scale.set(w * 0.95, h * 1.14, d * 1.2);
-    lining.position.y = -h * 0.05;
+    lining.scale.set(w * 0.95, h * 1.1, d * 1.2);
+    lining.position.y = -h * 0.12;
     const hull = new THREE.Mesh(flapGeo, outlineHullMaterial);
-    hull.scale.set(w * 1.3, h * 1.2, d * 1.28);
-    hull.position.copy(lining.position);
+    hull.scale.set(w * 1.3, h * 1.38, d * 1.28);
+    hull.position.y = h * 0.04;
     flap.add(hull, lining, body);
     if (side > 0) {
       const button = new THREE.Mesh(new THREE.SphereGeometry(r * 0.07, 10, 8), clearOccluder(toonMaterial(U.buttonColor)));

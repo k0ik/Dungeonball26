@@ -17,13 +17,118 @@ const shadowMaterial = new THREE.MeshBasicMaterial({
   depthWrite: false,
 });
 
+/** A Brute's fur: short strands in light and dark, over a near-white base the body colour tints. */
+let furTex = null;
+function furTexture() {
+  if (furTex) return furTex;
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#d8d8d8';
+  g.fillRect(0, 0, c.width, c.height);
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  g.lineCap = 'round';
+  // Clumps first (soft light and dark patches), then strands, mostly running down the ball.
+  for (let i = 0; i < 90; i++) {
+    g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.16)';
+    g.beginPath();
+    g.ellipse(rnd() * c.width, rnd() * c.height, 10 + rnd() * 24, 6 + rnd() * 12, rnd() * Math.PI, 0, Math.PI * 2);
+    g.fill();
+  }
+  for (let i = 0; i < 2600; i++) {
+    const x = rnd() * c.width;
+    const y = rnd() * c.height;
+    const len = 7 + rnd() * 10;
+    const a = Math.PI / 2 + (rnd() - 0.5) * 0.9; // downward, with a little sway
+    const light = rnd() < 0.45;
+    g.strokeStyle = light ? `rgba(255,255,255,${0.35 + rnd() * 0.4})` : `rgba(0,0,0,${0.3 + rnd() * 0.35})`;
+    g.lineWidth = 1.2 + rnd() * 1.6;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.quadraticCurveTo(x + Math.cos(a + 0.4) * len * 0.5, y + Math.sin(a) * len * 0.5, x + Math.cos(a) * len, y + Math.sin(a) * len);
+    g.stroke();
+  }
+  furTex = new THREE.CanvasTexture(c);
+  furTex.colorSpace = THREE.SRGBColorSpace;
+  furTex.wrapS = THREE.RepeatWrapping;
+  furTex.anisotropy = 4;
+  return furTex;
+}
+
+const crackMat = new THREE.MeshBasicMaterial({ color: 0x24172f });
+/**
+ * A Golem's crack: a zigzag right round the ball like an egg's (on a tilt
+ * that differs from golem to golem), with a few short branches, as thin
+ * dark tubes just above the surface; children of the body, so they roll with it.
+ */
+function golemCracks(r, id = '') {
+  let seed = 11;
+  for (const ch of String(id)) seed = (seed * 31 + ch.charCodeAt(0)) % 2147483647;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const R = r * 1.004;
+  const onSphere = (lat, lon) => new THREE.Vector3(Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon)).multiplyScalar(R);
+  const group = new THREE.Group();
+  const width = r * 0.06;
+  const tube = (pts) => {
+    const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0);
+    group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, pts.length * 6, width, 4, false), crackMat));
+  };
+  const N = 18;
+  const ring = [];
+  for (let i = 0; i <= N; i++) {
+    const lon = (i / N) * Math.PI * 2;
+    const lat = (i % 2 ? 1 : -1) * (0.16 + rnd() * 0.12); // the zigzag
+    ring.push({ lat, lon });
+  }
+  ring[N] = ring[0];
+  tube(ring.map((p) => onSphere(p.lat, p.lon)));
+  // Branches off a few of the zigzag's points, running away from the middle.
+  for (let b = 0; b < 4; b++) {
+    const p = ring[1 + Math.floor(rnd() * (N - 1))];
+    const dir = Math.sign(p.lat) || 1;
+    const pts = [onSphere(p.lat, p.lon)];
+    let { lat, lon } = p;
+    for (let k = 0; k < 3; k++) {
+      lat += dir * (0.12 + rnd() * 0.1);
+      lon += (rnd() - 0.5) * 0.35;
+      pts.push(onSphere(lat, lon));
+    }
+    tube(pts);
+  }
+  // And short starbursts spread over the rest of the shell, so some crack
+  // shows whichever way the ball has come to rest.
+  for (let k = 0; k < 6; k++) {
+    const y = 1 - (2 * (k + 0.5)) / 6; // spread evenly (a Fibonacci sphere)
+    const lat0 = Math.asin(y) * 0.85;
+    const lon0 = k * 2.39996 + rnd();
+    for (let arm = 0; arm < 3; arm++) {
+      let lat = lat0;
+      let lon = lon0;
+      const heading = (arm / 3) * Math.PI * 2 + rnd() * 0.8;
+      const pts = [onSphere(lat, lon)];
+      for (let step = 0; step < 2; step++) {
+        const turn = heading + (rnd() - 0.5) * 0.9;
+        lat += Math.sin(turn) * (0.13 + rnd() * 0.08);
+        lon += (Math.cos(turn) * (0.13 + rnd() * 0.08)) / Math.max(0.3, Math.cos(lat));
+        pts.push(onSphere(lat, lon));
+      }
+      tube(pts);
+    }
+  }
+  group.rotation.set((rnd() - 0.5) * 0.9, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.9);
+  return group;
+}
+
 export function createEnemyView(ball) {
   const r = ball.radius;
   const group = new THREE.Group();
 
   const color = (ball.type && CONFIG.enemy.types[ball.type].color) ?? CONFIG.colors.enemy;
   let poisonShown = false;
-  const body = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 20), clearOccluder(toonMaterial(color)));
+  // A Brute is furry: a painted coat of short strands (its shape cue next to the similar-sized Golem).
+  const body = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 20), clearOccluder(toonMaterial(color, ball.type === 'brute' ? { map: furTexture() } : {})));
   body.position.y = r;
   const outline = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), outlineHullMaterial);
   outline.scale.setScalar(CONFIG.render.outlineScale);
@@ -47,6 +152,9 @@ export function createEnemyView(ball) {
 
   group.add(shadow, outline, body);
   if (cap) group.add(cap.pivot);
+  // A Golem that will still split is cracked round the middle like an egg
+  // about to hatch (the last, smallest pieces just die, so they're whole).
+  if (ball.type === 'golem' && (ball.stage ?? 0) < CONFIG.enemy.types.golem.stageHp.length - 1) body.add(golemCracks(r, ball.id));
 
   // A bomb has a fuse on top (its shape cue, not just its colour). Once lit
   // the body turns red and a spark flickers at the fuse's tip; the fuse

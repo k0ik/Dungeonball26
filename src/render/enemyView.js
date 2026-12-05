@@ -207,7 +207,7 @@ export function createEnemyView(ball) {
     if (cap) cap.pivot.add(goblinEars(r, color), goblinNose(r, color));
   }
   // A Brute (your mockup): a steel helmet with a red plume (upright, wobbling,
-  // flying off at 1 HP like the hats), a snout and tusks on its face, two
+  // flying off at 1 HP like the hats), a snout (and painted teeth) on its face, two
   // big fists, and a shaggy coat of fur tufts.
   if (brute) {
     const B = CONFIG.render.brute;
@@ -889,12 +889,11 @@ function bruteHelmet(r) {
   return hat;
 }
 
-/** A Brute's snout and tusks, on its face's pivot (the face looks along +z). */
+/** A Brute's snout, on its face's pivot (the face looks along +z). */
 function bruteSnout(r, color) {
   const B = CONFIG.render.brute;
   const g = new THREE.Group();
   const skin = clearOccluder(toonMaterial(new THREE.Color(color).multiplyScalar(0.75)));
-  const ivory = clearOccluder(toonMaterial(B.tuskColor));
   // The snout: a broad, flattened knob just under the eyes, with two nostrils.
   const snoutGeo = new THREE.SphereGeometry(r * 0.2, 14, 10);
   const snout = new THREE.Mesh(snoutGeo, skin);
@@ -912,28 +911,7 @@ function bruteSnout(r, color) {
     n.position.set(side * r * 0.09, -r * 0.1, r * 1.07);
     g.add(n);
   }
-  // Teeth: two wide, square-topped blocks up from the lower jaw, either side
-  // of the frown (they were pointed, curved tusks), a little narrower at the top.
-  const len = r * B.tuskLength;
-  const tuskGeo = new THREE.BoxGeometry(r * B.toothWidth, len, r * B.toothWidth * 0.6, 1, 2, 1).translate(0, len / 2, 0);
-  const pos = tuskGeo.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const t = Math.max(0, pos.getY(i) / len);
-    pos.setX(i, pos.getX(i) * (1 - 0.18 * t)); // tapering a little
-  }
-  tuskGeo.computeVertexNormals();
-  for (const side of [-1, 1]) {
-    const tusk = new THREE.Group();
-    const m = new THREE.Mesh(tuskGeo, ivory);
-    const h = new THREE.Mesh(tuskGeo, outlineHullMaterial);
-    h.scale.set(1.22, 1.1, 1.3);
-    h.position.y = -len * 0.05;
-    tusk.add(h, m);
-    // At the corners of the frown, over it, leaning out (your sketch).
-    tusk.position.set(side * r * 0.34, -r * 0.5, r * 0.84);
-    tusk.rotation.set(-0.55, 0, -side * 0.3);
-    g.add(tusk);
-  }
+  // (Its teeth are painted on the face: faces.js bruteFace.)
   return g;
 }
 

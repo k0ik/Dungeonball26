@@ -211,6 +211,22 @@ function bruteFace(g, angry, closed = false) {
   g.moveTo(38, 104);
   g.quadraticCurveTo(64, angry ? 86 : 92, 90, 104);
   g.stroke();
+  // Two big square teeth of old ivory at its corners, pointing up over it
+  // and leaning out (your sketch; drawn, since 3D blocks read as points from above).
+  const ivory = `#${CONFIG.render.brute.tuskColor.toString(16).padStart(6, '0')}`;
+  for (const [x, lean] of [[38, -0.22], [90, 0.22]]) {
+    g.save();
+    g.translate(x, 102);
+    g.rotate(lean);
+    g.fillStyle = ivory;
+    g.strokeStyle = ink;
+    g.lineWidth = 3;
+    g.beginPath();
+    g.rect(-8, -20, 16, 20);
+    g.fill();
+    g.stroke();
+    g.restore();
+  }
 }
 /** A Brute unaware of you. */
 export const bruteCalmFace = () => faceTexture('bruteCalm', (g) => bruteFace(g, false));

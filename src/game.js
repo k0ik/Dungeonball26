@@ -2221,21 +2221,16 @@ export function createGame(container, levels, startIndex = 0) {
   perfView.hidden = true;
   container.appendChild(perfView);
 
-  /** Skip to the next level (n, or three quick taps on the gold counter); not mid-death or between levels. */
+  /** Skip to the next level (n, or a tap on the gold counter); not mid-death or between levels. */
   function skipLevel() {
     if (['won', 'pick', 'exiting', 'down', 'score', 'shop'].includes(state.phase)) return;
     loadLevel(levelIndex + 1);
     levelBanner();
   }
-  let goldTaps = [];
   container.querySelector('.hud-left').addEventListener('pointerdown', (e) => {
     e.stopPropagation();
-    e.preventDefault(); // no double-tap zoom or text selection eating the taps
-    goldTaps = [...goldTaps.filter((t) => e.timeStamp - t < 900), e.timeStamp];
-    if (goldTaps.length >= 3) {
-      goldTaps = [];
-      skipLevel();
-    }
+    e.preventDefault(); // no text selection
+    skipLevel(); // one tap (three quick ones made a phone browser zoom in)
   });
 
   const debug = document.createElement('pre');

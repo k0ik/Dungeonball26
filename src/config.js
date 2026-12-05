@@ -152,7 +152,7 @@ export const CONFIG = {
         // The Slider grown up: it glides far on every move, lunges included...
         friction: 0.25, // of normal friction
         patrolRadius: 6, // tiles; its patrols range further too
-        color: 0xa9dcf5, // pale ice blue, in a purple ushanka (render.ushanka; it wore a crown of ice crystals)
+        color: 0x5aaee8, // ice blue, deeper than the hat (it was 0xa9dcf5, near white under the torch), in an ushanka (render.ushanka; it wore a crown of ice crystals)
         // ...and leaves an icy puddle on every floor tile it crosses (src/ice.js).
         puddleKick: 1.5, // tiles/s added to a ball rolling onto a puddle (once per puddle per move; never past the max launch speed)
         puddleMoves: 1, // a puddle lasts the move it's laid in and this many more, then melts
@@ -765,10 +765,11 @@ export const CONFIG = {
     // ball rolls or slides, wobbles like the goblin's hat (the same spring)
     // and flies off when it dies.
     ushanka: {
-      crownColor: 0x5e3f8c, // purple
-      quiltColor: 0x3f2a62, // the quilting's stitched lines
-      furColor: 0xeae3cf, // cream
-      buttonColor: 0x4cae4f, // green
+      crownColor: 0x84c0ea, // pale sky blue (your second mockup; it was purple, which sank into the dark floor)
+      quiltColor: 0x4a84b3, // the quilting's stitched lines
+      furColor: 0xffffff, // white
+      buttonColor: 0xe2a72c, // gold
+      crownHeight: 1.45, // the dome stretched this tall, so it reads from the high camera
       size: 1.15, // the crown's radius, in ball radii (the mockup's is about 1.4: smaller, so it doesn't hide the face from the high camera)
       forward: -1.0, // radians tipped back, onto the back of the head (as the goblin's hat): the brim must clear the eyes
       puffs: 12, // fur puffs round the brim

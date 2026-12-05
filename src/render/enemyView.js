@@ -603,8 +603,8 @@ function ushanka(r) {
   const U = CONFIG.render.ushanka;
   const R = r * U.size;
   const cover = 1.0; // radians of the dome down from its top
-  const squash = 1; // (squashed lower, the ball's own top poked through the crown)
-  const purple = clearOccluder(toonMaterial(0xffffff, { map: quiltTexture() }));
+  const squash = U.crownHeight; // stretched tall so the dome reads (squashed lower, the ball's own top poked through)
+  const quilted = clearOccluder(toonMaterial(0xffffff, { map: quiltTexture() }));
   const plain = clearOccluder(toonMaterial(U.crownColor));
   const fur = clearOccluder(toonMaterial(U.furColor));
   const hat = new THREE.Group();
@@ -612,14 +612,19 @@ function ushanka(r) {
   hat.rotation.x = U.forward;
   // The crown.
   const domeGeo = new THREE.SphereGeometry(R, 28, 12, 0, Math.PI * 2, 0, cover);
-  const dome = new THREE.Mesh(domeGeo, purple);
+  const dome = new THREE.Mesh(domeGeo, quilted);
   const domeHull = new THREE.Mesh(domeGeo, outlineHullMaterial);
   domeHull.scale.setScalar(1.05);
-  for (const m of [dome, domeHull]) m.scale.y *= squash;
+  // Stretched up from its rim: the brim stays where it sits, the top rises.
+  const lift = -(squash - 1) * R * Math.cos(cover);
+  for (const m of [dome, domeHull]) {
+    m.scale.y *= squash;
+    m.position.y = lift;
+  }
   hat.add(domeHull, dome);
   // The fur brim: puffs round the dome's edge, a little uneven.
   const rimR = R * Math.sin(cover);
-  const rimY = R * Math.cos(cover) * squash;
+  const rimY = R * Math.cos(cover);
   const puffGeo = new THREE.SphereGeometry(r * U.puffSize, 12, 8);
   for (let i = 0; i < U.puffs; i++) {
     const a = (i / U.puffs) * Math.PI * 2;

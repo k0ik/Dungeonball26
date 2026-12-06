@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { toonMaterial, outlineHullMaterial, clearOccluder } from './materials.js';
+import { toonMaterial, outlineHullMaterial, clearOccluder, matteGradient } from './materials.js';
 import { createBreather } from './breathe.js';
 import { createBlinker } from './blink.js';
 import { calmFace, angryFace, goblinCalmFace, goblinAngryFace, bruteCalmFace, bruteAngryFace, tarantulaCalmFace, tarantulaAngryFace, beachCoolFace, beachExcitedFace, beachHurtFace, jekyllSleepFace, jekyllWokenFace, jekyllAttackFace, ouchFace, deadFace, faceCap, faceRoller, blinkOf } from './faces.js';
@@ -946,7 +946,8 @@ function goblinHat(r) {
   geo.computeVertexNormals();
   const body = new THREE.Group();
   // Like the ball, the hat and fist hide pickups behind them (they clear the x-ray mask).
-  const felt = new THREE.Mesh(geo, clearOccluder(toonMaterial(0xffffff, { side: THREE.DoubleSide, map: goblinHatTexture() })));
+  // (Matte: a softer light ramp, so its folds facing the light don't flash pale.)
+  const felt = new THREE.Mesh(geo, clearOccluder(toonMaterial(0xffffff, { side: THREE.DoubleSide, map: goblinHatTexture(), gradientMap: matteGradient() })));
   const hull = new THREE.Mesh(geo, outlineHullMaterial);
   hull.scale.setScalar(1.05);
   const band = new THREE.Mesh(new THREE.TorusGeometry(hr * 0.86, 0.025, 6, 24).rotateX(Math.PI / 2), clearOccluder(toonMaterial(new THREE.Color(G.hatColor).multiplyScalar(0.6))));
@@ -1796,38 +1797,32 @@ function goblinSkin() {
     g.fillStyle = grad;
     for (const dx of [-W, 0, W]) g.fillRect(x - r + dx, y - r, r * 2, r * 2);
   }
-  // A patch of grime: a cluster of irregular lumps of olive-brown dirt, with a few darker specks.
-  const grime = (x, y, spread, n) => {
-    for (let j = 0; j < n; j++) {
-      const bx = x + (rand() - 0.5) * spread * 2;
-      const by = y + (rand() - 0.5) * spread;
-      const r = 1.3 + rand() * 2.6;
-      g.fillStyle = `rgba(${104 + rand() * 18},${90 + rand() * 14},${40 + rand() * 12},${0.7 + rand() * 0.25})`;
+  // A smudge of grime: one big irregular patch of dark olive-brown dirt,
+  // its edge soft and lumpy (a few layers, each smaller and darker), no specks.
+  const grime = (x, y, rx, ry) => {
+    for (const [k, alpha] of [[1.25, 0.22], [1, 0.4], [0.7, 0.4]]) {
+      g.fillStyle = `rgba(${66 + rand() * 10},${54 + rand() * 8},${24 + rand() * 6},${alpha})`;
       for (const dx of [-W, 0, W]) {
         g.beginPath();
-        for (let k = 0; k <= 7; k++) {
-          const a = (k / 7) * Math.PI * 2;
-          const w = 0.6 + rand() * 0.6;
-          g.lineTo(bx + dx + Math.cos(a) * r * 1.3 * w, by + Math.sin(a) * r * w);
+        for (let j = 0; j <= 11; j++) {
+          const a = (j / 11) * Math.PI * 2;
+          const w = 0.7 + rand() * 0.45;
+          g.lineTo(x + dx + Math.cos(a) * rx * k * w, y + Math.sin(a) * ry * k * w);
         }
         g.fill();
-      }
-      if (rand() < 0.35) {
-        g.fillStyle = 'rgba(62,50,22,0.85)';
-        g.fillRect(bx + (rand() - 0.5) * 4, by + (rand() - 0.5) * 3, 1.5, 1.5);
       }
     }
   };
   const front = W * 0.25; // where the face looks
   // Forehead (above the brows, below the hat's brim), temples, upper cheeks.
-  grime(front - 12, H * 0.25, 7, 7); // forehead
-  grime(front + 12, H * 0.22, 6, 5);
-  grime(front - 36, H * 0.34, 4, 4); // temples (u runs from -x: lower u is the goblin's right, your left)
-  grime(front + 35, H * 0.37, 4, 4);
-  grime(front - 27, H * 0.6, 3, 3); // upper cheeks
-  grime(front + 29, H * 0.57, 3, 2);
-  // A few elsewhere, so it's grubby all over.
-  for (let k = 0; k < 7; k++) grime(front + 50 + rand() * (W - 100), H * (0.2 + rand() * 0.6), 5, 3 + Math.floor(rand() * 3));
+  grime(front - 9, H * 0.24, 13, 7); // forehead
+  grime(front + 15, H * 0.2, 9, 5);
+  grime(front - 37, H * 0.36, 7, 9); // temples (u runs from -x: lower u is the goblin's right, your left)
+  grime(front + 37, H * 0.4, 6, 8);
+  grime(front - 28, H * 0.62, 7, 5); // cheeks
+  grime(front + 30, H * 0.64, 5, 4);
+  // A couple elsewhere, so it's grubby all over.
+  for (let k = 0; k < 4; k++) grime(front + 60 + rand() * (W - 120), H * (0.25 + rand() * 0.5), 8 + rand() * 6, 6 + rand() * 4);
   goblinSkinTex = new THREE.CanvasTexture(c);
   goblinSkinTex.colorSpace = THREE.SRGBColorSpace;
   return goblinSkinTex;
@@ -1859,7 +1854,7 @@ function goblinHatTexture() {
     const x = rand() * W;
     const y = rand() * H;
     const r = 6 + rand() * 14;
-    g.fillStyle = rand() < 0.5 ? 'rgba(255,220,170,0.08)' : 'rgba(40,20,8,0.12)';
+    g.fillStyle = `rgba(30,14,5,${0.1 + rand() * 0.14})`; // weathered: darker patches only
     for (const dx of [-W, 0, W]) {
       g.beginPath();
       g.ellipse(x + dx, y, r, r * 0.7, rand() * 3, 0, Math.PI * 2);
@@ -1869,7 +1864,7 @@ function goblinHatTexture() {
   for (let k = 0; k < 500; k++) {
     const x = rand() * W;
     const y = rand() * H;
-    g.strokeStyle = rand() < 0.5 ? 'rgba(255,225,180,0.12)' : 'rgba(30,15,5,0.15)';
+    g.strokeStyle = 'rgba(30,15,5,0.16)';
     g.lineWidth = 1;
     g.beginPath();
     g.moveTo(x, y);
@@ -1885,11 +1880,11 @@ function goblinHatTexture() {
     const w = 0.7 + rand() * 0.5;
     worn.push([wx + Math.cos(a) * 22 * w, wy + Math.sin(a) * 15 * w]);
   }
-  g.fillStyle = 'rgba(176,124,74,0.75)';
+  g.fillStyle = 'rgba(38,18,6,0.45)'; // a darker, weathered scuff
   g.beginPath();
   worn.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y)));
   g.fill();
-  g.strokeStyle = 'rgba(45,22,8,0.75)';
+  g.strokeStyle = 'rgba(28,12,4,0.5)';
   g.lineWidth = 2;
   g.stroke();
   // ...with a little tear across it.
@@ -1903,26 +1898,35 @@ function goblinHatTexture() {
   g.stroke();
   // The mended split: up its left front (u near 1), a dark seam with big sand stitches across it.
   const sx = W * 0.91;
-  g.strokeStyle = 'rgba(30,14,5,0.85)';
-  g.lineWidth = 2.5;
+  g.strokeStyle = 'rgba(18,8,3,0.95)'; // the seam, a dark gash the stitches cross
+  g.lineWidth = 7;
   g.beginPath();
-  g.moveTo(sx, H * 0.72);
-  g.lineTo(sx + 3, H * 0.45);
-  g.lineTo(sx - 1, H * 0.15);
+  g.moveTo(sx, H * 0.88);
+  g.lineTo(sx + 3, H * 0.6);
+  g.lineTo(sx - 1, H * 0.3);
   g.stroke();
-  for (let k = 0; k < 4; k++) {
-    const y = H * (0.66 - k * 0.14);
+  // Three big stitches across it: sand thread, outlined dark so each reads on its own.
+  // (Short and upright on the texture: round the narrowing cone, wide ones stretched into streaks.)
+  for (let k = 0; k < 3; k++) {
+    const y = H * (0.78 - k * 0.17);
     const x = sx + (k % 2 ? 1 : 2);
-    g.strokeStyle = '#3a220e';
-    g.lineWidth = 9;
+    g.strokeStyle = '#24130a';
+    g.lineWidth = 11;
     g.lineCap = 'round';
     g.beginPath();
-    g.moveTo(x - 12, y + 4);
-    g.lineTo(x + 12, y - 4);
+    g.moveTo(x - 7, y + 8);
+    g.lineTo(x + 7, y - 8);
     g.stroke();
-    g.strokeStyle = '#e0c890';
-    g.lineWidth = 5.5;
+    g.strokeStyle = '#e6cf98';
+    g.lineWidth = 7;
     g.stroke();
+    // Needle holes at its ends.
+    g.fillStyle = '#140802';
+    for (const [hx, hy] of [[x - 9, y + 10], [x + 9, y - 10]]) {
+      g.beginPath();
+      g.arc(hx, hy, 3, 0, Math.PI * 2);
+      g.fill();
+    }
   }
   goblinHatTex = new THREE.CanvasTexture(c);
   goblinHatTex.colorSpace = THREE.SRGBColorSpace;

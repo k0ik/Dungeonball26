@@ -14,6 +14,21 @@ function toonGradient() {
   return gradientMap;
 }
 
+let matteMap = null;
+/**
+ * A softer ramp for matte cloth (a goblin's felt hat): its lit band only a
+ * step brighter, so its folds facing the light don't flash pale.
+ */
+export function matteGradient() {
+  if (matteMap) return matteMap;
+  const bands = new Uint8Array([110, 170, 196]);
+  matteMap = new THREE.DataTexture(bands, bands.length, 1, THREE.RedFormat);
+  matteMap.minFilter = THREE.NearestFilter;
+  matteMap.magFilter = THREE.NearestFilter;
+  matteMap.needsUpdate = true;
+  return matteMap;
+}
+
 export function toonMaterial(color, extra = {}) {
   return new THREE.MeshToonMaterial({ color, gradientMap: toonGradient(), ...extra });
 }

@@ -93,7 +93,7 @@ function goblinFace(g, angry, closed = false) {
     // Weary, sunken eyes: a broad, irregular patch of dark olive round each,
     // heavier underneath (the bags), its edge lumpy, not a ring.
     const patch = (rx, ry, dy, alpha) => {
-      g.fillStyle = `rgba(42,52,18,${alpha})`;
+      g.fillStyle = `rgba(58,48,20,${alpha})`; // dark olive-brown
       g.beginPath();
       for (let k = 0; k <= 14; k++) {
         const a = (k / 14) * Math.PI * 2;
@@ -104,8 +104,9 @@ function goblinFace(g, angry, closed = false) {
       g.closePath();
       g.fill();
     };
-    patch(20, 16, 3, 0.32);
-    patch(16, 13, 3, 0.4);
+    patch(22, 18, 4, 0.35);
+    patch(18, 15.5, 4, 0.55);
+    patch(15, 13.5, 4, 0.6); // (dark right round the eye: sunken)
     if (closed) {
       // Blinking: a heavy closed lid.
       g.strokeStyle = ink;
@@ -188,21 +189,21 @@ function goblinFace(g, angry, closed = false) {
     const len = Math.hypot(nx, ny) || 1;
     const ox = (nx / len) * w;
     const oy = (ny / len) * w;
-    g.fillStyle = '#7d4a36';
+    g.fillStyle = '#5c3222';
     g.beginPath();
     g.moveTo(x0, y0);
     g.quadraticCurveTo(mx + ox, my2 + oy, x1, y1);
     g.quadraticCurveTo(mx - ox, my2 - oy, x0, y0);
     g.fill();
-    g.strokeStyle = 'rgba(70,30,20,0.75)';
-    g.lineWidth = 1.1;
+    g.strokeStyle = 'rgba(40,16,10,0.85)';
+    g.lineWidth = 1.4;
     g.beginPath();
     g.moveTo(x0 + (mx - x0) * 0.25, y0 + (my2 - y0) * 0.25);
     g.quadraticCurveTo(mx, my2, x1 + (mx - x1) * 0.25, y1 + (my2 - y1) * 0.25);
     g.stroke();
   };
-  stroke(99, 65, 111, 81, 1.5, 3.2);
-  stroke(110, 63, 101, 82, -1, 2.8);
+  stroke(98, 63, 112, 82, 2, 4.4);
+  stroke(111, 62, 100, 83, -1.5, 3.8);
 }
 
 /**

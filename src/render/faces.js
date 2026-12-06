@@ -82,40 +82,30 @@ function goblinFace(g, angry, closed = false) {
   g.translate(64, 66);
   g.scale(1.28, 1.28);
   g.translate(-64, -66);
-  // Blotches on its skin, a subtle darker green (the body has more, see enemyView's goblinSkin).
-  for (const [x, y, rx, ry] of [[30, 30, 7, 5], [37, 26, 4, 3], [96, 24, 6, 4], [24, 86, 5, 4], [102, 96, 4, 3]]) {
-    g.fillStyle = 'rgba(30,70,20,0.16)';
-    g.beginPath();
-    g.ellipse(x, y, rx, ry, 0.4, 0, Math.PI * 2);
-    g.fill();
-  }
+  // (Its grime is on its skin, which shows through round the features: enemyView's goblinSkin.)
+  let seed = angry ? 7 : 3; // the same lumps every time (and on both faces, near enough)
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const eyeY = angry ? 57 : 54;
   for (const [x, side] of [
     [44, -1],
     [84, 1],
   ]) {
-    // The socket: a dark smudge round the eye.
-    const sock = g.createRadialGradient(x, eyeY, 4, x, eyeY, angry ? 21 : 18);
-    sock.addColorStop(0, 'rgba(25,35,15,0.65)');
-    sock.addColorStop(0.65, 'rgba(25,35,15,0.4)');
-    sock.addColorStop(1, 'rgba(25,35,15,0)');
-    g.fillStyle = sock;
-    g.beginPath();
-    g.ellipse(x, eyeY + 1, angry ? 21 : 18, angry ? 16 : 15, 0, 0, Math.PI * 2);
-    g.fill();
-    // Bags under the eye: a dark crescent, and a tired line under it.
-    g.fillStyle = 'rgba(22,34,14,0.55)';
-    g.beginPath();
-    g.moveTo(x - 13, eyeY + 7);
-    g.quadraticCurveTo(x, eyeY + 22, x + 13, eyeY + 7);
-    g.quadraticCurveTo(x, eyeY + 15, x - 13, eyeY + 7);
-    g.fill();
-    g.strokeStyle = 'rgba(15,25,10,0.6)';
-    g.lineWidth = 2;
-    g.beginPath();
-    g.moveTo(x - 10 - side * 1, eyeY + 17);
-    g.quadraticCurveTo(x, eyeY + 23, x + 10 - side * 1, eyeY + 17);
-    g.stroke();
+    // Weary, sunken eyes: a broad, irregular patch of dark olive round each,
+    // heavier underneath (the bags), its edge lumpy, not a ring.
+    const patch = (rx, ry, dy, alpha) => {
+      g.fillStyle = `rgba(42,52,18,${alpha})`;
+      g.beginPath();
+      for (let k = 0; k <= 14; k++) {
+        const a = (k / 14) * Math.PI * 2;
+        const w = 0.82 + rand() * 0.3;
+        const below = Math.sin(a) > 0 ? 1.18 : 1; // reaching further down than up
+        g.lineTo(x + Math.cos(a) * rx * w, eyeY + dy + Math.sin(a) * ry * w * below);
+      }
+      g.closePath();
+      g.fill();
+    };
+    patch(20, 16, 3, 0.32);
+    patch(16, 13, 3, 0.4);
     if (closed) {
       // Blinking: a heavy closed lid.
       g.strokeStyle = ink;
@@ -143,38 +133,26 @@ function goblinFace(g, angry, closed = false) {
     const outer = x + side * 16;
     const drop = angry ? 13 : 4;
     const top = eyeY - (angry ? 20 : 22);
-    const slab = () => {
-      g.beginPath();
-      g.moveTo(outer, top);
-      g.lineTo(inner, top + drop);
-      g.lineTo(inner, top + drop + 8);
-      g.lineTo(outer + side * -2, top + 8);
-      g.closePath();
-    };
     if (angry && !closed) {
-      // Cut the eye away above the brow's lower edge (a glare).
+      // The glare: the eye cut away above the brow's lower edge, the dark patch showing there instead.
       g.save();
-      g.globalCompositeOperation = 'destination-out';
       g.beginPath();
-      g.moveTo(outer + side * 4, top + 6);
+      g.moveTo(outer + side * 5, top + 6);
       g.lineTo(inner, top + drop + 7);
       g.lineTo(inner, top - 12);
-      g.lineTo(outer + side * 4, top - 12);
+      g.lineTo(outer + side * 5, top - 12);
       g.closePath();
-      g.fill();
+      g.clip();
+      g.clearRect(0, 0, 128, 128);
       g.restore();
-      // (and the socket's smudge back where the eye was cut)
-      g.fillStyle = 'rgba(25,35,15,0.45)';
-      g.beginPath();
-      g.moveTo(outer + side * 4, top + 6);
-      g.lineTo(inner, top + drop + 7);
-      g.lineTo(inner, top);
-      g.lineTo(outer + side * 4, top - 4);
-      g.closePath();
-      g.fill();
     }
     g.fillStyle = ink;
-    slab();
+    g.beginPath();
+    g.moveTo(outer, top);
+    g.lineTo(inner, top + drop);
+    g.lineTo(inner, top + drop + 8);
+    g.lineTo(outer + side * -2, top + 8);
+    g.closePath();
     g.fill();
   }
   // The mouth: a thick frown peaked in the middle...
@@ -200,15 +178,31 @@ function goblinFace(g, angry, closed = false) {
     g.fill();
     g.stroke();
   }
-  // A red X of a scar on its right cheek.
-  g.strokeStyle = '#a32a22';
-  g.lineWidth = 3.5;
-  g.beginPath();
-  g.moveTo(100, 66);
-  g.lineTo(111, 80);
-  g.moveTo(110, 64);
-  g.lineTo(101, 81);
-  g.stroke();
+  // An old scar on its right cheek: two crossed strokes, tapered at both
+  // ends, a little crooked, muted reddish brown with a darker healed seam.
+  const stroke = (x0, y0, x1, y1, bend, w) => {
+    const mx = (x0 + x1) / 2 + bend;
+    const my2 = (y0 + y1) / 2 - bend * 0.5;
+    const nx = -(y1 - y0);
+    const ny = x1 - x0;
+    const len = Math.hypot(nx, ny) || 1;
+    const ox = (nx / len) * w;
+    const oy = (ny / len) * w;
+    g.fillStyle = '#7d4a36';
+    g.beginPath();
+    g.moveTo(x0, y0);
+    g.quadraticCurveTo(mx + ox, my2 + oy, x1, y1);
+    g.quadraticCurveTo(mx - ox, my2 - oy, x0, y0);
+    g.fill();
+    g.strokeStyle = 'rgba(70,30,20,0.75)';
+    g.lineWidth = 1.1;
+    g.beginPath();
+    g.moveTo(x0 + (mx - x0) * 0.25, y0 + (my2 - y0) * 0.25);
+    g.quadraticCurveTo(mx, my2, x1 + (mx - x1) * 0.25, y1 + (my2 - y1) * 0.25);
+    g.stroke();
+  };
+  stroke(99, 65, 111, 81, 1.5, 3.2);
+  stroke(110, 63, 101, 82, -1, 2.8);
 }
 
 /**

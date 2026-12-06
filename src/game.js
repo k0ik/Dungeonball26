@@ -2413,9 +2413,9 @@ export function createGame(container, levels, startIndex = 0) {
   // A species' own cry when wounded (over the punch) and when it dies (in
   // place of the synthesized kill); [sound, volume].
   const WOUND_SOUND = { goblin: ['goblinHit', 0.8], brute: ['bruteHit', 0.75], sticky: ['ickyHit', 0.8], rubber: ['rubberHit', 0.5] };
-  const DEATH_SOUND = { goblin: ['goblinDeath', 0.9], brute: ['bruteDeath', 1], sticky: ['ickyDeath', 1], rubber: ['rubberDeath', 0.65] };
+  const DEATH_SOUND = { goblin: ['goblinDeath', 0.9], brute: ['bruteDeath', 1], sticky: ['ickyDeath', 1], rubber: ['rubberDeath', 0.9] };
   // A species' own impact, in place of the punch, when it's struck (its cry still stacks on top); [sound, volume].
-  const IMPACT_SOUND = { rubber: ['rubberImpact', 0.6] };
+  const IMPACT_SOUND = { rubber: ['rubberImpact', 1] }; // (its files raised 3 dB: a short thump that the ouch drowned out)
   const cryOf = (table, enemy) => table[enemy.type ?? 'goblin'];
   function noticeYou(enemy, aware) {
     if (aware === !!enemy.aware) return;

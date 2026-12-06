@@ -520,6 +520,8 @@ export function grassTexture() {
     if (rand() < 0.5) pebble(g, x + 10 + rand() * 8, y + 6 + rand() * 6, 2 + rand() * 3, rand);
   }
   grassTex = toTexture(c, { color: true });
+  grassTex.flipY = false; // the canvas's top is north (up the screen): tufts stand up, pebbles lit from above
+
   return grassTex;
 }
 
@@ -547,6 +549,8 @@ export function earthTexture() {
     }
   }
   earthTex = toTexture(c, { color: true });
+  earthTex.flipY = false; // (as the grass: the canvas's top is north)
+
   return earthTex;
 }
 
@@ -604,4 +608,62 @@ export function strataTexture() {
   strataTex = toTexture(c, { color: true });
   strataTex.wrapT = THREE.ClampToEdgeWrapping;
   return strataTex;
+}
+
+/**
+ * Lava: plates of dark, cooling crust with glowing molten seams between
+ * them, bright yellow in the narrowest cracks and orange out to the
+ * plates' edges (Worley cells: each pixel's distance to the nearest
+ * plate centre against the second nearest, wrapped so it tiles). Covers
+ * two tiles each way; the lava's shader makes it churn (levelView.js).
+ */
+let lavaTex = null;
+export function lavaTexture() {
+  if (lavaTex) return lavaTex;
+  const px = 256;
+  const [c, g] = canvas(px, px);
+  const rand = rng(31);
+  const pts = Array.from({ length: 22 }, () => [rand() * px, rand() * px, 0.75 + rand() * 0.5]);
+  const img = g.createImageData(px, px);
+  const d = img.data;
+  for (let y = 0; y < px; y++) {
+    for (let x = 0; x < px; x++) {
+      let d1 = Infinity;
+      let d2 = Infinity;
+      let tone = 1;
+      for (const [cx, cy, t] of pts) {
+        let dx = Math.abs(x - cx);
+        let dy = Math.abs(y - cy);
+        dx = Math.min(dx, px - dx);
+        dy = Math.min(dy, px - dy);
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < d1) {
+          d2 = d1;
+          d1 = dist;
+          tone = t;
+        } else if (dist < d2) d2 = dist;
+      }
+      const edge = d2 - d1; // 0 on a seam
+      const i = (y * px + x) * 4;
+      if (edge < 7) {
+        // Molten: white-yellow in the seam, orange out to the plate.
+        const k = edge / 7;
+        d[i] = 255;
+        d[i + 1] = Math.round(235 - 120 * k);
+        d[i + 2] = Math.round(120 - 110 * k);
+      } else {
+        // Crust: dark red-brown, darker toward the plate's middle, glowing a little near its edge.
+        const glow = Math.max(0, 1 - (edge - 7) / 14);
+        const dark = Math.min(1, (edge - 7) / 40);
+        d[i] = Math.round((120 - 60 * dark) * tone + 120 * glow);
+        d[i + 1] = Math.round((32 - 16 * dark) * tone + 40 * glow);
+        d[i + 2] = Math.round((16 - 8 * dark) * tone);
+      }
+      d[i + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  speckle(g, px, px, rand, 0.08);
+  lavaTex = toTexture(c, { color: true });
+  return lavaTex;
 }

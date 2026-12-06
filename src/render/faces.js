@@ -188,31 +188,7 @@ function goblinFace(g, angry, closed = false) {
     g.fill();
     g.stroke();
   }
-  // An old scar on its right cheek: two crossed strokes, tapered at both
-  // ends, a little crooked, muted reddish brown with a darker healed seam.
-  const stroke = (x0, y0, x1, y1, bend, w) => {
-    const mx = (x0 + x1) / 2 + bend;
-    const my2 = (y0 + y1) / 2 - bend * 0.5;
-    const nx = -(y1 - y0);
-    const ny = x1 - x0;
-    const len = Math.hypot(nx, ny) || 1;
-    const ox = (nx / len) * w;
-    const oy = (ny / len) * w;
-    g.fillStyle = '#5c3222';
-    g.beginPath();
-    g.moveTo(x0, y0);
-    g.quadraticCurveTo(mx + ox, my2 + oy, x1, y1);
-    g.quadraticCurveTo(mx - ox, my2 - oy, x0, y0);
-    g.fill();
-    g.strokeStyle = 'rgba(40,16,10,0.85)';
-    g.lineWidth = 1.4;
-    g.beginPath();
-    g.moveTo(x0 + (mx - x0) * 0.25, y0 + (my2 - y0) * 0.25);
-    g.quadraticCurveTo(mx, my2, x1 + (mx - x1) * 0.25, y1 + (my2 - y1) * 0.25);
-    g.stroke();
-  };
-  stroke(98, 63, 112, 82, 2, 4.4);
-  stroke(111, 62, 100, 83, -1.5, 3.8);
+  // (Its scar, if it has one, is on its skin: each goblin its own, enemyView's goblinVariant.)
 }
 
 /**

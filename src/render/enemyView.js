@@ -170,7 +170,9 @@ export function createEnemyView(ball) {
   const beach = ball.type === 'rubber';
   // A training dummy (your mockup): a watermelon in a stitched burlap sack, its face painted on.
   const dummy = ball.type === 'dummy';
-  const skin = !ball.type && CONFIG.render.goblin ? { map: goblinSkin() } : ball.type === 'brute' ? { map: furTexture() } : beach ? { map: beachTexture() } : dummy ? { map: dummyTexture() } : {};
+  // Each goblin is a little different (goblinVariant): its own dirt, scar or none, hat and skin tone.
+  const gv = !ball.type && CONFIG.render.goblin ? goblinVariant(ball.id) : null;
+  const skin = gv ? { map: goblinSkin(gv) } : ball.type === 'brute' ? { map: furTexture() } : beach ? { map: beachTexture() } : dummy ? { map: dummyTexture() } : {};
   const painted = beach || dummy || (!ball.type && !!CONFIG.render.goblin); // (its texture carries its colours)
   const body = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 20), clearOccluder(toonMaterial(painted ? 0xffffff : color, skin)));
   if (beach) body.add(beachValve(r));
@@ -261,14 +263,14 @@ export function createEnemyView(ball) {
   let hat = null;
   const fists = []; // { mesh, side, cfg }: floating fists (a goblin's one, a Brute's two)
   if (!ball.type && CONFIG.render.goblin) {
-    hat = goblinHat(r);
+    hat = goblinHat(r, gv);
     helmet = hat; // flies off on death like the helmet
     group.add(hat);
-    const fist = goblinFist(r, color, 0.4, goblinSkin()); // (grubby like the rest of it)
+    const fist = goblinFist(r, color, 0.4, goblinSkin(gv)); // (grubby like the rest of it)
     group.add(fist);
     fists.push({ mesh: fist, side: 1, cfg: CONFIG.render.goblin });
     // Tiny pointy ears, on the face's pivot so they roll and turn with the face.
-    if (cap) cap.pivot.add(goblinEars(r, color));
+    if (cap) cap.pivot.add(goblinEars(r, new THREE.Color(color).multiplyScalar(gv.tone)));
   }
   // A Brute (your mockup): a steel helmet with a red plume (upright, wobbling,
   // flying off at 1 HP like the hats), a snout (and painted teeth) on its face, two
@@ -914,7 +916,7 @@ function ushanka(r) {
 }
 
 /** A goblin's floppy felt hat: a drooping brim and a cone whose tip flops over. */
-function goblinHat(r) {
+function goblinHat(r, gv) {
   const G = CONFIG.render.goblin;
   const hr = r * 0.9;
   const h = r * 1.5;
@@ -947,10 +949,10 @@ function goblinHat(r) {
   const body = new THREE.Group();
   // Like the ball, the hat and fist hide pickups behind them (they clear the x-ray mask).
   // (Matte: a softer light ramp, so its folds facing the light don't flash pale.)
-  const felt = new THREE.Mesh(geo, clearOccluder(toonMaterial(0xffffff, { side: THREE.DoubleSide, map: goblinHatTexture(), gradientMap: matteGradient() })));
+  const felt = new THREE.Mesh(geo, clearOccluder(toonMaterial(0xffffff, { side: THREE.DoubleSide, map: goblinHatTexture(gv), gradientMap: matteGradient() })));
   const hull = new THREE.Mesh(geo, outlineHullMaterial);
   hull.scale.setScalar(1.05);
-  const band = new THREE.Mesh(new THREE.TorusGeometry(hr * 0.86, 0.025, 6, 24).rotateX(Math.PI / 2), clearOccluder(toonMaterial(new THREE.Color(G.hatColor).multiplyScalar(0.6))));
+  const band = new THREE.Mesh(new THREE.TorusGeometry(hr * 0.86, 0.025, 6, 24).rotateX(Math.PI / 2), clearOccluder(toonMaterial(new THREE.Color(G.hatColor).multiplyScalar(0.6 * gv.hatTone))));
   band.position.y = 0.11;
   body.add(hull, felt, band);
   body.position.y = r * G.hatSeat;
@@ -1772,18 +1774,42 @@ function dummyKnot(r) {
  * them; a few more scattered elsewhere. Wrapped round its body, which turns
  * with its face. Also on its fist, so the two match.
  */
-let goblinSkinTex = null;
-function goblinSkin() {
-  if (goblinSkinTex) return goblinSkinTex;
+/**
+ * A goblin's own look (from its id, so the same goblin always looks the
+ * same, in play and in the inspector): a seed for its dirt and stitches,
+ * a very slight skin tone, its hat's brown (within about 10%), and a scar
+ * on one cheek or none (about half have one).
+ */
+function goblinVariant(id = '') {
+  let h = 2166136261;
+  for (const ch of String(id).replace(/^inspect-/, '')) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  let s = (h >>> 0) % 2147483646 + 1;
+  const rand = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  return {
+    seed: (h >>> 0) % 100000,
+    tone: 0.95 + rand() * 0.1, // skin: ±5%
+    hue: (rand() - 0.5) * 0.03,
+    hatTone: 0.9 + rand() * 0.2, // the hat's brown: ±10%
+    scar: rand() < 0.5 ? 0 : rand() < 0.5 ? -1 : 1, // none, its right cheek (your left), its left
+    stitches: 2 + Math.floor(rand() * 3), // 2 to 4
+  };
+}
+
+const goblinSkins = new Map();
+function goblinSkin(gv) {
+  const key = `${gv.seed}`;
+  if (goblinSkins.has(key)) return goblinSkins.get(key);
   const W = 256;
   const H = 128;
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
   const g = c.getContext('2d');
-  let seed = 53;
+  let seed = 53 + gv.seed;
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  g.fillStyle = `#${CONFIG.colors.enemy.toString(16).padStart(6, '0')}`; // its bright green
+  // Its bright green, a very slight shade off (its own tone).
+  const base = new THREE.Color(CONFIG.colors.enemy).offsetHSL(gv.hue, 0, 0).multiplyScalar(gv.tone);
+  g.fillStyle = `#${base.getHexString()}`;
   g.fillRect(0, 0, W, H);
   // Broad, soft tonal variation: a shade lighter and darker in patches (the green stays bright).
   for (let k = 0; k < 40; k++) {
@@ -1824,17 +1850,57 @@ function goblinSkin() {
   };
   const front = W * 0.25; // where the face looks
   // Forehead (above the brows, below the hat's brim), temples, upper cheeks.
-  grime(front - 9, H * 0.24, 13, 7); // forehead
-  grime(front + 15, H * 0.2, 9, 5);
-  grime(front - 37, H * 0.36, 7, 9); // temples (u runs from -x: lower u is the goblin's right, your left)
-  grime(front + 37, H * 0.4, 6, 8);
-  grime(front - 28, H * 0.62, 7, 5); // cheeks
-  grime(front + 30, H * 0.64, 5, 4);
-  // A couple elsewhere, so it's grubby all over.
-  for (let k = 0; k < 4; k++) grime(front + 60 + rand() * (W - 120), H * (0.25 + rand() * 0.5), 8 + rand() * 6, 6 + rand() * 4);
-  goblinSkinTex = new THREE.CanvasTexture(c);
-  goblinSkinTex.colorSpace = THREE.SRGBColorSpace;
-  return goblinSkinTex;
+  // Its smears: somewhere on its forehead, temples and cheeks (each goblin
+  // its own picks and turns), and a couple elsewhere.
+  const spots = [
+    [-9, 0.24, 13, 7], // forehead
+    [15, 0.2, 9, 5],
+    [-37, 0.36, 7, 9], // temples (u runs from -x: lower u is the goblin's right, your left)
+    [37, 0.4, 6, 8],
+    [-28, 0.62, 7, 5], // cheeks
+    [30, 0.64, 5, 4],
+  ];
+  for (const [dx, y, rx, ry] of spots) {
+    if (rand() < 0.25) continue; // not every goblin is dirty everywhere
+    grime(front + dx + (rand() - 0.5) * 16, H * y + (rand() - 0.5) * 10, rx * (0.8 + rand() * 0.4), ry * (0.8 + rand() * 0.4));
+  }
+  for (let k = 0; k < 2 + Math.floor(rand() * 3); k++) grime(front + 60 + rand() * (W - 120), H * (0.25 + rand() * 0.5), 8 + rand() * 6, 6 + rand() * 4);
+  // A scar (about half of them): an old one on a cheek, two crossed
+  // strokes, dark brown, crooked, tapering to points, with a darker seam.
+  if (gv.scar) {
+    const cx = front - gv.scar * 31; // (its left cheek is your right: higher u)
+    const cy = H * 0.53;
+    const stroke = (x0, y0, x1, y1, bend, w) => {
+      const mx = (x0 + x1) / 2 + bend;
+      const my = (y0 + y1) / 2 - bend * 0.5;
+      const nx = -(y1 - y0);
+      const ny = x1 - x0;
+      const len = Math.hypot(nx, ny) || 1;
+      g.fillStyle = '#5c3222';
+      g.beginPath();
+      g.moveTo(x0, y0);
+      g.quadraticCurveTo(mx + (nx / len) * w, my + (ny / len) * w, x1, y1);
+      g.quadraticCurveTo(mx - (nx / len) * w, my - (ny / len) * w, x0, y0);
+      g.fill();
+      g.strokeStyle = 'rgba(40,16,10,0.85)';
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(x0 + (mx - x0) * 0.25, y0 + (my - y0) * 0.25);
+      g.quadraticCurveTo(mx, my, x1 + (mx - x1) * 0.25, y1 + (my - y1) * 0.25);
+      g.stroke();
+    };
+    const t = (rand() - 0.5) * 0.5; // its tilt
+    const L = 7.5;
+    const end = (a) => [Math.cos(a) * L, Math.sin(a) * L];
+    const [ax, ay] = end(Math.PI * 0.3 + t);
+    const [bx, by] = end(Math.PI * 0.7 + t);
+    stroke(cx - ax, cy - ay, cx + ax, cy + ay, 1.2, 2.8);
+    stroke(cx - bx, cy - by, cx + bx, cy + by, -1, 2.4);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  goblinSkins.set(key, tex);
+  return tex;
 }
 
 /**
@@ -1844,18 +1910,19 @@ function goblinSkin() {
  * mended split up its side, sewn with a few big sand-coloured stitches
  * (the top and front are what the high camera sees).
  */
-let goblinHatTex = null;
-function goblinHatTexture() {
-  if (goblinHatTex) return goblinHatTex;
+const goblinHats = new Map();
+function goblinHatTexture(gv) {
+  const key = `${gv.seed}`;
+  if (goblinHats.has(key)) return goblinHats.get(key);
   const W = 256;
   const H = 128;
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
   const g = c.getContext('2d');
-  let seed = 61;
+  let seed = 61 + gv.seed;
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const hex = `#${CONFIG.render.goblin.hatColor.toString(16).padStart(6, '0')}`;
+  const hex = `#${new THREE.Color(CONFIG.render.goblin.hatColor).multiplyScalar(gv.hatTone).getHexString()}`; // its own brown
   g.fillStyle = hex;
   g.fillRect(0, 0, W, H);
   // Mottling and nap: soft lighter and darker patches, short fibre strokes.
@@ -1918,8 +1985,8 @@ function goblinHatTexture() {
   g.lineTo(wx + 3, wy - 2);
   g.lineTo(wx + 12, wy + 4);
   g.stroke();
-  // The mended split: up its left front (u near 1), a dark seam with big sand stitches across it.
-  const sx = W * 0.91;
+  // The mended split: up its front, a little to one side (u near 0 or 1), a dark seam with big sand stitches across it.
+  const sx = W * (rand() < 0.5 ? 0.88 + rand() * 0.06 : 0.12 + rand() * 0.05);
   // Grimy, worn felt along the seam: a ragged darker strip either side of it.
   g.fillStyle = 'rgba(26,12,4,0.38)';
   g.beginPath();
@@ -1933,10 +2000,11 @@ function goblinHatTexture() {
   g.lineTo(sx + 3, H * 0.6);
   g.lineTo(sx - 1, H * 0.3);
   g.stroke();
-  // Three big stitches across it: sand thread, outlined dark so each reads on its own.
+  // Two to four big stitches across it, spaced unevenly: sand thread, outlined dark so each reads on its own.
   // (Short and upright on the texture: round the narrowing cone, wide ones stretched into streaks.)
-  for (let k = 0; k < 3; k++) {
-    const y = H * (0.78 - k * 0.17);
+  const n = gv.stitches;
+  for (let k = 0; k < n; k++) {
+    const y = H * (0.8 - (k * 0.5) / Math.max(1, n - 1) - (rand() - 0.5) * 0.06);
     const x = sx + (k % 2 ? 1 : 2);
     g.strokeStyle = '#24130a';
     g.lineWidth = 11;
@@ -1956,8 +2024,9 @@ function goblinHatTexture() {
       g.fill();
     }
   }
-  goblinHatTex = new THREE.CanvasTexture(c);
-  goblinHatTex.colorSpace = THREE.SRGBColorSpace;
-  goblinHatTex.wrapS = THREE.RepeatWrapping;
-  return goblinHatTex;
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  goblinHats.set(key, tex);
+  return tex;
 }

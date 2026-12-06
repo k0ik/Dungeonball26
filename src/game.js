@@ -1779,6 +1779,8 @@ export function createGame(container, levels, startIndex = 0) {
       // Bank Shot: a combo-knocked enemy (one an enemy you hit ran into) hits a barrel.
       if (ev.type === 'static' && state.phase === 'shot' && state.shotRec?.comboKnocked.has(ev.ball) && (ev.obj.kind === 'barrel' || ev.obj.kind === 'explosive')) trick('Bank Shot');
       const loud = Math.min(1, ev.speed / CONFIG.aim.maxLaunchSpeed);
+      // A Tarantula knocked by anything tumbles, out of control, until it rights itself (enemyView).
+      if (ev.speed >= CONFIG.enemy.hitMinSpeed) for (const b of [ev.ball, ev.a, ev.b]) if (b?.type === 'tarantula') b.knocked = true;
       hitEffect(ev, damaging.has(ev));
       const bump = ev.type === 'wall' || (ev.type === 'static' && !objectHits.has(ev.obj));
       // A Rubber is rubber: whatever it meets (a wall, a barrel, a ball), its

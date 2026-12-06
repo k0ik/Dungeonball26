@@ -917,6 +917,16 @@ export const CONFIG = {
       bristleColor: 0x4a2716,
       faceClearDeg: 50, // none within this angle of its face
       labelLift: 0.06, // tiles: its HP bar sits a little higher (it stands up on its legs)
+      // Knocked by anything (a ball, a wall, a barrel), it tumbles out of
+      // control: it rolls like any ball, legs curled in and flailing; as it
+      // comes to a stop it hops up, rights itself in the air and lands on its legs.
+      curlLift: 1.15, // radians its legs curl up while it tumbles...
+      flail: 0.35, // ...and flail this much either way...
+      flailHz: 5, // ...this fast
+      rightSpeed: 0.35, // tiles/s: slower than this, a tumbling one hops up to right itself...
+      rightSeconds: 0.5, // ...taking this long, hop to landing...
+      rightHop: 0.45, // ...this high (tiles)
+      landSquash: 0.16, // and squashing this much as it lands
     },
     beachBall: {
       gores: [0xf6ecdc, 0x5aa6e8, 0xf6ecdc, 0xf6c445, 0xf6ecdc, 0xf06ba8], // cream, blue, cream, yellow, cream, pink

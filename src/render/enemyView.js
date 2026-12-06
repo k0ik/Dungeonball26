@@ -458,6 +458,26 @@ export function createEnemyView(ball) {
   group.add(hopper);
   breath.remove(shadow);
   group.add(shadow);
+  // A Tarantula tumbles when it's knocked: all of it rolls about its middle
+  // (the tumbler), then rights itself (see the update).
+  let tumbler = null;
+  if (spider) {
+    const mid = r * (1 + CONFIG.render.tarantula.lift);
+    tumbler = new THREE.Group();
+    tumbler.position.y = mid;
+    const inner = new THREE.Group();
+    inner.position.y = -mid;
+    for (const o of [...breath.children]) inner.add(o);
+    tumbler.add(inner);
+    breath.add(tumbler);
+  }
+  let tumble = 'no'; // 'no', 'rolling', 'righting'
+  let tumbleT = 0;
+  let landT = -1;
+  let tumbleX = ball.x;
+  let tumbleZ = ball.z;
+  const tumbleFrom = new THREE.Quaternion();
+  const upright = new THREE.Quaternion();
 
   // The hop: the ball and all it wears rise and fall on an arc (the shadow
   // stays on the floor, shrinking a little), stretching tall on the way up
@@ -498,7 +518,8 @@ export function createEnemyView(ball) {
         winceLook.x = dx / d;
         winceLook.z = dz / d;
       }
-      rollFace?.(ball, wincing && ouchFrom ? winceLook : ball.look, dt, wincing);
+      // (A tumbling Tarantula's face rolls with it, not turning on its own.)
+      rollFace?.(ball, wincing && ouchFrom ? winceLook : ball.look, tumble !== 'no' ? 0 : dt, wincing);
       // A patterned body (a Brute's fur, a Golem's cracks) turns with the face, so it rolls with the ball.
       if (patterned && cap) body.quaternion.copy(cap.pivot.quaternion);
       // A Tarantula's body and legs turn (only about upright) with its face; the legs walk.
@@ -507,7 +528,53 @@ export function createEnemyView(ball) {
         const yaw = Math.atan2(faceAt.x, faceAt.z);
         body.rotation.set(0, yaw, 0);
         legs.object.rotation.y = yaw;
-        legs.walk(ball, dying < 0 ? dt : 0);
+        // Knocked (ball.knocked, set by the game on any collision): it tumbles,
+        // rolling with the distance it covers; slowing to a stop, it hops up,
+        // turns upright in the air and lands on its legs.
+        const T = CONFIG.render.tarantula;
+        const tx = ball.x - tumbleX;
+        const tz = ball.z - tumbleZ;
+        const td = Math.hypot(tx, tz);
+        tumbleX = ball.x;
+        tumbleZ = ball.z;
+        if (ball.knocked && tumble === 'no' && dying < 0) tumble = 'rolling';
+        let curling = 0;
+        if (tumble === 'rolling') {
+          curling = 1;
+          if (td > 1e-6 && td < 2) tumbler.quaternion.premultiply(rollQ.setFromAxisAngle(rollAxis.set(tz, 0, -tx).divideScalar(td), td / (r * (1 + T.lift))));
+          if (Math.hypot(ball.vx, ball.vz) < T.rightSpeed && dt > 0) {
+            tumble = 'righting';
+            tumbleT = 0;
+            tumbleFrom.copy(tumbler.quaternion);
+          }
+        } else if (tumble === 'righting') {
+          tumbleT += dt;
+          const t = Math.min(1, tumbleT / T.rightSeconds);
+          // Upright a little before it lands; its legs come down to meet the floor.
+          const u = Math.min(1, t * 1.35);
+          tumbler.quaternion.slerpQuaternions(tumbleFrom, upright, u * u * (3 - 2 * u));
+          hopper.position.y = Math.sin(Math.PI * t) * T.rightHop;
+          curling = 1 - u;
+          if (t >= 1) {
+            tumble = 'no';
+            ball.knocked = false;
+            tumbler.quaternion.identity();
+            hopper.position.y = 0;
+            landT = 0;
+          }
+        }
+        if (landT >= 0) {
+          // The landing: a quick squash.
+          landT += dt;
+          const k = Math.min(1, landT / 0.2);
+          const sq = T.landSquash * Math.sin(Math.PI * k);
+          hopper.scale.set(1 + sq * 0.5, 1 - sq, 1 + sq * 0.5);
+          if (k >= 1) {
+            landT = -1;
+            hopper.scale.set(1, 1, 1);
+          }
+        }
+        legs.walk(ball, dying < 0 ? dt : 0, curling);
       }
       // A beach ball's stripes roll freely with the ball, on their own: they
       // never come round upright when it stops (the face does, as on any enemy).
@@ -1318,12 +1385,14 @@ function spiderLegs(r) {
   }
   let phase = 0;
   let size = 0; // how big the steps are (0 standing, 1 walking)
+  let curl = 0; // 0 standing .. 1 curled in, flailing (tumbling)
+  let clock = 0;
   let lastX = null;
   let lastZ = null;
   function pose() {
-    for (const { pivot, side, a, set } of legs) {
+    legs.forEach(({ pivot, side, a, set }, i) => {
       const p = phase + set * Math.PI;
-      const up = Math.max(0, Math.sin(p)) * T.stepLift * size;
+      const up = Math.max(0, Math.sin(p)) * T.stepLift * size + curl * (T.curlLift + T.flail * Math.sin(clock * T.flailHz * Math.PI * 2 + i * 1.7));
       const swing = -Math.cos(p) * T.stepSwing * size; // forward while lifted
       const ang = a + swing; // ahead of straight out
       const dx = side * Math.cos(ang);
@@ -1331,12 +1400,13 @@ function spiderLegs(r) {
       pivot.position.x = dx * r * T.hipOut;
       pivot.position.z = dz * r * T.hipOut;
       pivot.rotation.set(0, Math.atan2(-dz, dx), up);
-    }
+    });
   }
   pose();
   return {
     object,
-    walk(ball, dt) {
+    /** `curling` (0..1): how far curled in and flailing it should be (tumbling), rather than walking. */
+    walk(ball, dt, curling = 0) {
       if (lastX == null) {
         lastX = ball.x;
         lastZ = ball.z;
@@ -1345,9 +1415,11 @@ function spiderLegs(r) {
       lastX = ball.x;
       lastZ = ball.z;
       if (dt <= 0 || d > 2) return;
-      phase += (d / T.stride) * Math.PI * 2;
+      clock += dt;
+      curl += (curling - curl) * (1 - Math.exp(-14 * dt));
+      if (curling < 0.5) phase += (d / T.stride) * Math.PI * 2; // (no steps while tumbling)
       const speed = Math.hypot(ball.vx, ball.vz);
-      const want = Math.min(1, speed / T.walkSpeed);
+      const want = curling > 0.5 ? 0 : Math.min(1, speed / T.walkSpeed);
       size += (want - size) * (1 - Math.exp(-(want > size ? 12 : 5) * dt));
       pose();
     },

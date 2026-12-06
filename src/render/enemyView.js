@@ -168,8 +168,12 @@ export function createEnemyView(ball) {
   // A Brute is furry: a painted coat of short strands (its shape cue next to the similar-sized Golem).
   // A Rubber is a beach ball (your mockup): coloured gores and a valve cap.
   const beach = ball.type === 'rubber';
-  const body = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 20), clearOccluder(toonMaterial(beach ? 0xffffff : color, ball.type === 'brute' ? { map: furTexture() } : beach ? { map: beachTexture() } : {})));
+  // A training dummy (your mockup): a watermelon in a stitched burlap sack, its face painted on.
+  const dummy = ball.type === 'dummy';
+  const skin = ball.type === 'brute' ? { map: furTexture() } : beach ? { map: beachTexture() } : dummy ? { map: dummyTexture() } : {};
+  const body = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 20), clearOccluder(toonMaterial(beach || dummy ? 0xffffff : color, skin)));
   if (beach) body.add(beachValve(r));
+  if (dummy) body.add(dummyKnot(r));
   body.position.y = r;
   const outline = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), outlineHullMaterial);
   outline.scale.setScalar(CONFIG.render.outlineScale);
@@ -190,7 +194,7 @@ export function createEnemyView(ball) {
   let glance = 1;
   const calm = beach ? () => beachCoolFace(glance) : goblin ? goblinCalmFace : brute ? bruteCalmFace : spider ? tarantulaCalmFace : jekyll ? () => jekyllSleepFace() : calmFace;
   const angryLook = beach ? beachExcitedFace : goblin ? goblinAngryFace : brute ? bruteAngryFace : spider ? tarantulaAngryFace : jekyll ? () => (ball.jekyllAttack ? jekyllAttackFace() : jekyllWokenFace()) : angryFace;
-  const cap = ball.type === 'bomb' || ball.type === 'gold' ? null : faceCap(calm(), r);
+  const cap = ball.type === 'bomb' || ball.type === 'gold' || dummy ? null : faceCap(calm(), r); // (a dummy's face is painted on its sack)
   const face = cap?.face ?? null;
   const patterned = ball.type === 'brute' || ball.type === 'golem';
   let angry = false;
@@ -507,7 +511,8 @@ export function createEnemyView(ball) {
       }
       // A beach ball's stripes roll freely with the ball, on their own: they
       // never come round upright when it stops (the face does, as on any enemy).
-      if (beach) {
+      // (A dummy rolls the same way, sack, face and all: it never rights itself, and may end up melon side up.)
+      if (beach || dummy) {
         const dx = ball.x - lastRollX;
         const dz = ball.z - lastRollZ;
         const d = Math.hypot(dx, dz);
@@ -521,7 +526,7 @@ export function createEnemyView(ball) {
       if (helmet && !helmetFly && ball.hp <= 1 && ball.hp > 0 && dying < 0) popHelmet();
       if (hat && !helmetFly && helmet === hat) wobbleHat(dt);
       if (fists.length && dying < 0) moveFist(dt);
-      if (dying < 0) breathe(breath, dt, Math.hypot(ball.vx, ball.vz), angry);
+      if (dying < 0 && !dummy) breathe(breath, dt, Math.hypot(ball.vx, ball.vz), angry); // (a dummy is a thing: it doesn't breathe)
       if (face && dying < 0) setMap(blink(faceTex, dt));
       rockHelmet(dt);
       if (ouchLeft > 0 && (ouchLeft -= dt) <= 0) showFace(angry ? angryLook() : calm());
@@ -1396,4 +1401,170 @@ function spiderBristles(r) {
     hairs.setMatrixAt(i, m);
   });
   return hairs;
+}
+
+/**
+ * A training dummy's skin (your mockup), wrapped round its sphere (u round
+ * from -x, so the front, +z, is a quarter of the way along; v up): burlap
+ * down to a ragged hem below the middle, a watermelon's stripes under it.
+ * On the burlap, its face stitched on in dark thread (angry brows, two
+ * eyes, a gritted mouth), a tally of four strokes and a slash on its cheek,
+ * a blue patch sewn on below it, and a rope seam laced down its side.
+ */
+let dummyTex = null;
+function dummyTexture() {
+  if (dummyTex) return dummyTex;
+  const W = 512;
+  const H = 256;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const g = c.getContext('2d');
+  let seed = 41;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  // The watermelon: dark and light green stripes, a little wavy.
+  g.fillStyle = '#b9c457';
+  g.fillRect(0, 0, W, H);
+  g.fillStyle = '#2f5a1e';
+  for (let i = 0; i < 16; i++) {
+    const x0 = (i / 16) * W;
+    g.beginPath();
+    for (let y = 120; y <= H; y += 8) g.lineTo(x0 + Math.sin(y * 0.09 + i) * 4, y);
+    for (let y = H; y >= 120; y -= 8) g.lineTo(x0 + 14 + Math.sin(y * 0.09 + i + 1) * 4, y);
+    g.fill();
+  }
+  // The burlap, down to a ragged hem (a little below the middle).
+  const hem = [];
+  for (let x = 0; x <= W; x += 8) hem.push([x, 176 + (rand() - 0.5) * 14 + Math.sin(x * 0.05) * 5]);
+  g.save();
+  g.beginPath();
+  g.moveTo(0, 0);
+  g.lineTo(W, 0);
+  for (let k = hem.length - 1; k >= 0; k--) g.lineTo(hem[k][0], hem[k][1]);
+  g.closePath();
+  g.fillStyle = '#b98a55';
+  g.fill();
+  g.clip();
+  // The weave: rows and columns of threads, light and dark.
+  for (let y = 0; y < H; y += 4) {
+    g.fillStyle = `rgba(${y % 8 ? '255,235,200' : '90,60,30'},${0.08 + rand() * 0.06})`;
+    g.fillRect(0, y, W, 2);
+  }
+  for (let x = 0; x < W; x += 4) {
+    g.fillStyle = `rgba(${x % 8 ? '90,60,30' : '255,235,200'},${0.06 + rand() * 0.06})`;
+    g.fillRect(x, 0, 2, H);
+  }
+  g.restore();
+  // Frayed threads hanging off the hem.
+  g.strokeStyle = '#a77a48';
+  g.lineWidth = 1.5;
+  for (const [x, y] of hem) {
+    for (let k = 0; k < 2; k++) {
+      g.beginPath();
+      const fx = x + rand() * 8;
+      g.moveTo(fx, y - 2);
+      g.lineTo(fx + (rand() - 0.5) * 3, y + 3 + rand() * 6);
+      g.stroke();
+    }
+  }
+  // The rope seam, laced down its right side (just round from the face).
+  const sx = 214;
+  g.strokeStyle = '#8a5f30';
+  g.lineWidth = 3;
+  g.beginPath();
+  g.moveTo(sx, 0);
+  g.lineTo(sx, 182);
+  g.stroke();
+  for (let y = 8; y < 180; y += 13) {
+    g.strokeStyle = '#d6a868';
+    g.lineWidth = 6;
+    g.beginPath();
+    g.moveTo(sx - 7, y);
+    g.lineTo(sx + 7, y + 8);
+    g.stroke();
+    g.strokeStyle = 'rgba(90,55,25,0.6)';
+    g.lineWidth = 1.5;
+    g.stroke();
+  }
+  // The face, stitched in dark thread, centred on the front (u = 0.25).
+  const ink = '#3a2312';
+  g.strokeStyle = ink;
+  g.fillStyle = ink;
+  g.lineCap = 'round';
+  g.lineWidth = 9;
+  g.beginPath();
+  g.moveTo(92, 76);
+  g.lineTo(120, 92);
+  g.moveTo(164, 76);
+  g.lineTo(136, 92);
+  g.stroke();
+  for (const x of [110, 146]) {
+    g.beginPath();
+    g.ellipse(x, 106, 7, 9, 0, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.lineWidth = 6;
+  g.beginPath();
+  g.roundRect(100, 124, 56, 24, 11);
+  g.stroke();
+  g.beginPath();
+  g.moveTo(128, 126);
+  g.lineTo(128, 146);
+  g.stroke();
+  // The tally on its cheek: four strokes and a slash.
+  g.lineWidth = 3.5;
+  g.beginPath();
+  for (let k = 0; k < 4; k++) {
+    g.moveTo(172 + k * 6, 100);
+    g.lineTo(172 + k * 6, 118);
+  }
+  g.moveTo(167, 113);
+  g.lineTo(196, 104);
+  g.stroke();
+  // A blue patch sewn on below the tally, with big stitches.
+  g.save();
+  g.translate(190, 150);
+  g.rotate(-0.15);
+  g.fillStyle = '#4e5f7a';
+  g.fillRect(-17, -15, 34, 30);
+  g.strokeStyle = 'rgba(20,25,40,0.5)';
+  g.lineWidth = 2;
+  g.strokeRect(-17, -15, 34, 30);
+  g.strokeStyle = '#d6a868';
+  g.lineWidth = 3;
+  for (const [x, y, dx, dy] of [[-17, -8, -5, 0], [-17, 8, -5, 0], [17, -8, 5, 0], [17, 8, 5, 0], [-6, -15, 0, -5], [6, 15, 0, 5]]) {
+    g.beginPath();
+    g.moveTo(x - dx, y - dy);
+    g.lineTo(x + dx, y + dy);
+    g.stroke();
+  }
+  g.restore();
+  dummyTex = new THREE.CanvasTexture(c);
+  dummyTex.colorSpace = THREE.SRGBColorSpace;
+  return dummyTex;
+}
+
+/**
+ * The top of a dummy's sack: a tuft of burlap gathered up and tied off with
+ * a twist of rope, outlined (on its body, so it rolls with it).
+ */
+function dummyKnot(r) {
+  const knot = new THREE.Group();
+  const rope = clearOccluder(toonMaterial(0xc99a5a));
+  // The rope: a fat ring round the neck of the sack.
+  const ringGeo = new THREE.TorusGeometry(r * 0.2, r * 0.085, 8, 18).rotateX(Math.PI / 2);
+  const ringHull = new THREE.Mesh(ringGeo, outlineHullMaterial);
+  ringHull.scale.setScalar(1.1);
+  knot.add(ringHull, new THREE.Mesh(ringGeo, rope));
+  // The tuft: the gathered burlap above it, flaring out, its top frayed (a jagged rim).
+  const tuftGeo = new THREE.CylinderGeometry(r * 0.3, r * 0.16, r * 0.42, 12, 1, true).translate(0, r * 0.25, 0);
+  const pos = tuftGeo.attributes.position;
+  for (let i = 0; i < pos.count; i++) if (pos.getY(i) > r * 0.3) pos.setY(i, pos.getY(i) + (i % 3 === 0 ? r * 0.08 : i % 3 === 1 ? -r * 0.04 : 0));
+  tuftGeo.computeVertexNormals();
+  const tuftMat = clearOccluder(toonMaterial(0xb98a55, { side: THREE.DoubleSide }));
+  const tuftHull = new THREE.Mesh(tuftGeo, outlineHullMaterial);
+  tuftHull.scale.setScalar(1.08);
+  knot.add(tuftHull, new THREE.Mesh(tuftGeo, tuftMat));
+  knot.position.y = r * 0.99; // (the ring sits on the crown, not sunk into it)
+  return knot;
 }

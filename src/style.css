@@ -113,6 +113,10 @@ body {
 .tag.gold .fill {
   background: #f2c230;
 }
+/* A training dummy's: light grey, not an enemy's colour. */
+.tag.dummy .fill {
+  background: #d4d6da;
+}
 
 /* One notch per HP point, so a bar shows both level and damage taken. */
 .tag .hp::after {

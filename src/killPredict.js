@@ -45,7 +45,7 @@ export function predictKill(world, hero, seconds, kicked = new Map(), elastic = 
     applyBumperKicks(w, kicks, CONFIG.aim.maxLaunchSpeed, elastic && { ...elastic, ball: h });
     w.events.length = 0;
     for (const o of outcomes) {
-      if (o.type !== 'kill') continue;
+      if (o.type !== 'kill' || o.tool) continue; // (a dummy bursting is no kill: no kill cam)
       const target = real.get(o.target);
       if (target) return { target, x: o.target.x, z: o.target.z, t, index: kills };
       kills++; // a golem piece born in the prediction: counts toward a combo, no cam

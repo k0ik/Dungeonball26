@@ -250,6 +250,16 @@ export const CONFIG = {
         lungeSpeed: 9, // tiles/s (basic 6): fast enough that its scuttle still reaches about 11 tiles
         color: 0x7b4325, // a reddish tarantula brown
       },
+      dummy: {
+        // A training dummy (your mockup): a tool ball, like the Gold ball. A
+        // watermelon in a stitched burlap sack, tied at the top. It never
+        // moves on its own, never attacks, shows no "!", and isn't a kill;
+        // it just takes hits: any two (yours, a combo, a blast) and it bursts.
+        hits: 2,
+        color: 0xb98a55, // burlap (its splats and bursts)
+        hpColor: 0xd4d6da, // its HP bar: light grey (not an enemy's)
+        juiceColor: 0xe2445a, // the watermelon inside, when it bursts
+      },
       ghost: {
         // Every other round it fades: while faded, balls pass through it and
         // it can't hurt or be hurt, though it doesn't know it and acts as
@@ -411,6 +421,7 @@ export const CONFIG = {
     bomb: { name: 'Bomb', text: 'Not an enemy, just a bomb. The first hit lights its fuse; it blows up where it comes to rest, hurting every ball nearby and setting off red barrels.' },
     jekyll: { name: 'Jekyll', text: 'Dozes peacefully until something hits it. Then it wakes in a rage and attacks whatever ball is nearest, friend or foe, which can wake other Jekylls in turn.' },
     tarantula: { name: 'Tarantula', text: 'A hairy spider. It walks rather than rolls, and its legs grip the floor: hit it and it skids only a short way, so it is hard to knock into anything. It scuttles at you fast and stops dead.' },
+    dummy: { name: 'Training Dummy', text: 'A watermelon in a burlap sack. It never moves on its own and never fights back: knock it about, or knock things into it. Two hits and it bursts.' },
     ghost: { name: 'Ghost', text: 'Fades in and out every round. While faded, balls pass straight through it and it can neither hurt nor be hurt.' },
     gold: { name: 'Gold Ball', text: 'A ball of gold. Knock it around and it sheds coins as it rolls, shrinking with each shot that hits it.' },
     barrel: { name: 'Barrel', text: 'A bumper that kicks balls off it faster. Two hits break it open, and it may hold a potion, a shield or a sword.' },

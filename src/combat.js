@@ -38,7 +38,7 @@ export function createEnemy({ x, z, level, id, type = null, stage = 0 }) {
   if (T?.friction != null) ball.friction = T.friction;
   if (T?.mass != null) ball.mass = T.mass;
   // A Gold ball's "HP" is its shots left (its bar counts them down).
-  ball.maxHp = type === 'golem' ? T.stageHp[stage] : type === 'gold' ? T.shots : Math.min(E.maxHp, enemyMaxHp(level) * (T?.hpScale ?? 1));
+  ball.maxHp = type === 'golem' ? T.stageHp[stage] : type === 'gold' ? T.shots : type === 'dummy' ? T.hits : Math.min(E.maxHp, enemyMaxHp(level) * (T?.hpScale ?? 1));
   ball.hp = ball.maxHp;
   ball.lastHit = -Infinity;
   return ball;
@@ -121,6 +121,7 @@ export function createCombat() {
       split(enemy, time, out, ev);
       return;
     }
+    if (enemy.type === 'dummy') amount = 1; // a dummy counts hits, not damage
     enemy.hp = Math.max(0, enemy.hp - amount);
     if (enemy.type === 'jekyll' && enemy.hp > 0) enemy.enraged = true; // provoked: it attacks on the next enemy move
     // The cooldown guards against the hero grinding; combos have their own
@@ -134,7 +135,8 @@ export function createCombat() {
       chain = damagedThisShot.size;
     }
     out.push({ type: kind, target: enemy, amount, event: ev, chain });
-    if (enemy.hp === 0) out.push({ type: 'kill', target: enemy, shotKills: ++killsThisShot });
+    // (A dummy bursting leaves the board like a kill, but isn't one: no shot kill, no bonus turn.)
+    if (enemy.hp === 0) out.push(enemy.type === 'dummy' ? { type: 'kill', target: enemy, tool: true, shotKills: killsThisShot } : { type: 'kill', target: enemy, shotKills: ++killsThisShot });
   }
 
   return {
@@ -250,6 +252,7 @@ export function createCombat() {
       world = w;
       enemy.hp = 0;
       world.balls = world.balls.filter((b) => b !== enemy);
+      if (enemy.type === 'dummy') return [{ type: 'kill', target: enemy, tool: true, shotKills: killsThisShot, fell: true }]; // (not a kill)
       return [{ type: 'kill', target: enemy, shotKills: ++killsThisShot, fell: true }];
     },
     /**

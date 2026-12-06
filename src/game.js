@@ -252,7 +252,7 @@ export function createGame(container, levels, startIndex = 0) {
 
   /** Is `enemy` sitting on a key? */
   const onKey = (enemy) => world.items.some((it) => it.kind === 'key' && Math.hypot(it.x - enemy.x, it.z - enemy.z) < enemy.radius + CONFIG.enemy.keyClearance);
-  const isTool = (b) => b.type === 'bomb' || b.type === 'gold';
+  const isTool = (b) => b.type === 'bomb' || b.type === 'gold' || b.type === 'dummy';
 
   /** Draw an enemy (and its HP bar); it must already be in world.balls. */
   function addEnemyView(enemy) {
@@ -261,6 +261,7 @@ export function createGame(container, levels, startIndex = 0) {
     enemyViews.set(enemy, view);
     // A bomb can't be hurt (its fuse is its state); a Gold ball's bar counts its shots left.
     if (enemy.type === 'gold') overlay.addBar(enemy, 'gold');
+    else if (enemy.type === 'dummy') overlay.addBar(enemy, 'dummy'); // a light grey bar
     else if (enemy.type !== 'bomb') overlay.addBar(enemy);
   }
 
@@ -1758,7 +1759,7 @@ export function createGame(container, levels, startIndex = 0) {
           // none when a bomb's blast set it off
           const hitHero = o.victim.kind === 'enemy' && combat.hasHitHero(o.victim);
           const outs = combat.explosion(world, o.victim, hero);
-          if (o.victim.kind === 'enemy' && outs.some((x) => x.type === 'kill')) {
+          if (o.victim.kind === 'enemy' && outs.some((x) => x.type === 'kill' && !x.tool)) {
             // Barrel of Fun: on your shot, it died setting a red barrel off;
             // Backfire: on the enemy turn, it had just hit you.
             if (state.phase === 'shot') trick('Barrel of Fun');
@@ -1869,8 +1870,8 @@ export function createGame(container, levels, startIndex = 0) {
           // Boomerang (it bounced off another enemy since your last hit).
           const R = state.shotRec;
           const prev = R.hitAt.get(o.target);
-          if (o.target.hp <= 0 && prev != null && world.time - prev <= CONFIG.doubleTapSeconds) trick('Double Tap');
-          if (o.target.hp <= 0 && R.bounced.has(o.target)) trick('Boomerang');
+          if (o.target.hp <= 0 && !isTool(o.target) && prev != null && world.time - prev <= CONFIG.doubleTapSeconds) trick('Double Tap');
+          if (o.target.hp <= 0 && !isTool(o.target) && R.bounced.has(o.target)) trick('Boomerang');
           R.hitAt.set(o.target, world.time);
           R.bounced.delete(o.target);
         }
@@ -1886,7 +1887,7 @@ export function createGame(container, levels, startIndex = 0) {
         }
         if (o.type === 'hit' && state.phase === 'shot') {
           // Poisoned Pen: an enemy you hit yourself is poisoned (see newRound).
-          if (card('poisonedPen') && o.target.hp > 0 && !['golem', 'bomb', 'gold'].includes(o.target.type)) o.target.poisoned = true;
+          if (card('poisonedPen') && o.target.hp > 0 && !['golem', 'bomb', 'gold', 'dummy'].includes(o.target.type)) o.target.poisoned = true;
           // Bug Zapper (was Wizard's Staff): lightning from the enemy you hit
           // to those near it, once this batch is handled (a golem's pieces
           // need their views first).
@@ -1929,6 +1930,16 @@ export function createGame(container, levels, startIndex = 0) {
           const wound = cryOf(WOUND_SOUND, o.target) ?? ['pain', 0.8];
           sfx.play(wound[0], wound[1], { pitch: 0.95 + Math.random() * 0.1, minInterval: 0.08 });
         }
+      } else if (o.type === 'kill' && o.tool) {
+        // A training dummy bursts: burlap flies, watermelon splats; no kill, no gold, no kill cam.
+        const D = CONFIG.enemy.types.dummy;
+        sfx.play('barrelBreak', 0.7, { pitch: 0.75 + Math.random() * 0.1 });
+        if (!o.fell) {
+          enemyViews.get(o.target)?.die();
+          effects.kill(o.target.x, o.target.z, D.color);
+          effects.splat(o.target.x, o.target.z, o.target.vx, o.target.vz, D.juiceColor, true, onFloor, wallHit);
+        }
+        overlay.removeBar(o.target);
       } else if (o.type === 'kill') {
         // The kill streak: every kill in your shots, in a row (tool balls aside).
         if (state.phase === 'shot' && state.lvl && !isTool(o.target)) {

@@ -353,6 +353,66 @@ function slopeDecal(kind, col, row) {
   return mesh;
 }
 
+/**
+ * An arrow tile: a dark inset plate, and over it two chevrons pointing the
+ * tile's way, glowing (additive) and drifting slowly along it
+ * (render.boost). Every arrow tile shares one scrolling texture, so a run
+ * of them flows as one; tickLevelView moves it.
+ */
+let boostTextures = null;
+function boostDecal(kind, col, row) {
+  const B = CONFIG.render.boost;
+  if (!boostTextures) {
+    const make = (draw) => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 128;
+      draw(c.getContext('2d'));
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    };
+    const plate = make((g) => {
+      g.fillStyle = `rgba(0,0,0,${B.plate})`;
+      g.beginPath();
+      g.roundRect(7, 7, 114, 114, 18);
+      g.fill();
+    });
+    // Two chevrons a tile, pointing to the canvas's top (north, before turning); it tiles seamlessly up and down.
+    const chevrons = make((g) => {
+      g.strokeStyle = `#${B.color.toString(16).padStart(6, '0')}`;
+      g.lineWidth = 13;
+      g.lineCap = 'round';
+      g.lineJoin = 'round';
+      for (const y of [16, 80]) {
+        g.beginPath();
+        g.moveTo(30, y + 30);
+        g.lineTo(64, y);
+        g.lineTo(98, y + 30);
+        g.stroke();
+      }
+    });
+    chevrons.wrapT = THREE.RepeatWrapping;
+    boostTextures = { plate, chevrons };
+  }
+  const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  const tile = new THREE.Group();
+  const plate = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: boostTextures.plate, transparent: true, depthWrite: false }));
+  plate.position.y = 0.004;
+  plate.renderOrder = 1;
+  const glow = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: boostTextures.chevrons, transparent: true, opacity: B.opacity, blending: THREE.AdditiveBlending, depthWrite: false }));
+  glow.position.y = 0.006;
+  glow.renderOrder = 1;
+  tile.add(plate, glow);
+  tile.position.set(col + 0.5, 0, row + 0.5);
+  tile.rotation.y = { boostN: 0, boostE: -Math.PI / 2, boostS: Math.PI, boostW: Math.PI / 2 }[kind];
+  return tile;
+}
+
+/** Per frame: the arrow tiles' chevrons drift along their arrows. */
+export function tickLevelView(dt) {
+  if (boostTextures) boostTextures.chevrons.offset.y = (boostTextures.chevrons.offset.y - CONFIG.render.boost.scroll * dt) % 1;
+}
+
 export function buildLevelView(level) {
   const group = new THREE.Group();
   const h = CONFIG.render.wallHeight;
@@ -389,6 +449,7 @@ export function buildLevelView(level) {
         pushQuad(floorPos, floorCol, [col, 0, row + 1], [col + 1, 0, row + 1], [col + 1, 0, row], [col, 0, row], color);
       }
       if (tile === 'divot' || tile === 'bump') group.add(slopeDecal(tile, col, row));
+      if (tile.startsWith('boost')) group.add(boostDecal(tile, col, row));
     }
   }
   group.add(meshFrom(floorPos, floorCol));

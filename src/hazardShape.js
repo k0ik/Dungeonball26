@@ -15,7 +15,7 @@
 const kindAt = (level, col, row) =>
   row < 0 || row >= level.height || col < 0 || col >= level.width ? 'wall' : level.tiles[row][col];
 const isHole = (t) => t === 'pit' || t === 'lava';
-const isOpen = (t) => t === 'floor' || t === 'exit' || t === 'divot' || t === 'bump';
+const isOpen = (t) => t === 'floor' || t === 'exit' || t === 'divot' || t === 'bump' || t?.startsWith?.('boost');
 
 // A tile's corners, in order round the tile: 0 top-left (x0, z0), 1 top-right,
 // 2 bottom-right, 3 bottom-left; (sx, sz) is the corner's side of the tile.

@@ -28,7 +28,7 @@ import { createCombat, createEnemy } from './combat.js';
 import { canSee, lungeClear } from './sight.js';
 import { lungeVelocity, patrolMove, pickPatrollers, walkDistances, seekerMove } from './turns.js';
 import { shotFromDrag, previewPath } from './aim.js';
-import { buildLevelView } from './render/levelView.js';
+import { buildLevelView, tickLevelView } from './render/levelView.js';
 import { setSeeThrough } from './render/materials.js';
 import { createBallView } from './render/ballView.js';
 import { createEnemyView } from './render/enemyView.js';
@@ -2689,6 +2689,7 @@ export function createGame(container, levels, startIndex = 0) {
     updateCardPicks(dt);
     pullCoins(dt);
     itemsView.update(dt, rig.viewWidth / CONFIG.camera.baseViewWidth);
+    tickLevelView(dt);
     for (const [enemy, view] of enemyViews) {
       view.update(dt);
       if (view.gone) {

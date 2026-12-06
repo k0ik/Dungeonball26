@@ -35,6 +35,12 @@ export const LEGEND = {
   '~': 'lava', // a lava pit: the same, sunk below the floor with glowing lava
   u: 'divot', // a shallow dish that pulls rolling balls toward its centre
   n: 'bump', // a low mound that pushes rolling balls away from its centre
+  // Arrow tiles (boosters): chevrons pointing one way; a ball rolling onto
+  // one gets a fixed nudge that way (see physics.js applyBoost).
+  '^': 'boostN',
+  v: 'boostS',
+  '<': 'boostW',
+  '>': 'boostE',
   '=': 'half', // a half-wall: blocks balls like a wall, but enemies see over it
 };
 
@@ -163,6 +169,10 @@ export function parseLevel(text, name = 'level', { requireStart = true } = {}) {
         case 'pit':
         case 'divot':
         case 'bump':
+        case 'boostN':
+        case 'boostS':
+        case 'boostW':
+        case 'boostE':
           base = kind;
           break;
       }
@@ -268,8 +278,12 @@ export function isSolid(level, col, row, ignoreHalf = false) {
 /** A hole a ball falls into: a bottomless pit or a lava pit. */
 export const isHazard = (t) => t === 'pit' || t === 'lava';
 
-/** Floor a ball rolls over (patrols may stop on it): plain floor, the exit, a divot or a bump. */
-export const isFloorLike = (t) => t === 'floor' || t === 'exit' || t === 'divot' || t === 'bump';
+/** An arrow tile's direction on the ground ({ x, z }, a unit step), or null for any other tile. North is up the map (-z). */
+const BOOST_DIRS = { boostN: { x: 0, z: -1 }, boostS: { x: 0, z: 1 }, boostW: { x: -1, z: 0 }, boostE: { x: 1, z: 0 } };
+export const boostDir = (t) => BOOST_DIRS[t] ?? null;
+
+/** Floor a ball rolls over (patrols may stop on it): plain floor, the exit, a divot, a bump or an arrow tile. */
+export const isFloorLike = (t) => t === 'floor' || t === 'exit' || t === 'divot' || t === 'bump' || !!BOOST_DIRS[t];
 
 export function tileCenter({ col, row }) {
   return { x: col + 0.5, z: row + 0.5 };

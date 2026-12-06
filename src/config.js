@@ -14,6 +14,13 @@ export const CONFIG = {
     divotPull: 6,
     fallSlide: 14, // 1/s: how fast a ball that fell in slides to the middle of the hole as it drops
     bumpPush: 6,
+    // Arrow tiles (boosters): a ball whose centre rolls onto one gets this
+    // share of the max launch speed added along the arrows, once per tile
+    // entered. With the grain at full power that's 1.25x; straight against
+    // it, a full-power shot drops by a quarter of full speed per tile and
+    // turns round on the fourth; across them, a sideways nudge.
+    boostShare: 0.25,
+    boostMaxSpeed: 20, // tiles/s: no ball goes faster than this from arrows (about twice full power)
     wallRestitution: 0.9, // fraction of speed kept after a wall bounce
     bumperRestitution: 0.7, // barrels and chests (M5)
     // Barrels are pinball bumpers for every ball: bouncing off one adds this
@@ -859,6 +866,14 @@ export const CONFIG = {
       earLift: 0.45, // ...and radians they tip up from straight out
     },
     // A Rubber's beach ball (your mockup): gores round it, from the face round.
+    // Arrow tiles (boosters): a dark inset plate with glowing chevrons that
+    // scroll slowly the way they point, so a field of them reads as a current.
+    boost: {
+      color: 0x5fe0ff, // the chevrons' glow
+      opacity: 0.6, // ...how strongly they glow (drawn additively over the floor)
+      plate: 0.32, // how dark the plate under them is (0 none, 1 black)
+      scroll: 0.6, // tiles per second the chevrons drift along their arrows
+    },
     // A Tarantula (your concept sheet): a hairy brown ball on eight short
     // legs. It never rolls: it turns to face the way it's going and walks
     // there, its legs stepping in time with the distance it covers.

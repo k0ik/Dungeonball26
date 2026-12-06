@@ -20,6 +20,7 @@ import lavaPark from './levels/lava-park.txt?raw';
 import icky from './levels/icky.txt?raw';
 import sleepyTimes from './levels/sleepy-times.txt?raw';
 import precisionPractice from './levels/precision-practice.txt?raw';
+import currents from './levels/currents.txt?raw';
 
 // The run, in order (design doc: "Levels"). Levels 4 and 5 arrive in M8.
 const LEVELS = [
@@ -31,6 +32,7 @@ const LEVELS = [
   { id: 'double-tap', name: 'Double Tap', text: doubleTap, message: 'Knock enemies into walls and hit them again on rebound.' },
   { id: 'fight', name: 'Fight!', text: fight, message: 'Knock enemies into each other!' },
   { id: 'barrel-run', name: 'Barrel Run', text: barrelRun, message: 'Break barrels open to find health potions, shields and more.' },
+  { id: 'currents', name: 'Currents', text: currents },
   { id: 'baby-billiards', name: 'Baby Billiards', text: babyBilliards },
   { id: 'billiards', name: 'Billiards', text: billiards },
   { id: 'long-hall', name: 'Long Hall', text: longHall },

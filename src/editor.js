@@ -49,6 +49,10 @@ const TOOLS = [
   { ch: '~', name: 'Lava' },
   { ch: 'u', name: 'Divot' },
   { ch: 'n', name: 'Bump' },
+  { ch: '^', name: 'Arrow north' },
+  { ch: 'v', name: 'Arrow south' },
+  { ch: '<', name: 'Arrow west' },
+  { ch: '>', name: 'Arrow east' },
 ];
 
 const SIZES = { small: [9, 12], medium: [13, 20], large: [17, 30] };
@@ -339,6 +343,27 @@ export function createEditor({ getLevel, onPlay }) {
       case 'n':
         circle(s * 0.38, 'rgba(255,255,255,0.3)', 'rgba(0,0,0,0.35)');
         break;
+      case '^':
+      case 'v':
+      case '<':
+      case '>': {
+        // An arrow tile: a chevron pointing its way.
+        const turn = { '^': 0, '>': Math.PI / 2, v: Math.PI, '<': -Math.PI / 2 }[ch];
+        g.save();
+        g.translate(x + s / 2, y + s / 2);
+        g.rotate(turn);
+        g.strokeStyle = hex(CONFIG.render.boost.color);
+        g.lineWidth = Math.max(2, s * 0.12);
+        for (const dy of [-0.14, 0.16]) {
+          g.beginPath();
+          g.moveTo(-s * 0.28, (dy + 0.14) * s);
+          g.lineTo(0, (dy - 0.14) * s);
+          g.lineTo(s * 0.28, (dy + 0.14) * s);
+          g.stroke();
+        }
+        g.restore();
+        break;
+      }
       case 'X': {
         g.fillStyle = hex(C.exit);
         const r = s * 0.25;

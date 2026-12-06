@@ -411,3 +411,59 @@ test('Tap Shoes: a ball in passThrough rolls straight through you', () => {
   assert.ok(e.x < hero.x, 'it went through');
   assert.ok(!world.events.some((ev) => ev.type === 'ball'));
 });
+
+// Arrow tiles (boosters): a fixed nudge along the arrows per tile rolled onto.
+const kickSize = CONFIG.physics.boostShare * CONFIG.aim.maxLaunchSpeed;
+/** A ball rolling along a long east-west hall of `cells` (one character a tile, after a plain floor run-up). */
+function arrowHall(cells, vx, x = 2.5) {
+  const row = `#S...${cells}${'.'.repeat(40 - cells.length)}#`;
+  const level = parseLevel(`${'#'.repeat(row.length)}\n${row}\n${'#'.repeat(row.length)}`);
+  const world = createWorld(level);
+  const b = createBall({ x, z: 1.5 });
+  b.vx = vx;
+  world.balls.push(b);
+  return { world, b, startCol: 5 };
+}
+
+test('an arrow with the grain adds a quarter of full power at once', () => {
+  const { world, b } = arrowHall('>', CONFIG.aim.maxLaunchSpeed);
+  let before = 0;
+  while (b.x < 5) stepWorld(world);
+  before = b.vx;
+  stepWorld(world); // (the kick comes with the first step that starts on the tile)
+  assert.ok(Math.abs(b.vx - (before + kickSize)) < 0.05, `${before.toFixed(2)} -> ${b.vx.toFixed(2)}`);
+});
+
+test('a run of arrows against the grain turns a full-power shot round', () => {
+  const { world, b } = arrowHall('<<<<<<', CONFIG.aim.maxLaunchSpeed);
+  let turned = false;
+  for (let t = 0; t < 4 && !turned; t += CONFIG.physics.step) {
+    stepWorld(world);
+    if (b.vx < 0) turned = true;
+  }
+  assert.ok(turned, 'it comes back');
+  assert.ok(b.x < 10, `turned round within the arrows (x ${b.x.toFixed(2)})`);
+});
+
+test('an arrow across the path nudges the ball sideways', () => {
+  const { world, b } = arrowHall('v', 6);
+  while (b.x < 5) stepWorld(world);
+  stepWorld(world);
+  assert.ok(Math.abs(b.vz - kickSize) < 0.05, `vz ${b.vz.toFixed(2)}`);
+});
+
+test('a ball set down on an arrow is left alone; one that stops on it is pushed off once', () => {
+  const level = parseLevel('#######\n#S.>..#\n#######');
+  const world = createWorld(level);
+  const placed = createBall({ x: 3.5, z: 1.5 });
+  world.balls.push(placed);
+  run(world, 0.5);
+  assert.equal(placed.x, 3.5, 'not kicked where it was placed');
+  // One rolling slowly onto it, then stopping there, is pushed on east.
+  const w2 = createWorld(parseLevel('##########\n#S.^.....#\n##########'));
+  const b = createBall({ x: 2.6, z: 1.5 });
+  b.vx = 1.6; // reaches the arrow tile (it nudges north into the wall), stops there...
+  w2.balls.push(b);
+  run(w2, 4);
+  assert.ok(isAtRest(w2), 'it settles in the end (no endless kicks against the wall)');
+});

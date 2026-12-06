@@ -6,7 +6,7 @@
 // boxes that keep `bumperRestitution` of a ball's speed.
 
 import { CONFIG } from './config.js';
-import { isSolid, tileAt } from './level.js';
+import { isSolid, tileAt, boostDir } from './level.js';
 import { holeAt } from './hazardShape.js';
 import { wallContacts, insideWall } from './wallGeometry.js';
 
@@ -45,6 +45,8 @@ export function stepWorld(world, dt = P.step) {
 
   // Slopes: divots pull a ball toward their centre, bumps push it away.
   for (const b of balls) if (!b.fallen) applySlope(world, b, dt);
+  // Arrow tiles: a nudge for each one a ball rolls onto.
+  for (const b of balls) if (!b.fallen && !b.crawl) applyBoost(world, b);
   // A ball that fell in slides on into the middle of the hole as it drops,
   // so it goes down clear of the rim instead of through it.
   for (const b of balls) {
@@ -65,6 +67,8 @@ export function stepWorld(world, dt = P.step) {
     if (next < P.stopThreshold) {
       b.vx = 0;
       b.vz = 0;
+      // Coming to rest on an arrow tile: it pushes the ball off (once per visit).
+      restOnBoost(world, b);
       continue;
     }
     const k = next / speed;
@@ -123,6 +127,45 @@ function crawl(b, dt) {
   b.x += b.vx * dt;
   b.z += b.vz * dt;
   return true;
+}
+
+/**
+ * Arrow tile under `b`'s centre: on rolling onto one (a tile other than the
+ * last one it was on), its velocity gets `boostShare` of the max launch
+ * speed added along the arrows (up to boostMaxSpeed). A ball first seen (just
+ * placed, or a copy for the aim preview) takes its tile as already entered,
+ * so nothing set down on an arrow is kicked by it.
+ */
+const boostKick = () => P.boostShare * CONFIG.aim.maxLaunchSpeed;
+function applyBoost(world, b) {
+  const col = Math.floor(b.x);
+  const row = Math.floor(b.z);
+  const key = col * 4096 + row;
+  if (b.boostKey === undefined || b.boostKey === key) {
+    b.boostKey = key;
+    return;
+  }
+  b.boostKey = key;
+  b.boostRested = false;
+  const dir = boostDir(tileAt(world.level, col, row));
+  if (dir) kick(b, dir);
+}
+/** Came to rest on an arrow tile: pushed off it, once (aimed into a wall, it may stop there again and stays). */
+function restOnBoost(world, b) {
+  if (b.boostRested) return;
+  const dir = boostDir(tileAt(world.level, Math.floor(b.x), Math.floor(b.z)));
+  if (!dir) return;
+  b.boostRested = true;
+  kick(b, dir);
+}
+function kick(b, dir) {
+  b.vx += dir.x * boostKick();
+  b.vz += dir.z * boostKick();
+  const s = Math.hypot(b.vx, b.vz);
+  if (s > P.boostMaxSpeed) {
+    b.vx *= P.boostMaxSpeed / s;
+    b.vz *= P.boostMaxSpeed / s;
+  }
 }
 
 /**

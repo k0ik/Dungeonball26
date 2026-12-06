@@ -107,6 +107,15 @@ function goblinFace(g, angry, closed = false) {
     patch(22, 18, 4, 0.35);
     patch(18, 15.5, 4, 0.55);
     patch(15, 13.5, 4, 0.6); // (dark right round the eye: sunken)
+    // Deeper at the outer and lower edges: worn out, battered.
+    g.fillStyle = 'rgba(48,38,16,0.55)';
+    g.beginPath();
+    for (let k = 0; k <= 12; k++) {
+      const a = (k / 12) * Math.PI * 2;
+      const w = 0.85 + rand() * 0.25;
+      g.lineTo(x + side * 6 + Math.cos(a) * 15 * w, eyeY + 8 + Math.sin(a) * 10 * w);
+    }
+    g.fill();
     if (closed) {
       // Blinking: a heavy closed lid.
       g.strokeStyle = ink;

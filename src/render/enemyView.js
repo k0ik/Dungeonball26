@@ -1797,21 +1797,30 @@ function goblinSkin() {
     g.fillStyle = grad;
     for (const dx of [-W, 0, W]) g.fillRect(x - r + dx, y - r, r * 2, r * 2);
   }
-  // A smudge of grime: one big irregular patch of dark olive-brown dirt,
-  // its edge soft and lumpy (a few layers, each smaller and darker), no specks.
+  // A smear of grime: an irregular, lopsided streak of dark brown dirt,
+  // dragged one way (thicker at one end, trailing off at the other), its
+  // edge ragged and crisp, not blurred; a darker core inside it.
   const grime = (x, y, rx, ry) => {
-    for (const [k, alpha] of [[1.25, 0.22], [1, 0.4], [0.7, 0.4]]) {
-      g.fillStyle = `rgba(${66 + rand() * 10},${54 + rand() * 8},${24 + rand() * 6},${alpha})`;
+    const ang = (rand() - 0.5) * 1.2; // the way it was smeared
+    const smear = (scale, color) => {
+      g.fillStyle = color;
       for (const dx of [-W, 0, W]) {
         g.beginPath();
-        for (let j = 0; j <= 11; j++) {
-          const a = (j / 11) * Math.PI * 2;
-          const w = 0.7 + rand() * 0.45;
-          g.lineTo(x + dx + Math.cos(a) * rx * k * w, y + Math.sin(a) * ry * k * w);
+        const n = 22;
+        for (let j = 0; j <= n; j++) {
+          const a = (j / n) * Math.PI * 2;
+          // Lopsided: fat at the leading end (cos > 0), thin trailing off.
+          const fat = 0.55 + 0.45 * Math.max(0, Math.cos(a));
+          const w = (0.62 + rand() * 0.55) * scale; // ragged
+          const lx = Math.cos(a) * rx * w;
+          const ly = Math.sin(a) * ry * w * fat;
+          g.lineTo(x + dx + lx * Math.cos(ang) - ly * Math.sin(ang), y + lx * Math.sin(ang) + ly * Math.cos(ang));
         }
         g.fill();
       }
-    }
+    };
+    smear(1, `rgba(${92 + rand() * 12},${64 + rand() * 8},${30 + rand() * 6},0.72)`);
+    smear(0.55, `rgba(${70 + rand() * 10},${46 + rand() * 6},${20 + rand() * 6},0.6)`);
   };
   const front = W * 0.25; // where the face looks
   // Forehead (above the brows, below the hat's brim), temples, upper cheeks.
@@ -1871,6 +1880,19 @@ function goblinHatTexture() {
     g.lineTo(x + (rand() - 0.5) * 4, y + 2 + rand() * 4);
     g.stroke();
   }
+  // Weathering round the brim (the canvas's bottom): darker, in a ragged band.
+  g.fillStyle = 'rgba(26,12,4,0.42)';
+  g.beginPath();
+  g.moveTo(0, H);
+  for (let x = 0; x <= W; x += 6) g.lineTo(x, H - 14 - rand() * 12);
+  g.lineTo(W, H);
+  g.fill();
+  g.fillStyle = 'rgba(26,12,4,0.3)';
+  g.beginPath();
+  g.moveTo(0, H);
+  for (let x = 0; x <= W; x += 5) g.lineTo(x, H - 26 - rand() * 14);
+  g.lineTo(W, H);
+  g.fill();
   // The worn patch: high on the front (u near 0: the front, a little to its right), scuffed paler, its frayed edge darker.
   const wx = W * 0.06;
   const wy = H * 0.38; // (canvas top is the tip)
@@ -1898,6 +1920,12 @@ function goblinHatTexture() {
   g.stroke();
   // The mended split: up its left front (u near 1), a dark seam with big sand stitches across it.
   const sx = W * 0.91;
+  // Grimy, worn felt along the seam: a ragged darker strip either side of it.
+  g.fillStyle = 'rgba(26,12,4,0.38)';
+  g.beginPath();
+  for (let y = H * 0.25; y <= H * 0.95; y += 5) g.lineTo(sx - 14 - rand() * 9, y);
+  for (let y = H * 0.95; y >= H * 0.25; y -= 5) g.lineTo(sx + 14 + rand() * 9, y);
+  g.fill();
   g.strokeStyle = 'rgba(18,8,3,0.95)'; // the seam, a dark gash the stitches cross
   g.lineWidth = 7;
   g.beginPath();

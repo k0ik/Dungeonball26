@@ -51,6 +51,8 @@ export const LEGEND = {
 // level, so they get no entry.
 export const SPECIES = { i: 'ice', l: 'sticky', p: 'rubber', m: 'brute', g: 'golem', d: 'bomb', j: 'jekyll', h: 'ghost', t: 'tarantula' };
 export const LEVELLESS = ['golem', 'bomb'];
+// The themes a level can name (their artwork is in src/render/themes.js).
+export const THEME_IDS = ['dungeon', 'meadow'];
 for (const ch of Object.keys(SPECIES)) LEGEND[ch] = 'enemy';
 
 import { CONFIG } from './config.js';
@@ -71,14 +73,23 @@ export function parseLevel(text, name = 'level', { requireStart = true } = {}) {
   while (lines.length && lines[0] === '') lines.shift();
   while (lines.length && lines[lines.length - 1] === '') lines.pop();
   if (!lines.length) throw new Error(`${name}: level is empty`);
-  // The species enemies' levels, on a line under the grid (see SPECIES).
+  // Lines under the grid, in either order: the species enemies' levels (see
+  // SPECIES), and the level's theme ("theme: meadow"; src/render/themes.js;
+  // the dungeon without one).
   const speciesLevels = [];
-  if (/^levels:/i.test(lines[lines.length - 1])) {
-    for (const v of lines.pop().slice(7).trim().split(/\s+/).filter(Boolean)) {
-      const n = Number(v);
-      if (!(n >= 1 && n <= 5 && Number.isInteger(n))) throw new Error(`${name}: enemy levels must be 1 to 5, not '${v}'`);
-      speciesLevels.push(n);
-    }
+  let theme = 'dungeon';
+  for (;;) {
+    const last = lines[lines.length - 1] ?? '';
+    if (/^levels:/i.test(last)) {
+      for (const v of lines.pop().slice(7).trim().split(/\s+/).filter(Boolean)) {
+        const n = Number(v);
+        if (!(n >= 1 && n <= 5 && Number.isInteger(n))) throw new Error(`${name}: enemy levels must be 1 to 5, not '${v}'`);
+        speciesLevels.push(n);
+      }
+    } else if (/^theme:/i.test(last)) {
+      theme = lines.pop().slice(6).trim().toLowerCase();
+      if (!THEME_IDS.includes(theme)) throw new Error(`${name}: unknown theme '${theme}' (one of ${THEME_IDS.join(', ')})`);
+    } else break;
     while (lines.length && lines[lines.length - 1] === '') lines.pop();
   }
 
@@ -95,6 +106,7 @@ export function parseLevel(text, name = 'level', { requireStart = true } = {}) {
   const level = {
     name,
     curve,
+    theme,
     width,
     height,
     tiles,

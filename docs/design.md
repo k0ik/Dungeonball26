@@ -268,6 +268,15 @@ Open choices:
 
 Dropped: Drop Shot and Long Drop (enemies into bottomless pits), and Double Kill (10) and Triple Kill (25), now that the kill streak pays for kills in a row. The kill tricks count any kill in the shot (a dagger's or a zap's included). Credit for a hit passes along a chain: an enemy you hit is "knocked by you", and an enemy it runs into is "combo-knocked" (Bank Shot's).
 
+## Themes
+
+(**Built**, your idea.) A level can be drawn in another theme: the same tiles, objects and enemies (floor, walls, half-walls, doors, pits, lava, arrows, barrels, chests, the stairs exit), just different artwork. A level picks its theme with a line under its grid, `theme: meadow` (with or without the `levels:` line, in either order; no line means the dungeon); the level editor has a Theme picker next to Roundness and writes the line itself. The themes live in `src/render/themes.js`: each gives the floor, wall-top and wall-side textures (drawn in code, `src/render/textures.js`), the tint for each kind of face, what lies past the level, and the light.
+
+- **Dungeon** (the default): flagstones, stone-block walls, rings of darkening brickwork fading to black round the level, dim away from the light pools.
+- **Meadow** (after your mockup): outdoors. Packed dark-brown earth underfoot, with a few pebbles; the walls are banks of earth, grass on top (tufts and pebbles) with a ragged grass fringe hanging over bands of tan, pale tan, orange-brown and red-brown soil down their sides (half-walls show the top half of that, so they keep the grass fringe); grass runs on past the level instead of darkness; it's daylight, so the board barely dims away from the light pools (ambient 0.82, the dungeon's 0.36) and the dark frame round the screen is lighter. The stairs exit, pits and lava are as in the dungeon for now.
+
+Ideas for more: a theme's own exit (a burrow in a bank of earth, as in your mockup), its own doors, and more themes (ice caves, a castle, a sewer).
+
 ## Inspecting things
 
 **Built** (your idea; also a way to review character designs up close). On your turn, click an enemy, a barrel, red barrel or chest, or a pickup on the floor (a potion, shield, sword, key or coin) to learn about it: a click is a press that hardly moves (under 7 pixels, `inspect.clickPx`), so it never fires a shot; the pointer turns to a hand over anything you can inspect. A modal opens over the paused board, like the artifact card: on the left a close-up of the thing standing on a small stone plinth, on the right its name (an enemy's with its level) and what it does (`CONFIG.codex`, one short entry per kind, for you to reword). Close it with Close, a click outside it, or Esc.

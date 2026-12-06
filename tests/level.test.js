@@ -143,3 +143,13 @@ test("rounded holes: a floor tile's corner poking into lava is lava", async () =
   assert.equal(holeAt(level, 3.97, 3.97)?.kind, 'lava', 'the floor corner is rounded off into the lava');
   assert.equal(holeAt(level, 3.5, 3.5), null, 'the rest of the tile is floor');
 });
+
+test('a theme line under the grid picks the level theme (the dungeon without one)', () => {
+  const grid = '#####\n#S.X#\n#####';
+  assert.equal(parseLevel(grid).theme, 'dungeon');
+  assert.equal(parseLevel(`${grid}\ntheme: meadow`).theme, 'meadow');
+  const withLevels = parseLevel('######\n#Si.X#\n######\nlevels: 2\ntheme: Meadow'); // either order, any case
+  assert.equal(withLevels.theme, 'meadow');
+  assert.equal(withLevels.enemies[0].level, 2);
+  assert.throws(() => parseLevel(`${grid}\ntheme: moon`), /unknown theme/);
+});

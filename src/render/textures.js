@@ -338,10 +338,13 @@ export function cornerShade(level, polys = null) {
   return { texture, rect: new THREE.Vector4(-pad, -pad, 1 / (level.width + pad * 2), 1 / (level.height + pad * 2)) };
 }
 
-// The level's corner shade, swapped in by buildLevelView for each level.
+// The level's corner shade, swapped in by buildLevelView for each level;
+// and its theme's surfaces (setSurfaceTheme): floor, wall tops, wall sides.
 const surfaceUniforms = {
-  uStoneTex: { value: null },
-  uCourseTex: { value: null },
+  uStoneTex: { value: null }, // the floor
+  uCapTex: { value: null }, // wall and half-wall tops
+  uCourseTex: { value: null }, // wall sides
+  uHalfOffset: { value: 0 }, // half-walls show their sides' texture from this far up (0: the bottom half; 0.5: the top half, a grass fringe and all)
   uShadeTex: { value: null },
   uShadeRect: { value: new THREE.Vector4(0, 0, 1, 1) },
   uShadeDepth: { value: 0 },
@@ -370,13 +373,15 @@ export function setCornerShade(shade) {
  * worked out from screen-space derivatives).
  */
 export function stoneSurface(material, kind) {
-  surfaceUniforms.uStoneTex.value = stoneTexture();
-  surfaceUniforms.uCourseTex.value = courseTexture();
+  surfaceUniforms.uStoneTex.value ??= stoneTexture();
+  surfaceUniforms.uCapTex.value ??= stoneTexture();
+  surfaceUniforms.uCourseTex.value ??= courseTexture();
   surfaceUniforms.uShadeDepth.value = T.shadeDepth;
   if (!surfaceUniforms.uShadeTex.value) setCornerShade(null);
   const prev = material.onBeforeCompile;
   const prevKey = material.customProgramCacheKey.bind(material);
-  const wall = kind === 'wall';
+  const wall = kind === 'wall' || kind === 'half';
+  const half = kind === 'half';
   material.onBeforeCompile = (shader, renderer) => {
     prev?.call(material, shader, renderer);
     Object.assign(shader.uniforms, surfaceUniforms);
@@ -389,19 +394,21 @@ export function stoneSurface(material, kind) {
         `#include <common>
 varying vec3 vSurfWorld;
 uniform sampler2D uStoneTex;
+uniform sampler2D uCapTex;
 uniform sampler2D uCourseTex;
+uniform float uHalfOffset;
 uniform sampler2D uShadeTex;
 uniform vec4 uShadeRect;
 uniform float uShadeDepth;
-float surfaceTone() {
+vec3 surfaceTone() {
   vec3 p = vSurfWorld;
 ${
   wall
     ? `  vec3 n = normalize(cross(dFdx(p), dFdy(p)));
-  if (abs(n.y) > 0.5) return texture2D(uStoneTex, p.xz / ${T.floorTiles.toFixed(1)}).r * 1.25;
+  if (abs(n.y) > 0.5) return texture2D(uCapTex, p.xz / ${T.floorTiles.toFixed(1)}).rgb * 1.25;
   float u = abs(n.x) > abs(n.z) ? p.z : p.x;
-  return texture2D(uCourseTex, vec2(u * 0.5, p.y / ${CONFIG.render.wallHeight.toFixed(3)})).r * 1.25;`
-    : `  float stone = texture2D(uStoneTex, p.xz / ${T.floorTiles.toFixed(1)}).r * 1.25;
+  return texture2D(uCourseTex, vec2(u * 0.5, p.y / ${CONFIG.render.wallHeight.toFixed(3)}${half ? ' + uHalfOffset' : ''})).rgb * 1.25;`
+    : `  vec3 stone = texture2D(uStoneTex, p.xz / ${T.floorTiles.toFixed(1)}).rgb * 1.25;
   float shade = texture2D(uShadeTex, (p.xz - uShadeRect.xy) * uShadeRect.zw).r;
   return stone * mix(1.0 - uShadeDepth, 1.0, shade);`
 }
@@ -411,4 +418,190 @@ ${
   };
   material.customProgramCacheKey = () => `stone-${kind}|${prevKey()}`;
   return material;
+}
+
+/**
+ * Swap the surfaces for a theme (render/themes.js): `floor`, `cap` (wall
+ * tops) and `sides` (wall sides) are texture makers; `halfOffset` is where
+ * half-walls' sides start up the side texture.
+ */
+export function setSurfaceTheme({ floor, cap, sides, halfOffset = 0 }) {
+  surfaceUniforms.uStoneTex.value = floor();
+  surfaceUniforms.uCapTex.value = cap();
+  surfaceUniforms.uCourseTex.value = sides();
+  surfaceUniforms.uHalfOffset.value = halfOffset;
+}
+
+// --- The Meadow theme (your mockup): an outdoor level ---------------------
+
+/** A pebble: a grey rounded stone, lit on top, with a dark rim. */
+function pebble(g, x, y, r, rand) {
+  const tone = 140 + Math.floor(rand() * 40);
+  g.fillStyle = 'rgba(40,30,25,0.35)';
+  g.beginPath();
+  g.ellipse(x + r * 0.15, y + r * 0.3, r * 1.05, r * 0.8, 0, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = `rgb(${tone},${tone - 4},${tone - 10})`;
+  g.strokeStyle = 'rgba(50,42,38,0.9)';
+  g.lineWidth = Math.max(1, r * 0.18);
+  g.beginPath();
+  g.ellipse(x, y, r, r * 0.75, (rand() - 0.5) * 0.6, 0, Math.PI * 2);
+  g.fill();
+  g.stroke();
+  g.fillStyle = 'rgba(255,255,255,0.35)';
+  g.beginPath();
+  g.ellipse(x - r * 0.25, y - r * 0.25, r * 0.4, r * 0.25, -0.4, 0, Math.PI * 2);
+  g.fill();
+}
+
+/** Soft blotches of `colors` over the canvas (wrapping round its edges, so it tiles). */
+function mottle(g, w, h, rand, colors, n, size) {
+  for (let i = 0; i < n; i++) {
+    const x = rand() * w;
+    const y = rand() * h;
+    const r = size * (0.5 + rand());
+    g.fillStyle = colors[Math.floor(rand() * colors.length)];
+    for (const dx of [-w, 0, w]) {
+      for (const dy of [-h, 0, h]) {
+        g.beginPath();
+        g.ellipse(x + dx, y + dy, r, r * (0.6 + rand() * 0.5), rand() * 3, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+  }
+}
+
+/** Grass (the meadow's wall tops and the land round the level): mottled green, tufts and pebbles. */
+let grassTex = null;
+export function grassTexture() {
+  if (grassTex) return grassTex;
+  const px = T.floorTiles * T.pxPerTile;
+  const [c, g] = canvas(px, px);
+  const rand = rng(21);
+  g.fillStyle = '#6e9a34';
+  g.fillRect(0, 0, px, px);
+  mottle(g, px, px, rand, ['rgba(130,170,64,0.35)', 'rgba(88,128,40,0.35)', 'rgba(150,180,70,0.2)'], 90, px * 0.06);
+  speckle(g, px, px, rand, 0.06);
+  // Tufts: little fans of blades, dark at the root, lighter at the tips.
+  const tufts = T.floorTiles * T.floorTiles * 1.6;
+  for (let i = 0; i < tufts; i++) {
+    const x = 24 + rand() * (px - 48);
+    const y = 30 + rand() * (px - 50);
+    const s = 26 + rand() * 14;
+    const blades = 5 + Math.floor(rand() * 3);
+    // A soft shadow at its root.
+    g.fillStyle = 'rgba(40,70,20,0.35)';
+    g.beginPath();
+    g.ellipse(x, y + 1, s * 0.5, s * 0.16, 0, 0, Math.PI * 2);
+    g.fill();
+    for (let b = 0; b < blades; b++) {
+      const a = -Math.PI / 2 + (b / (blades - 1) - 0.5) * 1.8 + (rand() - 0.5) * 0.3;
+      const len = s * (0.7 + rand() * 0.5) * (1 - Math.abs(b / (blades - 1) - 0.5) * 0.6);
+      const grad = g.createLinearGradient(x, y, x + Math.cos(a) * len, y + Math.sin(a) * len);
+      grad.addColorStop(0, '#568a26');
+      grad.addColorStop(0.35, '#7fb53e');
+      grad.addColorStop(1, '#c6e77c');
+      g.fillStyle = grad;
+      g.strokeStyle = 'rgba(46,80,18,0.25)';
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(x - 3, y);
+      g.quadraticCurveTo(x + Math.cos(a) * len * 0.5 - 2, y + Math.sin(a) * len * 0.5, x + Math.cos(a) * len, y + Math.sin(a) * len);
+      g.quadraticCurveTo(x + Math.cos(a) * len * 0.5 + 2, y + Math.sin(a) * len * 0.5, x + 3, y);
+      g.fill();
+      g.stroke();
+    }
+  }
+  // Pebbles: a few, alone or in twos and threes.
+  for (let i = 0; i < T.floorTiles * T.floorTiles * 1.4; i++) {
+    const x = 16 + rand() * (px - 32);
+    const y = 16 + rand() * (px - 32);
+    pebble(g, x, y, 4 + rand() * 6, rand);
+    if (rand() < 0.5) pebble(g, x + 10 + rand() * 8, y + 6 + rand() * 6, 2 + rand() * 3, rand);
+  }
+  grassTex = toTexture(c, { color: true });
+  return grassTex;
+}
+
+/** Packed earth (the meadow's floor): dark brown, softly mottled, a few small pebbles. */
+let earthTex = null;
+export function earthTexture() {
+  if (earthTex) return earthTex;
+  const px = T.floorTiles * T.pxPerTile;
+  const [c, g] = canvas(px, px);
+  const rand = rng(23);
+  g.fillStyle = '#4a382d';
+  g.fillRect(0, 0, px, px);
+  mottle(g, px, px, rand, ['rgba(96,76,60,0.12)', 'rgba(50,36,28,0.14)'], 160, px * 0.035);
+  speckle(g, px, px, rand, 0.08);
+  for (let i = 0; i < T.floorTiles * T.floorTiles * 0.8; i++) {
+    const x = 10 + rand() * (px - 20);
+    const y = 10 + rand() * (px - 20);
+    if (rand() < 0.35) pebble(g, x, y, 4 + rand() * 5, rand);
+    else {
+      // A crumb of earth.
+      g.fillStyle = 'rgba(110,86,68,0.8)';
+      g.beginPath();
+      g.arc(x, y, 1.5 + rand() * 2.5, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  earthTex = toTexture(c, { color: true });
+  return earthTex;
+}
+
+/**
+ * The meadow's wall sides: a ragged grass fringe hanging over the top, then
+ * bands of earth (tan, pale tan, orange-brown, red-brown) with wavy seams,
+ * two tiles wide (u) by the wall's height (v; the top of the canvas is the
+ * top of the wall). Half-walls show its top half.
+ */
+let strataTex = null;
+export function strataTexture() {
+  if (strataTex) return strataTex;
+  const w = 2 * T.pxPerTile;
+  const h = T.pxPerTile;
+  const [c, g] = canvas(w, h);
+  const rand = rng(29);
+  // Bands, top to bottom: [bottom edge as a share of the height, colour].
+  const bands = [
+    [0.36, '#d29a62'],
+    [0.56, '#e2b07a'],
+    [0.78, '#c47a46'],
+    [1.01, '#a95a38'],
+  ];
+  let top = () => 0.12 * h;
+  for (const [edge, color] of bands) {
+    const prevTop = top;
+    const phase = rand() * 6;
+    const bottom = (x) => edge * h + Math.sin((x / w) * Math.PI * 2 * 3 + phase) * 1.8 + Math.sin((x / w) * Math.PI * 2 * 7 + phase * 2) * 1.2;
+    g.fillStyle = color;
+    g.beginPath();
+    g.moveTo(0, prevTop(0) - 2);
+    for (let x = 0; x <= w; x += 4) g.lineTo(x, prevTop(x) - 2);
+    for (let x = w; x >= 0; x -= 4) g.lineTo(x, bottom(x));
+    g.closePath();
+    g.fill();
+    // A darker seam under the band, and a lighter lip along its top.
+    g.strokeStyle = 'rgba(80,40,20,0.35)';
+    g.lineWidth = 2;
+    g.beginPath();
+    for (let x = 0; x <= w; x += 4) (x ? g.lineTo : g.moveTo).call(g, x, bottom(x));
+    g.stroke();
+    top = bottom;
+  }
+  speckle(g, w, h, rand, 0.08);
+  // The grass fringe: green over the top, its lower edge a row of ragged scallops.
+  g.fillStyle = '#6e9a34';
+  g.beginPath();
+  g.moveTo(0, 0);
+  g.lineTo(w, 0);
+  for (let x = w; x >= 0; x -= 6) g.lineTo(x, h * 0.1 + rand() * h * 0.06);
+  g.closePath();
+  g.fill();
+  g.fillStyle = 'rgba(60,100,30,0.6)';
+  g.fillRect(0, h * 0.075, w, 2);
+  strataTex = toTexture(c, { color: true });
+  strataTex.wrapT = THREE.ClampToEdgeWrapping;
+  return strataTex;
 }

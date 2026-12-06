@@ -29,6 +29,7 @@ import { canSee, lungeClear } from './sight.js';
 import { lungeVelocity, patrolMove, pickPatrollers, walkDistances, seekerMove } from './turns.js';
 import { shotFromDrag, previewPath } from './aim.js';
 import { buildLevelView, tickLevelView } from './render/levelView.js';
+import { themeOf } from './render/themes.js';
 import { setSeeThrough } from './render/materials.js';
 import { createBallView } from './render/ballView.js';
 import { createEnemyView } from './render/enemyView.js';
@@ -386,6 +387,11 @@ export function createGame(container, levels, startIndex = 0) {
     level = parseLevel(def.text, def.name);
     if (levelView) scene.remove(levelView);
     levelView = buildLevelView(level);
+    // The level's theme (render/themes.js): what lies past it, and how bright it is.
+    const theme = themeOf(level.theme);
+    renderer.setClearColor(theme.background);
+    lighting.setAmbient(theme.ambient);
+    container.querySelector('.vignette')?.style.setProperty('--vignette', theme.vignette);
     scene.add(levelView);
     world = createWorld(level);
     ice = createIce();

@@ -77,7 +77,8 @@ export function createLighting(scene) {
   const flashLight = new THREE.PointLight(L.flashColor, 0, L.flashRadius, 1.2);
   scene.add(flashLight);
 
-  uniforms.uAmbient.value.setScalar(L.ambient);
+  let ambient = L.ambient; // the level's theme can change it (setAmbient)
+  uniforms.uAmbient.value.setScalar(ambient);
   const torchCol = new THREE.Color(L.torchColor);
   const flashCol = new THREE.Color(L.flashColor);
   const exitCol = new THREE.Color(L.exitColor);
@@ -95,6 +96,11 @@ export function createLighting(scene) {
   }
 
   return {
+    /** The board's light away from any pool (a level theme's: the dungeon's dark, the meadow's daylight). */
+    setAmbient(v) {
+      ambient = v;
+      uniforms.uAmbient.value.setScalar(v);
+    },
     /** The kill cam's cut: the room's baseline light sinks (eased), leaving the pools. */
     setCut(on) {
       cutOn = on;
@@ -107,7 +113,7 @@ export function createLighting(scene) {
     update(dt, hero, balls, statics, exits = [], lavas = []) {
       candidates.length = 0;
       cut = cutOn ? Math.min(1, cut + dt / L.cutDarkenSeconds) : Math.max(0, cut - dt / L.cutDarkenSeconds);
-      uniforms.uAmbient.value.setScalar(L.ambient + (L.cutAmbient - L.ambient) * cut);
+      uniforms.uAmbient.value.setScalar(ambient + (L.cutAmbient - ambient) * cut);
       flashes = flashes.filter((f) => (f.t += dt) < L.flashSeconds);
       for (const f of flashes) {
         const k = 1 - f.t / L.flashSeconds;

@@ -10,9 +10,11 @@ import { cornerFill, cornerGeometry, cornerArc, roundedTile } from '../hazardSha
 import { loopPolygons, insideWall } from '../wallGeometry.js';
 import { outlineLineMaterial, markOccluder, seeThrough } from './materials.js';
 import { litByPools } from './lighting.js';
-import { stoneSurface, cornerShade, setCornerShade } from './textures.js';
+import { stoneSurface, cornerShade, setCornerShade, setSurfaceTheme } from './textures.js';
+import { themeOf } from './themes.js';
 
-const C = CONFIG.colors;
+// The colours of the level being built: its theme's (themes.js), set by buildLevelView.
+let C = themeOf('dungeon').colors;
 const W = CONFIG.walls;
 
 function pushQuad(pos, col, a, b, c, d, color) {
@@ -36,6 +38,9 @@ const flatMaterial = litByPools(stoneSurface(new THREE.MeshBasicMaterial({ verte
 // through, before the pickup x-ray (renderOrder 10), which needs their depth.
 const wallMaterial = litByPools(stoneSurface(seeThrough(markOccluder(new THREE.MeshBasicMaterial({ vertexColors: true }))), 'wall'));
 const WALL_ORDER = 5;
+// Half-walls: the same, but their sides can show another part of the side
+// texture (a theme's halfOffset: the meadow's grass fringe on top).
+const halfWallMaterial = litByPools(stoneSurface(seeThrough(markOccluder(new THREE.MeshBasicMaterial({ vertexColors: true }))), 'half'));
 
 function meshFrom(pos, col, material = flatMaterial) {
   const geo = new THREE.BufferGeometry();
@@ -97,8 +102,8 @@ function stairsExit(col, row) {
   const frame = [];
   const fcol = [];
   // Dark stone like the half-walls' tops, so it sits in the floor's palette.
-  const stone = new THREE.Color(C.halfWallTop).multiplyScalar(X.frameShade);
-  const side = new THREE.Color(C.wallBack).multiplyScalar(X.frameShade * 0.8);
+  const stone = new THREE.Color(CONFIG.colors.halfWallTop).multiplyScalar(X.frameShade); // (the stone stairs in every theme)
+  const side = new THREE.Color(CONFIG.colors.wallBack).multiplyScalar(X.frameShade * 0.8);
   const f = X.frame;
   const t = X.frameHeight;
   const block = (ax, az, bx, bz) => {
@@ -121,16 +126,16 @@ function stairsExit(col, row) {
 // colours fading down into the dark; lava has a glowing floor (and the
 // lighting adds a glow around it).
 const holeMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
-const lavaMaterial = new THREE.MeshBasicMaterial({ color: C.lava });
+const lavaMaterial = new THREE.MeshBasicMaterial({ color: CONFIG.colors.lava });
 function addHoles(group, level) {
   const R = CONFIG.render;
   const pos = [];
   const col = [];
   const lava = [];
   const black = new THREE.Color(0x000000);
-  const pitTop = new THREE.Color(C.pitRim);
-  const lavaTop = new THREE.Color(C.lavaRim);
-  const lavaLow = new THREE.Color(C.lava).multiplyScalar(0.45);
+  const pitTop = new THREE.Color(CONFIG.colors.pitRim);
+  const lavaTop = new THREE.Color(CONFIG.colors.lavaRim);
+  const lavaLow = new THREE.Color(CONFIG.colors.lava).multiplyScalar(0.45);
   const look = (t) => (t === 'lava' ? { depth: R.lavaDepth, top: lavaTop, bottom: lavaLow } : { depth: R.pitDepth, top: pitTop, bottom: black });
   const wall = (a, b, depth, top, bottom) => {
     // A side from the floor's edge a-b straight down to depth: top colour at the rim.
@@ -252,7 +257,7 @@ const borderMaterial = litByPools(stoneSurface(new THREE.MeshBasicMaterial({ ver
  * (render.borderRings, borderFade), so the level fades into the dark
  * instead of stopping at a hard edge over black.
  */
-function addBorderRings(group, level, h) {
+function addBorderRings(group, level, h, fade) {
   const R = CONFIG.render;
   const pos = [];
   const col = [];
@@ -262,7 +267,7 @@ function addBorderRings(group, level, h) {
   const H = level.height;
   const quad = (x0, z0, x1, z1) => pushQuad(pos, col, [x0, h, z1], [x1, h, z1], [x1, h, z0], [x0, h, z0], c);
   for (let k = 1; k <= R.borderRings; k++) {
-    c.copy(top).multiplyScalar(R.borderFade ** k);
+    c.copy(top).multiplyScalar(fade ** k);
     const i = k - 1; // the ring inside this one reaches this far out
     quad(-k, -k, W + k, -i); // north
     quad(-k, H + i, W + k, H + k); // south
@@ -301,7 +306,7 @@ function addHalfWalls(group, level) {
     }
   }
   if (!pos.length) return;
-  const mesh = meshFrom(pos, col, wallMaterial);
+  const mesh = meshFrom(pos, col, halfWallMaterial);
   mesh.renderOrder = WALL_ORDER;
   group.add(mesh);
   if (CONFIG.render.wallOutlines) group.add(new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 30), outlineLineMaterial));
@@ -416,14 +421,18 @@ export function tickLevelView(dt) {
 export function buildLevelView(level) {
   const group = new THREE.Group();
   const h = CONFIG.render.wallHeight;
-  addBorderRings(group, level, h);
+  // The level's theme: its surfaces and colours.
+  const theme = themeOf(level.theme);
+  C = theme.colors;
+  setSurfaceTheme(theme.surfaces);
+  addBorderRings(group, level, h, theme.borderFade);
 
   // Floor: one merged mesh, checkered by vertex colour. Walls get floor under them
   // too so there are no holes at the level edges.
   const floorPos = [];
   const floorCol = [];
-  const floorA = new THREE.Color(C.floorA);
-  const floorB = new THREE.Color(C.floorB);
+  const floorA = new THREE.Color(C.floor);
+  const floorB = floorA;
   for (let row = 0; row < level.height; row++) {
     for (let col = 0; col < level.width; col++) {
       const tile = tileAt(level, col, row);
@@ -655,7 +664,7 @@ function addOutlineWalls(group, level, h, geom = level.geometry, outsideWalls = 
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.deleteAttribute('uv');
-  const walls = new THREE.Mesh(geo, wallMaterial);
+  const walls = new THREE.Mesh(geo, outsideWalls ? halfWallMaterial : wallMaterial);
   walls.renderOrder = WALL_ORDER;
   group.add(walls);
   if (CONFIG.render.wallOutlines) {

@@ -9,7 +9,7 @@
 // then, Copy text gives the grid to paste into src/levels/.
 
 import { CONFIG } from './config.js';
-import { parseLevel, SPECIES, LEVELLESS } from './level.js';
+import { parseLevel, SPECIES, LEVELLESS, THEME_IDS } from './level.js';
 import { loopPolygons } from './wallGeometry.js';
 
 const C = CONFIG.colors;
@@ -63,10 +63,17 @@ const KEY_HEX = { r: C.keys.red, b: C.keys.blue, y: C.keys.yellow, R: C.keys.red
 const levelled = (ch) => SPECIES[ch] && !LEVELLESS.includes(SPECIES[ch]);
 const isDigit = (ch) => ch >= '1' && ch <= '5';
 
-/** Text grid -> { grid: rows of chars, curve, levels: "col,row" -> level of each species enemy above 1 }. */
+/** Text grid -> { grid: rows of chars, curve, levels: "col,row" -> level of each species enemy above 1, theme }. */
 function fromText(text) {
   const lines = text.replace(/\r/g, '').split('\n').map((l) => l.trimEnd()).filter((l) => l.length);
-  const given = /^levels:/i.test(lines[lines.length - 1]) ? lines.pop().slice(7).trim().split(/\s+/).map(Number) : [];
+  let given = [];
+  let theme = 'dungeon';
+  for (;;) {
+    const last = lines[lines.length - 1] ?? '';
+    if (/^levels:/i.test(last)) given = lines.pop().slice(7).trim().split(/\s+/).map(Number);
+    else if (/^theme:/i.test(last)) theme = lines.pop().slice(6).trim().toLowerCase();
+    else break;
+  }
   let curve = CONFIG.walls.defaultCurve;
   if (/^\d/.test(lines[0])) {
     curve = Number(lines[0][0]);
@@ -79,17 +86,17 @@ function fromText(text) {
     const n = given.shift() ?? 1;
     if (n > 1) levels.set(`${col},${row}`, n);
   }));
-  return { grid, curve, levels };
+  return { grid, curve, levels, theme };
 }
 
-/** The grid as level text, curviness in the corner, species levels on a line underneath (when any is above 1). */
-function toText(grid, curve, levels) {
+/** The grid as level text, curviness in the corner, species levels on a line underneath (when any is above 1), then the theme (unless it's the dungeon). */
+function toText(grid, curve, levels, theme = 'dungeon') {
   const rows = grid.map((r) => r.join(''));
   rows[0] = String(curve) + rows[0].slice(1);
   const list = [];
   grid.forEach((r, row) => r.forEach((ch, col) => levelled(ch) && list.push(levels.get(`${col},${row}`) ?? 1)));
   const tail = list.some((n) => n > 1) ? `levels: ${list.join(' ')}\n` : '';
-  return rows.join('\n') + '\n' + tail;
+  return rows.join('\n') + '\n' + tail + (theme !== 'dungeon' ? `theme: ${theme}\n` : '');
 }
 
 function blankGrid(w, h) {
@@ -107,6 +114,7 @@ export function createEditor({ getLevel, onPlay }) {
       <strong class="ed-title"></strong>
       <span class="ed-group">New: <button data-new="small">Small 9×12</button><button data-new="medium">Medium 13×20</button><button data-new="large">Large 17×30</button></span>
       <span class="ed-group">Roundness: <span class="ed-curves"></span></span>
+      <span class="ed-group">Theme: <span class="ed-themes"></span></span>
       <span class="ed-spacer"></span>
       <button class="ed-copy">Copy text</button>
       <button class="ed-play primary">Play ▶</button>
@@ -127,6 +135,7 @@ export function createEditor({ getLevel, onPlay }) {
 
   let grid = blankGrid(...SIZES.medium);
   let curve = DEFAULT_CURVE;
+  let theme = 'dungeon'; // the level's look (src/render/themes.js): same tiles, other artwork
   let levels = new Map(); // "col,row" -> level, for species enemies above level 1
   let name = 'New level';
   let id = 'draft';
@@ -168,12 +177,25 @@ export function createEditor({ getLevel, onPlay }) {
     };
     curves.appendChild(b);
   }
+  const themes = root.querySelector('.ed-themes');
+  for (const t of THEME_IDS) {
+    const b = document.createElement('button');
+    b.dataset.theme = t;
+    b.textContent = t[0].toUpperCase() + t.slice(1);
+    b.onclick = () => {
+      if (theme !== t) dirty = true;
+      theme = t;
+      refresh();
+    };
+    themes.appendChild(b);
+  }
   for (const b of root.querySelectorAll('[data-new]')) {
     b.onclick = async () => {
       if (dirty && !(await ask(`Start a new level? Your changes to "${name}" haven't been played or saved, and will be lost.`, 'Start a new level', 'Keep editing'))) return;
       dirty = false;
       grid = blankGrid(...SIZES[b.dataset.new]);
       curve = DEFAULT_CURVE;
+      theme = 'dungeon';
       levels = new Map();
       name = 'New level';
       id = 'draft';
@@ -185,12 +207,12 @@ export function createEditor({ getLevel, onPlay }) {
     dirty = false; // the run now holds these edits
     elsewhere = null;
     close();
-    onPlay({ id, name, text: toText(grid, curve, levels) });
+    onPlay({ id, name, text: toText(grid, curve, levels, theme) });
   };
   root.querySelector('.ed-close').onclick = () => close();
   const modal = root.querySelector('.ed-text');
   root.querySelector('.ed-copy').onclick = () => {
-    const text = toText(grid, curve, levels);
+    const text = toText(grid, curve, levels, theme);
     navigator.clipboard?.writeText(text).catch(() => {});
     modal.querySelector('textarea').value = text;
     modal.hidden = false;
@@ -279,7 +301,7 @@ export function createEditor({ getLevel, onPlay }) {
     outline = null;
     if (curve <= 1) return;
     try {
-      const level = parseLevel(toText(grid, curve, levels), name, { requireStart: false });
+      const level = parseLevel(toText(grid, curve, levels, theme), name, { requireStart: false });
       if (level.geometry) outline = loopPolygons(level.geometry, (r) => Math.max(4, Math.ceil(r * 12)));
     } catch {
       outline = null; // a grid the loader rejects: fall back to square walls
@@ -555,6 +577,7 @@ export function createEditor({ getLevel, onPlay }) {
   function refresh() {
     root.querySelector('.ed-title').textContent = elsewhere ? `${name} (the game is on ${elsewhere})` : name;
     for (const b of curves.children) b.classList.toggle('on', Number(b.textContent) === curve);
+    for (const b of themes.children) b.classList.toggle('on', b.dataset.theme === theme);
     computeOutline();
     layout();
     draw();
@@ -562,7 +585,7 @@ export function createEditor({ getLevel, onPlay }) {
   new ResizeObserver(() => !root.hidden && refresh()).observe(stage);
 
   function load(def) {
-    ({ grid, curve, levels } = fromText(def.text));
+    ({ grid, curve, levels, theme } = fromText(def.text));
     name = def.name;
     id = def.id;
     dirty = false;

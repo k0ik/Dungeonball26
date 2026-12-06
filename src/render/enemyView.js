@@ -1960,69 +1960,83 @@ function goblinHatTexture(gv) {
   for (let x = 0; x <= W; x += 5) g.lineTo(x, H - 26 - rand() * 14);
   g.lineTo(W, H);
   g.fill();
-  // The worn patch: high on the front (u near 0: the front, a little to its right), scuffed paler, its frayed edge darker.
-  const wx = W * 0.06;
-  const wy = H * 0.38; // (canvas top is the tip)
-  const worn = [];
-  for (let k = 0; k <= 12; k++) {
-    const a = (k / 12) * Math.PI * 2;
-    const w = 0.7 + rand() * 0.5;
-    worn.push([wx + Math.cos(a) * 22 * w, wy + Math.sin(a) * 15 * w]);
-  }
-  g.fillStyle = 'rgba(38,18,6,0.45)'; // a darker, weathered scuff
-  g.beginPath();
-  worn.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y)));
-  g.fill();
-  g.strokeStyle = 'rgba(28,12,4,0.5)';
-  g.lineWidth = 2;
-  g.stroke();
-  // ...with a little tear across it.
-  g.strokeStyle = 'rgba(25,12,4,0.85)';
-  g.lineWidth = 2.5;
-  g.beginPath();
-  g.moveTo(wx - 12, wy - 3);
-  g.lineTo(wx - 4, wy + 3);
-  g.lineTo(wx + 3, wy - 2);
-  g.lineTo(wx + 12, wy + 4);
-  g.stroke();
-  // The mended split: up its front, a little to one side (u near 0 or 1), a dark seam with big sand stitches across it.
-  const sx = W * (rand() < 0.5 ? 0.88 + rand() * 0.06 : 0.12 + rand() * 0.05);
-  // Grimy, worn felt along the seam: a ragged darker strip either side of it.
-  g.fillStyle = 'rgba(26,12,4,0.38)';
-  g.beginPath();
-  for (let y = H * 0.25; y <= H * 0.95; y += 5) g.lineTo(sx - 14 - rand() * 9, y);
-  for (let y = H * 0.95; y >= H * 0.25; y -= 5) g.lineTo(sx + 14 + rand() * 9, y);
-  g.fill();
-  g.strokeStyle = 'rgba(18,8,3,0.95)'; // the seam, a dark gash the stitches cross
-  g.lineWidth = 7;
-  g.beginPath();
-  g.moveTo(sx, H * 0.88);
-  g.lineTo(sx + 3, H * 0.6);
-  g.lineTo(sx - 1, H * 0.3);
-  g.stroke();
-  // Two to four big stitches across it, spaced unevenly: sand thread, outlined dark so each reads on its own.
-  // (Short and upright on the texture: round the narrowing cone, wide ones stretched into streaks.)
-  const n = gv.stitches;
-  for (let k = 0; k < n; k++) {
-    const y = H * (0.8 - (k * 0.5) / Math.max(1, n - 1) - (rand() - 0.5) * 0.06);
-    const x = sx + (k % 2 ? 1 : 2);
-    g.strokeStyle = '#24130a';
-    g.lineWidth = 11;
-    g.lineCap = 'round';
+  // Coarse fabric: a loose, faint weave over it all (matte, not smooth leather).
+  g.strokeStyle = 'rgba(25,12,4,0.13)';
+  g.lineWidth = 1.5;
+  for (let x = 0; x < W; x += 5) {
     g.beginPath();
-    g.moveTo(x - 7, y + 8);
-    g.lineTo(x + 7, y - 8);
+    g.moveTo(x + (rand() - 0.5) * 2, 0);
+    g.lineTo(x + (rand() - 0.5) * 2, H);
     g.stroke();
-    g.strokeStyle = '#e6cf98';
-    g.lineWidth = 7;
+  }
+  for (let y = 0; y < H; y += 5) {
+    g.beginPath();
+    g.moveTo(0, y + (rand() - 0.5) * 2);
+    g.lineTo(W, y + (rand() - 0.5) * 2);
     g.stroke();
-    // Needle holes at its ends.
+  }
+  // A stitch: short and thick, muted oatmeal thread, outlined dark, with a needle hole at each end.
+  const stitch = (x, y, ang, len = 7) => {
+    const dx = Math.cos(ang) * len;
+    const dy = Math.sin(ang) * len;
+    g.lineCap = 'round';
+    g.strokeStyle = '#21120a';
+    g.lineWidth = 12;
+    g.beginPath();
+    g.moveTo(x - dx, y - dy);
+    g.lineTo(x + dx, y + dy);
+    g.stroke();
+    g.strokeStyle = '#b3a27f';
+    g.lineWidth = 7.5;
+    g.stroke();
     g.fillStyle = '#140802';
-    for (const [hx, hy] of [[x - 9, y + 10], [x + 9, y - 10]]) {
+    for (const k of [-1, 1]) {
       g.beginPath();
-      g.arc(hx, hy, 3, 0, Math.PI * 2);
+      g.arc(x + k * dx * 1.25, y + k * dy * 1.25, 2.6, 0, Math.PI * 2);
       g.fill();
     }
+  };
+  // A patch of darker brown fabric sewn on high on its front (its upper
+  // surface, which the high camera sees): an irregular piece, its edge
+  // a darker line, with three stitches over its edge.
+  const px = W * (0.03 + rand() * 0.06);
+  const py = H * (0.4 + rand() * 0.06); // (canvas top is the tip)
+  const corners = [[-23, -13], [21, -15], [24, 11], [-19, 15]].map(([x, y]) => [px + x + (rand() - 0.5) * 6, py + y + (rand() - 0.5) * 5]);
+  g.fillStyle = `#${new THREE.Color(CONFIG.render.goblin.hatColor).multiplyScalar(gv.hatTone * 0.48).getHexString()}`;
+  g.beginPath();
+  corners.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y)));
+  g.closePath();
+  g.fill();
+  g.strokeStyle = 'rgba(12,5,2,0.95)';
+  g.lineWidth = 4;
+  g.stroke();
+  for (const [a, b, t] of [[0, 1, 0.5], [1, 2, 0.5], [3, 0, 0.5]]) {
+    const [x0, y0] = corners[a];
+    const [x1, y1] = corners[b];
+    // Across the edge: square to it.
+    stitch(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, Math.atan2(y1 - y0, x1 - x0) + Math.PI / 2, 5.5);
+  }
+  // The mended split: up its front, to one side (u near 0 or 1), a clearly
+  // visible dark seam, with two or three short thick stitches straight
+  // across it, well spaced.
+  const sx = W * (rand() < 0.5 ? 0.86 + rand() * 0.05 : 0.2 + rand() * 0.04);
+  g.fillStyle = 'rgba(26,12,4,0.35)';
+  g.beginPath();
+  for (let y = H * 0.3; y <= H * 0.95; y += 5) g.lineTo(sx - 12 - rand() * 7, y);
+  for (let y = H * 0.95; y >= H * 0.3; y -= 5) g.lineTo(sx + 12 + rand() * 7, y);
+  g.fill();
+  g.strokeStyle = 'rgba(14,6,2,0.95)';
+  g.lineWidth = 8;
+  g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(sx, H * 0.9);
+  g.lineTo(sx + 2, H * 0.62);
+  g.lineTo(sx - 1, H * 0.34);
+  g.stroke();
+  const n = Math.min(3, gv.stitches);
+  for (let k = 0; k < n; k++) {
+    const y = H * (0.8 - (k * 0.4) / Math.max(1, n - 1) + (rand() - 0.5) * 0.04);
+    stitch(sx + 1, y, (rand() - 0.5) * 0.25, 8); // across the seam (it runs up the texture)
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;

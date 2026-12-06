@@ -21,10 +21,11 @@ let matteMap = null;
  */
 export function matteGradient() {
   if (matteMap) return matteMap;
-  const bands = new Uint8Array([110, 170, 196]);
+  // Low contrast, and blended between its steps (not hard bands, which read as glossy highlights on its folds).
+  const bands = new Uint8Array([128, 150, 160]);
   matteMap = new THREE.DataTexture(bands, bands.length, 1, THREE.RedFormat);
-  matteMap.minFilter = THREE.NearestFilter;
-  matteMap.magFilter = THREE.NearestFilter;
+  matteMap.minFilter = THREE.LinearFilter;
+  matteMap.magFilter = THREE.LinearFilter;
   matteMap.needsUpdate = true;
   return matteMap;
 }

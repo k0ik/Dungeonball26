@@ -877,6 +877,18 @@ export const CONFIG = {
       earLift: 0.45, // ...and radians they tip up from straight out
     },
     // A Rubber's beach ball (your mockup): gores round it, from the face round.
+    // Your held sword and shield (src/render/heldGear.js): the pickups' 3D
+    // models, floating at your ball's sides.
+    heldGear: {
+      scale: 1.0, // of the pickup's size
+      gap: 0.24, // tiles between your ball's edge and the gear's middle
+      lift: 0.14, // tiles off the floor (their models stand on y = 0): floating at your ball's side
+      bob: 0.025, // tiles they bob up and down...
+      bobHz: 0.6, // ...this often
+      turn: 0.25, // radians each is turned in toward your ball
+      tilt: 0.12, // radians each leans out, away from it
+      lean: 0.75, // radians each leans back, away from the camera, so its face turns up to it
+    },
     // Arrow tiles (boosters): a dark inset plate with glowing chevrons that
     // scroll slowly the way they point, so a field of them reads as a current.
     boost: {

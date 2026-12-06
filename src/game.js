@@ -49,6 +49,7 @@ import { createIceView } from './render/iceView.js';
 import { createIce, meltIce, stepIce } from './ice.js';
 import { createLooks } from './look.js';
 import { createItemsView, itemMesh } from './render/itemsView.js';
+import { createHeldGear } from './render/heldGear.js';
 import { createLighting } from './render/lighting.js';
 import { createEffects } from './render/effects.js';
 import { createDoorsView } from './render/doorsView.js';
@@ -144,6 +145,7 @@ export function createGame(container, levels, startIndex = 0) {
   const looks = createLooks(); // where faces look (src/look.js)
   const hasFace = (b) => b === hero || (b.kind === 'enemy' && !isTool(b));
   const itemsView = createItemsView(scene);
+  const heldGear = createHeldGear(scene); // your sword and shield, beside your ball (3D, like the pickups)
   const doorsView = createDoorsView(scene);
   const enemyViews = new Map(); // enemy ball -> view
 
@@ -2726,6 +2728,7 @@ export function createGame(container, levels, startIndex = 0) {
     updateCardPicks(dt);
     pullCoins(dt);
     itemsView.update(dt, rig.viewWidth / CONFIG.camera.baseViewWidth);
+    heldGear.update(realDt, viewCam.camera);
     tickLevelView(dt);
     for (const [enemy, view] of enemyViews) {
       view.update(dt);
@@ -2884,8 +2887,8 @@ export function createGame(container, levels, startIndex = 0) {
     if (state.phase !== 'down') hud.setTurn(['enemyWait', 'enemyMove'].includes(state.phase) ? 'enemy' : 'player');
     // (Not over the scorecard, the peddler or the win screen: you've gone down the stairs.)
     const away = ['score', 'shop', 'won'].includes(state.phase);
-    overlay.setGear(hero, {
-      sword: hero.sword && !away ? 'whole' : null,
+    heldGear.set(hero, {
+      sword: hero.sword && !away,
       shield: hero.shield && !away,
       descent: heroView.descent, // down the stairs, they go with your ball
     });

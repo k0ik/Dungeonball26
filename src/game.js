@@ -992,6 +992,8 @@ export function createGame(container, levels, startIndex = 0) {
       if (m.kind === 'lunge') {
         Object.assign(m.enemy, lungeVelocity(m.enemy, m.target ?? hero));
         lunged = true;
+        // A Rubber whoops as it bounds in (thrilled to see you).
+        if (m.enemy.type === 'rubber') sfx.play('rubberAttack', 0.55, { pitch: 0.95 + Math.random() * 0.1, minInterval: 0.15 });
       } else {
         m.enemy.vx = m.vx;
         m.enemy.vz = m.vz;
@@ -1832,12 +1834,13 @@ export function createGame(container, levels, startIndex = 0) {
     const swordHits = new Set(); // enemies your sword hit in these outcomes: their kill is the sword's
     for (const o of outcomes) {
       if (o.type === 'hit' || o.type === 'combo') {
+        const impact = cryOf(IMPACT_SOUND, o.target) ?? ['hit', 0.9]; // (a Rubber's own impact in place of the punch)
         if (o.type === 'hit') {
           if (hero.sword) swordHits.add(o.target);
-          sfx.play('hit', 0.9, { pitch: 0.95 + Math.random() * 0.1 });
+          sfx.play(impact[0], impact[1], { pitch: 0.95 + Math.random() * 0.1 });
           swingSword(hero); // this shot spends the sword (if you hold one)
         }
-        else sfx.play('hit', 0.9, { pitch: 0.95 + Math.random() * 0.1, minInterval: 0.03 }); // enemies colliding land a punch too, as yours do
+        else sfx.play(impact[0], impact[1], { pitch: 0.95 + Math.random() * 0.1, minInterval: 0.03 }); // enemies colliding land a punch too, as yours do
         if (o.amount) floatAt(o.target, `-${o.amount}`, o.type === 'combo' ? 'combo' : ''); // (a golem's split does no damage)
         if (o.amount && o.target.hp > 0) enemyViews.get(o.target)?.ouch(CONFIG.render.enemyOuchSeconds, attackerOf(o)); // >.<, looking at whoever hit it
         if (o.amount && o.target.hp > 0) {
@@ -1897,7 +1900,8 @@ export function createGame(container, levels, startIndex = 0) {
         handleObjects(blastObjects(world, o.target.x, o.target.z, CONFIG.enemy.types.bomb.blastRadius));
       } else if (o.type === 'attack') {
         // A Jekyll's attack on another enemy: no "Combo!", it isn't yours.
-        sfx.play('hit', 0.9, { pitch: 0.8 });
+        const impact = cryOf(IMPACT_SOUND, o.target);
+        sfx.play(impact?.[0] ?? 'hit', impact?.[1] ?? 0.9, { pitch: impact ? 0.95 + Math.random() * 0.1 : 0.8 });
         floatAt(o.target, `-${o.amount}`, 'hurt');
         if (o.target.hp > 0) enemyViews.get(o.target)?.ouch(CONFIG.render.enemyOuchSeconds, attackerOf(o));
         if (o.target.hp > 0) {
@@ -2405,11 +2409,13 @@ export function createGame(container, levels, startIndex = 0) {
    * lost sight of you for a while first (audio.awareRearmSeconds), so a
    * line of sight flickering past balls mid-shot doesn't set it off again.
    */
-  const AWARE_SOUND = { goblin: ['goblinAware', 1], sticky: ['ickyAware', 0.7], ice: ['iceAware', 0.55], brute: ['bruteAware', 0.9] };
+  const AWARE_SOUND = { goblin: ['goblinAware', 1], sticky: ['ickyAware', 0.7], ice: ['iceAware', 0.55], brute: ['bruteAware', 0.9], rubber: ['rubberAware', 0.5] };
   // A species' own cry when wounded (over the punch) and when it dies (in
   // place of the synthesized kill); [sound, volume].
-  const WOUND_SOUND = { goblin: ['goblinHit', 0.8], brute: ['bruteHit', 0.75], sticky: ['ickyHit', 0.8] };
-  const DEATH_SOUND = { goblin: ['goblinDeath', 0.9], brute: ['bruteDeath', 1], sticky: ['ickyDeath', 1] };
+  const WOUND_SOUND = { goblin: ['goblinHit', 0.8], brute: ['bruteHit', 0.75], sticky: ['ickyHit', 0.8], rubber: ['rubberHit', 0.5] };
+  const DEATH_SOUND = { goblin: ['goblinDeath', 0.9], brute: ['bruteDeath', 1], sticky: ['ickyDeath', 1], rubber: ['rubberDeath', 0.65] };
+  // A species' own impact, in place of the punch, when it's struck (its cry still stacks on top); [sound, volume].
+  const IMPACT_SOUND = { rubber: ['rubberImpact', 0.6] };
   const cryOf = (table, enemy) => table[enemy.type ?? 'goblin'];
   function noticeYou(enemy, aware) {
     if (aware === !!enemy.aware) return;

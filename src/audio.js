@@ -51,6 +51,17 @@ import bruteAware3 from './sounds/brute-aware3.wav?inline';
 import bruteDmg1 from './sounds/brute-dmg-1.wav?inline';
 import bruteDmg2 from './sounds/brute-dmg-2.wav?inline';
 import bruteDeath from './sounds/brute-death.wav?inline';
+import rubberAware1 from './sounds/rubber-aware1.wav?inline';
+import rubberAware2 from './sounds/rubber-aware2.wav?inline';
+import rubberHit1 from './sounds/rubber-hit1.wav?inline';
+import rubberHit2 from './sounds/rubber-hit2.wav?inline';
+import rubberHit3 from './sounds/rubber-hit3.wav?inline';
+import rubberHit4 from './sounds/rubber-hit4.wav?inline';
+import rubberImpact1 from './sounds/rubber-impact1.wav?inline';
+import rubberImpact2 from './sounds/rubber-impact2.wav?inline';
+import rubberAttack1 from './sounds/rubber-attack1.wav?inline';
+import rubberAttack2 from './sounds/rubber-attack2.wav?inline';
+import rubberDeath from './sounds/rubber-death.wav?inline';
 import shopBuy from './sounds/shop-buy.wav?inline';
 import coinPickup from './sounds/coin-pickup.wav?inline';
 import barrelHit1 from './sounds/barrel-hit1.wav?inline';
@@ -84,6 +95,11 @@ const SAMPLES = {
   bruteAware: [bruteAware1, bruteAware3], // a Brute spots you
   bruteHit: [bruteDmg1, bruteDmg2], // a Brute wounded
   bruteDeath: [bruteDeath], // a Brute killed
+  rubberAware: [rubberAware1, rubberAware2], // a Rubber spots you
+  rubberHit: [rubberHit1, rubberHit2, rubberHit3, rubberHit4], // a Rubber wounded: its ouch...
+  rubberImpact: [rubberImpact1, rubberImpact2], // ...with its own rubbery impact in place of the punch (played together)
+  rubberAttack: [rubberAttack1, rubberAttack2], // a Rubber launching its lunge at you
+  rubberDeath: [rubberDeath], // a Rubber killed
   shopBuy: [shopBuy], // buying from the peddler
   coinPickup: [coinPickup], // rolling over a coin
   barrelHit: [barrelHit1, barrelHit2], // a barrel knocked (cracked, or just bumped)

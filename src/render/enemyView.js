@@ -1926,8 +1926,10 @@ function goblinHatTexture(gv) {
   g.fillStyle = `#${felt.getHexString()}`;
   g.fillRect(0, 0, W, H);
   // The patch: an irregular four-sided piece, a little off the front (each goblin's a little different), a darker edge round it.
-  const px = W * (rand() < 0.5 ? 0.04 + rand() * 0.04 : 0.92 + rand() * 0.04);
-  const py = H * (0.52 + rand() * 0.06); // (canvas top is the tip; this low, on the cone's broader part that faces the camera)
+  // Square on the front (u = 0, wrapping) and a little up the cone: the
+  // surface the game's camera sees most of.
+  const px = W * ((rand() - 0.5) * 0.03);
+  const py = H * (0.5 + rand() * 0.03); // (canvas top is the tip)
   const corners = [[-30, -17], [27, -20], [31, 15], [-25, 19]].map(([x, y]) => [px + x + (rand() - 0.5) * 7, py + y + (rand() - 0.5) * 6]);
   const shape = (dx) => {
     g.beginPath();

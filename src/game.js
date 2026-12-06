@@ -1774,6 +1774,14 @@ export function createGame(container, levels, startIndex = 0) {
       const loud = Math.min(1, ev.speed / CONFIG.aim.maxLaunchSpeed);
       hitEffect(ev, damaging.has(ev));
       const bump = ev.type === 'wall' || (ev.type === 'static' && !objectHits.has(ev.obj));
+      // A Rubber is rubber: whatever it meets (a wall, a barrel, a ball), its
+      // own impact plays instead of the clacks and knocks (a barrel it
+      // cracks still cracks; a damaging hit's impact plays with the outcome).
+      const rubber = [ev.ball, ev.a, ev.b].find((b) => b?.type === 'rubber');
+      if (rubber && !damaging.has(ev)) {
+        if (ev.type === 'ball' || ev.speed >= A.minWallSoundSpeed) sfx.play('rubberImpact', 0.35 + 0.65 * loud, { pitch: 0.95 + Math.random() * 0.1, minInterval: 0.05 });
+        continue;
+      }
       if (bump && ev.speed >= A.minWallSoundSpeed) {
         sfx.play(ev.type === 'wall' ? 'wall' : ev.obj?.kind === 'barrel' ? 'barrelHit' : 'bump', 0.25 + 0.75 * loud, { pitch: 0.9 + Math.random() * 0.2, minInterval: A.minWallSoundInterval });
       } else if (ev.type === 'ball' && !damaging.has(ev)) {
@@ -1997,7 +2005,11 @@ export function createGame(container, levels, startIndex = 0) {
       } else if (o.type === 'hurt') {
         if (o.event && card('stoneShoes')) artifactActs('stoneShoes'); // an enemy's hit that barely moved you
         sfx.play('hurt', 1); // a punch...
-        if (o.event) sfx.play('ball', 0.8); // ...and the balls' clack, when an enemy hit you (not a blast)
+        // ...and the balls' clack, when an enemy hit you (not a blast); a Rubber's own impact instead of the clack.
+        if (o.event) {
+          if ([o.event.a, o.event.b].some((b) => b?.type === 'rubber')) sfx.play('rubberImpact', 1, { pitch: 0.95 + Math.random() * 0.1 });
+          else sfx.play('ball', 0.8);
+        }
         // Rattle the view: blasts hard, enemy hits by how hard they landed.
         const K = CONFIG.camera;
         rig.shake(o.event ? Math.min(1, K.shakeHit * (0.6 + (o.event.speed ?? 0) / 8)) : K.shakeBlast);

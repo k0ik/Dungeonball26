@@ -82,9 +82,9 @@ function goblinFace(g, angry, closed = false) {
   g.translate(64, 66);
   g.scale(1.28, 1.28);
   g.translate(-64, -66);
-  // Blotches on its skin, darker and olive (the body has more, see enemyView's goblinSkin).
+  // Blotches on its skin, a subtle darker green (the body has more, see enemyView's goblinSkin).
   for (const [x, y, rx, ry] of [[30, 30, 7, 5], [37, 26, 4, 3], [96, 24, 6, 4], [24, 86, 5, 4], [102, 96, 4, 3]]) {
-    g.fillStyle = 'rgba(70,70,20,0.35)';
+    g.fillStyle = 'rgba(30,70,20,0.16)';
     g.beginPath();
     g.ellipse(x, y, rx, ry, 0.4, 0, Math.PI * 2);
     g.fill();
@@ -103,6 +103,19 @@ function goblinFace(g, angry, closed = false) {
     g.beginPath();
     g.ellipse(x, eyeY + 1, angry ? 21 : 18, angry ? 16 : 15, 0, 0, Math.PI * 2);
     g.fill();
+    // Bags under the eye: a dark crescent, and a tired line under it.
+    g.fillStyle = 'rgba(22,34,14,0.55)';
+    g.beginPath();
+    g.moveTo(x - 13, eyeY + 7);
+    g.quadraticCurveTo(x, eyeY + 22, x + 13, eyeY + 7);
+    g.quadraticCurveTo(x, eyeY + 15, x - 13, eyeY + 7);
+    g.fill();
+    g.strokeStyle = 'rgba(15,25,10,0.6)';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(x - 10 - side * 1, eyeY + 17);
+    g.quadraticCurveTo(x, eyeY + 23, x + 10 - side * 1, eyeY + 17);
+    g.stroke();
     if (closed) {
       // Blinking: a heavy closed lid.
       g.strokeStyle = ink;

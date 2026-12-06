@@ -1788,7 +1788,7 @@ function goblinSkin() {
     g.lineTo(x + (rand() - 0.5) * 5, y + (rand() - 0.5) * 5);
     g.stroke();
   }
-  // Blotches: clusters of soft olive-brown spots (multiplied over the green, they come out mossy brown).
+  // Blotches: clusters of soft spots, a subtle darker green (multiplied over its green).
   for (let k = 0; k < 16; k++) {
     const x = rand() * W;
     const y = 15 + rand() * (H - 30);
@@ -1796,7 +1796,7 @@ function goblinSkin() {
       const bx = x + (rand() - 0.5) * 16;
       const by = y + (rand() - 0.5) * 10;
       const r = 2 + rand() * 4.5;
-      g.fillStyle = `rgba(${120 + rand() * 20},${105 + rand() * 15},${40 + rand() * 20},${0.55 + rand() * 0.3})`;
+      g.fillStyle = `rgba(${95 + rand() * 20},${135 + rand() * 15},${80 + rand() * 20},${0.3 + rand() * 0.2})`;
       for (const dx of [-W, 0, W]) {
         g.beginPath();
         g.ellipse(bx + dx, by, r * 1.3, r, rand() * 3, 0, Math.PI * 2);

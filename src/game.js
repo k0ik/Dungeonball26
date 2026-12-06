@@ -2004,11 +2004,11 @@ export function createGame(container, levels, startIndex = 0) {
         }
       } else if (o.type === 'hurt') {
         if (o.event && card('stoneShoes')) artifactActs('stoneShoes'); // an enemy's hit that barely moved you
-        sfx.play('hurt', 1); // a punch...
-        // ...and the balls' clack, when an enemy hit you (not a blast); a Rubber's own impact instead of the clack.
-        if (o.event) {
-          if ([o.event.a, o.event.b].some((b) => b?.type === 'rubber')) sfx.play('rubberImpact', 1, { pitch: 0.95 + Math.random() * 0.1 });
-          else sfx.play('ball', 0.8);
+        // A punch and the balls' clack (just the punch for a blast); a Rubber's hit is only its own impact, no punch.
+        if (o.event && [o.event.a, o.event.b].some((b) => b?.type === 'rubber')) sfx.play('rubberImpact', 1, { pitch: 0.95 + Math.random() * 0.1 });
+        else {
+          sfx.play('hurt', 1);
+          if (o.event) sfx.play('ball', 0.8);
         }
         // Rattle the view: blasts hard, enemy hits by how hard they landed.
         const K = CONFIG.camera;

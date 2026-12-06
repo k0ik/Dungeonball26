@@ -68,102 +68,134 @@ export function blinkOf(tex) {
 // --- Enemies ---------------------------------------------------------------
 
 /**
- * A goblin's face (after the reference art): big yellow eyes with dark
- * pupils, heavy brows and a frown with two small fangs poking up from it.
- * `angry` lowers the brows hard over narrowed eyes and opens the mouth.
+ * A goblin's face (after your reference painting): heavy black brows like
+ * slabs, slanting down to the middle; yellow eyes with big dark pupils, the
+ * brows cutting across their tops, sunk in dark smudged sockets; a thick
+ * frown peaked in the middle, two white fangs pointing up from it; a red X
+ * of a scar on its right cheek, and darker blotches on its skin. `angry`
+ * slams the brows down harder, narrows the eyes and deepens the sockets.
+ * `closed`: its blink.
  */
 function goblinFace(g, angry, closed = false) {
-  const ink = g.fillStyle;
+  const ink = '#0d0d0b';
   // Drawn big, filling more of the ball, so it reads at play distance.
   g.translate(64, 66);
   g.scale(1.28, 1.28);
   g.translate(-64, -66);
-  const eyeY = angry ? 56 : 52;
+  // Blotches on its skin, darker and olive (the body has more, see enemyView's goblinSkin).
+  for (const [x, y, rx, ry] of [[30, 30, 7, 5], [37, 26, 4, 3], [96, 24, 6, 4], [24, 86, 5, 4], [102, 96, 4, 3]]) {
+    g.fillStyle = 'rgba(70,70,20,0.35)';
+    g.beginPath();
+    g.ellipse(x, y, rx, ry, 0.4, 0, Math.PI * 2);
+    g.fill();
+  }
+  const eyeY = angry ? 57 : 54;
   for (const [x, side] of [
-    [45, -1],
-    [83, 1],
+    [44, -1],
+    [84, 1],
   ]) {
+    // The socket: a dark smudge round the eye.
+    const sock = g.createRadialGradient(x, eyeY, 4, x, eyeY, angry ? 21 : 18);
+    sock.addColorStop(0, 'rgba(25,35,15,0.65)');
+    sock.addColorStop(0.65, 'rgba(25,35,15,0.4)');
+    sock.addColorStop(1, 'rgba(25,35,15,0)');
+    g.fillStyle = sock;
+    g.beginPath();
+    g.ellipse(x, eyeY + 1, angry ? 21 : 18, angry ? 16 : 15, 0, 0, Math.PI * 2);
+    g.fill();
     if (closed) {
-      // Blinking: a closed lid, curved down, where the eye was.
+      // Blinking: a heavy closed lid.
       g.strokeStyle = ink;
       g.lineWidth = 6;
       g.beginPath();
-      g.moveTo(x - 13, eyeY);
-      g.quadraticCurveTo(x, eyeY + 10, x + 13, eyeY);
+      g.moveTo(x - 12, eyeY);
+      g.quadraticCurveTo(x, eyeY + 8, x + 12, eyeY);
       g.stroke();
     } else {
-      // The eye: a yellow ellipse, outlined, with a dark pupil.
+      // The eye: yellow, thick black rim, a big dark pupil low and to the middle.
       g.beginPath();
-      g.ellipse(x, eyeY, 14, angry ? 10 : 13, 0, 0, Math.PI * 2);
-      g.fillStyle = '#ffd92e';
+      g.ellipse(x, eyeY, 12.5, angry ? 10.5 : 12, 0, 0, Math.PI * 2);
+      g.fillStyle = '#f7c418';
       g.fill();
-      g.lineWidth = 5;
+      g.lineWidth = 4.5;
       g.strokeStyle = ink;
       g.stroke();
       g.beginPath();
-      g.arc(x + side * -1.5, eyeY + 1, angry ? 6 : 7, 0, Math.PI * 2);
+      g.arc(x - side * 2, eyeY + 2.5, angry ? 6 : 6.5, 0, Math.PI * 2);
       g.fillStyle = ink;
       g.fill();
     }
-    // The brow: a heavy wedge, sloping down to the middle (hard when angry).
+    // The brow: a thick black slab, its inner end lower; angry, it cuts across the top of the eye.
     const inner = x - side * 15;
-    const outer = x + side * 15;
-    const drop = angry ? 14 : 6;
-    g.beginPath();
-    g.moveTo(outer, eyeY - 17);
-    g.lineTo(inner, eyeY - 17 + drop);
-    g.lineTo(inner, eyeY - 10 + drop);
-    g.lineTo(outer, eyeY - 11);
-    g.closePath();
-    g.fill();
-    // Angry: the brow cuts across the top of the eye.
-    if (angry) {
+    const outer = x + side * 16;
+    const drop = angry ? 13 : 4;
+    const top = eyeY - (angry ? 20 : 22);
+    const slab = () => {
       g.beginPath();
-      g.moveTo(outer, eyeY - 12);
-      g.lineTo(inner, eyeY - 9 + drop);
-      g.lineTo(inner, eyeY - 30);
-      g.lineTo(outer, eyeY - 30);
+      g.moveTo(outer, top);
+      g.lineTo(inner, top + drop);
+      g.lineTo(inner, top + drop + 8);
+      g.lineTo(outer + side * -2, top + 8);
       g.closePath();
+    };
+    if (angry && !closed) {
+      // Cut the eye away above the brow's lower edge (a glare).
+      g.save();
       g.globalCompositeOperation = 'destination-out';
-      g.fill();
-      g.globalCompositeOperation = 'source-over';
       g.beginPath();
-      g.moveTo(outer, eyeY - 17);
-      g.lineTo(inner, eyeY - 17 + drop);
-      g.lineTo(inner, eyeY - 9 + drop);
-      g.lineTo(outer, eyeY - 11);
+      g.moveTo(outer + side * 4, top + 6);
+      g.lineTo(inner, top + drop + 7);
+      g.lineTo(inner, top - 12);
+      g.lineTo(outer + side * 4, top - 12);
+      g.closePath();
+      g.fill();
+      g.restore();
+      // (and the socket's smudge back where the eye was cut)
+      g.fillStyle = 'rgba(25,35,15,0.45)';
+      g.beginPath();
+      g.moveTo(outer + side * 4, top + 6);
+      g.lineTo(inner, top + drop + 7);
+      g.lineTo(inner, top);
+      g.lineTo(outer + side * 4, top - 4);
       g.closePath();
       g.fill();
     }
-  }
-  // The mouth: a frown (open when angry), with two fangs poking up at its corners.
-  g.strokeStyle = ink;
-  g.fillStyle = ink;
-  g.lineWidth = 8;
-  if (angry) {
-    g.beginPath();
-    g.moveTo(42, 98);
-    g.quadraticCurveTo(64, 80, 86, 98);
-    g.quadraticCurveTo(64, 92, 42, 98);
+    g.fillStyle = ink;
+    slab();
     g.fill();
-    g.stroke();
-  } else {
-    g.beginPath();
-    g.moveTo(44, 96);
-    g.quadraticCurveTo(64, 84, 84, 96);
-    g.stroke();
   }
-  g.fillStyle = '#f4f1e4';
+  // The mouth: a thick frown peaked in the middle...
+  g.strokeStyle = ink;
+  g.lineWidth = 6;
+  g.lineJoin = 'round';
+  g.lineCap = 'round';
+  const my = angry ? 92 : 93;
+  g.beginPath();
+  g.moveTo(44, my + 4);
+  g.lineTo(64, my - (angry ? 4 : 2));
+  g.lineTo(84, my + 4);
+  g.stroke();
+  // ...with two white fangs pointing up from it.
+  g.fillStyle = '#f3f0e6';
   g.lineWidth = 3;
-  for (const x of [50, 78]) {
+  for (const [x, t] of [[50, my + 1], [78, my + 1]]) {
     g.beginPath();
-    g.moveTo(x - 6, 97);
-    g.lineTo(x, 82);
-    g.lineTo(x + 6, 97);
+    g.moveTo(x - 6, t + 1);
+    g.lineTo(x, t - 13);
+    g.lineTo(x + 6, t + 1);
     g.closePath();
     g.fill();
     g.stroke();
   }
+  // A red X of a scar on its right cheek.
+  g.strokeStyle = '#a32a22';
+  g.lineWidth = 3.5;
+  g.beginPath();
+  g.moveTo(100, 66);
+  g.lineTo(111, 80);
+  g.moveTo(110, 64);
+  g.lineTo(101, 81);
+  g.stroke();
 }
 
 /**

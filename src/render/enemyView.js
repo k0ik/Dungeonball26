@@ -170,7 +170,7 @@ export function createEnemyView(ball) {
   const beach = ball.type === 'rubber';
   // A training dummy (your mockup): a watermelon in a stitched burlap sack, its face painted on.
   const dummy = ball.type === 'dummy';
-  const skin = ball.type === 'brute' ? { map: furTexture() } : beach ? { map: beachTexture() } : dummy ? { map: dummyTexture() } : {};
+  const skin = !ball.type && CONFIG.render.goblin ? { map: goblinSkin() } : ball.type === 'brute' ? { map: furTexture() } : beach ? { map: beachTexture() } : dummy ? { map: dummyTexture() } : {};
   const body = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 20), clearOccluder(toonMaterial(beach || dummy ? 0xffffff : color, skin)));
   if (beach) body.add(beachValve(r));
   if (dummy) body.add(dummyKnot(r));
@@ -196,7 +196,7 @@ export function createEnemyView(ball) {
   const angryLook = beach ? beachExcitedFace : goblin ? goblinAngryFace : brute ? bruteAngryFace : spider ? tarantulaAngryFace : jekyll ? () => (ball.jekyllAttack ? jekyllAttackFace() : jekyllWokenFace()) : angryFace;
   const cap = ball.type === 'bomb' || ball.type === 'gold' || dummy ? null : faceCap(calm(), r); // (a dummy's face is painted on its sack)
   const face = cap?.face ?? null;
-  const patterned = ball.type === 'brute' || ball.type === 'golem';
+  const patterned = ball.type === 'brute' || ball.type === 'golem' || (!ball.type && !!CONFIG.render.goblin); // (a goblin's blotches too)
   let angry = false;
   const rollFace = cap ? faceRoller(cap.pivot, r, ball.x, ball.z, { walk: spider }) : null;
 
@@ -1756,4 +1756,55 @@ function dummyKnot(r) {
   knot.add(end);
   knot.position.y = r * 0.99; // (the ring sits on the crown, not sunk into it)
   return knot;
+}
+
+/**
+ * A goblin's skin (after your reference painting): its green (the
+ * material's colour, which this multiplies) with darker olive-brown
+ * blotches, each a cluster of a few, and a painterly speckle. Wrapped
+ * round its body, which turns with its face.
+ */
+let goblinSkinTex = null;
+function goblinSkin() {
+  if (goblinSkinTex) return goblinSkinTex;
+  const W = 256;
+  const H = 128;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const g = c.getContext('2d');
+  let seed = 53;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, W, H);
+  // Painterly: short strokes a shade lighter and darker.
+  for (let k = 0; k < 1400; k++) {
+    const x = rand() * W;
+    const y = rand() * H;
+    g.strokeStyle = rand() < 0.5 ? `rgba(255,255,220,${0.15 + rand() * 0.2})` : `rgba(120,130,80,${0.12 + rand() * 0.15})`;
+    g.lineWidth = 1 + rand() * 1.5;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + (rand() - 0.5) * 5, y + (rand() - 0.5) * 5);
+    g.stroke();
+  }
+  // Blotches: clusters of soft olive-brown spots (multiplied over the green, they come out mossy brown).
+  for (let k = 0; k < 16; k++) {
+    const x = rand() * W;
+    const y = 15 + rand() * (H - 30);
+    for (let j = 0; j < 3 + Math.floor(rand() * 4); j++) {
+      const bx = x + (rand() - 0.5) * 16;
+      const by = y + (rand() - 0.5) * 10;
+      const r = 2 + rand() * 4.5;
+      g.fillStyle = `rgba(${120 + rand() * 20},${105 + rand() * 15},${40 + rand() * 20},${0.55 + rand() * 0.3})`;
+      for (const dx of [-W, 0, W]) {
+        g.beginPath();
+        g.ellipse(bx + dx, by, r * 1.3, r, rand() * 3, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+  }
+  goblinSkinTex = new THREE.CanvasTexture(c);
+  goblinSkinTex.colorSpace = THREE.SRGBColorSpace;
+  return goblinSkinTex;
 }

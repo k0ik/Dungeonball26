@@ -885,6 +885,15 @@ export const CONFIG = {
       plate: 0.32, // how dark the plate under them is (0 none, 1 black)
       scroll: 0.6, // tiles per second the chevrons drift along their arrows
     },
+    // A training dummy (your mockup), drawn for how it reads at play size.
+    dummy: {
+      faceElevationDeg: 44, // its face is projected onto the sack from this far above level, toward the camera, so it reads square on from above
+      faceScale: 1.3, // the face's features, against the first draft
+      hem: 0.68, // the burlap reaches this far down the sphere (top to bottom), the watermelon below
+      weave: 26, // texture pixels between strands of burlap (512 round the ball): coarse, so the weave reads at play size
+      seamU: 0.43, // where round the ball the rope seam runs (0.25 is the front; 0.5 its right side)
+      ropeColor: 0xd9c08a, // sand
+    },
     // A Tarantula (your concept sheet): a hairy brown ball on eight short
     // legs. It never rolls: it turns to face the way it's going and walks
     // there, its legs stepping in time with the distance it covers.

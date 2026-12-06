@@ -1404,24 +1404,33 @@ function spiderBristles(r) {
 }
 
 /**
- * A training dummy's skin (your mockup), wrapped round its sphere (u round
- * from -x, so the front, +z, is a quarter of the way along; v up): burlap
- * down to a ragged hem below the middle, a watermelon's stripes under it.
- * On the burlap, its face stitched on in dark thread (angry brows, two
- * eyes, a gritted mouth), a tally of four strokes and a slash on its cheek,
- * a blue patch sewn on below it, and a rope seam laced down its side.
+ * A training dummy's skin (your mockup; drawn for how it reads at play
+ * size), wrapped round its sphere (u round from -x, so the front, +z, is a
+ * quarter of the way along; v up). Coarse burlap down to a ragged hem below
+ * the middle, the watermelon's stripes under it, and a rope seam laced down
+ * its right side. Its face is a decal: drawn flat in crude charcoal (with
+ * the tally on its cheek and the blue patch below), then projected onto
+ * the sack from the direction the game's camera sees it at rest
+ * (render.dummy.faceElevationDeg), so it reads square on from above. The
+ * charcoal sits in the weave: strong on the raised strands, faint in the
+ * gaps between them.
  */
 let dummyTex = null;
 function dummyTexture() {
   if (dummyTex) return dummyTex;
+  const D = CONFIG.render.dummy;
   const W = 512;
   const H = 256;
-  const c = document.createElement('canvas');
-  c.width = W;
-  c.height = H;
-  const g = c.getContext('2d');
+  const mk = (w, h) => {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    return [c, c.getContext('2d')];
+  };
+  const [c, g] = mk(W, H);
   let seed = 41;
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const hemY = D.hem * H;
   // The watermelon: dark and light green stripes, a little wavy.
   g.fillStyle = '#b9c457';
   g.fillRect(0, 0, W, H);
@@ -1429,142 +1438,250 @@ function dummyTexture() {
   for (let i = 0; i < 16; i++) {
     const x0 = (i / 16) * W;
     g.beginPath();
-    for (let y = 120; y <= H; y += 8) g.lineTo(x0 + Math.sin(y * 0.09 + i) * 4, y);
-    for (let y = H; y >= 120; y -= 8) g.lineTo(x0 + 14 + Math.sin(y * 0.09 + i + 1) * 4, y);
+    for (let y = hemY - 20; y <= H; y += 8) g.lineTo(x0 + Math.sin(y * 0.09 + i) * 4, y);
+    for (let y = H; y >= hemY - 20; y -= 8) g.lineTo(x0 + 15 + Math.sin(y * 0.09 + i + 1) * 4, y);
     g.fill();
   }
-  // The burlap, down to a ragged hem (a little below the middle).
+  // The burlap, down to a ragged hem: coarse, uneven strands over dark gaps.
   const hem = [];
-  for (let x = 0; x <= W; x += 8) hem.push([x, 176 + (rand() - 0.5) * 14 + Math.sin(x * 0.05) * 5]);
+  for (let x = 0; x <= W; x += 8) hem.push([x, hemY + (rand() - 0.5) * 16 + Math.sin(x * 0.05) * 5]);
   g.save();
   g.beginPath();
   g.moveTo(0, 0);
   g.lineTo(W, 0);
   for (let k = hem.length - 1; k >= 0; k--) g.lineTo(hem[k][0], hem[k][1]);
   g.closePath();
-  g.fillStyle = '#b98a55';
+  g.fillStyle = '#5e3f20'; // the dark gaps between strands
   g.fill();
   g.clip();
-  // The weave: rows and columns of threads, light and dark.
-  for (let y = 0; y < H; y += 4) {
-    g.fillStyle = `rgba(${y % 8 ? '255,235,200' : '90,60,30'},${0.08 + rand() * 0.06})`;
-    g.fillRect(0, y, W, 2);
+  const P = D.weave; // pixels between strands
+  const strand = (x0, y0, x1, y1, w, tone = 0.78 + rand() * 0.32) => {
+    // A strand: a wobbly band of uneven width, its own tone, lit along one edge.
+    g.strokeStyle = `rgb(${Math.round(196 * tone)},${Math.round(150 * tone)},${Math.round(92 * tone)})`;
+    g.lineWidth = w;
+    g.beginPath();
+    const n = 4;
+    for (let k = 0; k <= n; k++) {
+      const t = k / n;
+      const j = (rand() - 0.5) * P * 0.25;
+      const x = x0 + (x1 - x0) * t + (y0 === y1 ? 0 : j);
+      const y = y0 + (y1 - y0) * t + (y0 === y1 ? j : 0);
+      k ? g.lineTo(x, y) : g.moveTo(x, y);
+    }
+    g.stroke();
+    g.strokeStyle = 'rgba(255,232,185,0.3)';
+    g.lineWidth = Math.max(1, w * 0.22);
+    g.stroke();
+    g.strokeStyle = 'rgba(70,45,18,0.35)'; // a dark line down its middle: the twist of the yarn
+    g.lineWidth = 1.2;
+    g.stroke();
+  };
+  // The warp (down the sack), whole...
+  const cols = Math.round(W / P);
+  const rows = Math.ceil(H / P);
+  for (let i = 0; i < cols; i++) strand(i * P + P / 2, -4, i * P + P / 2 + (rand() - 0.5) * 3, H + 4, P * (0.5 + rand() * 0.25));
+  // ...and the weft (round it), over every other warp strand: a plain weave, each crossing a little different.
+  for (let r = 0; r < rows; r++) {
+    const y = r * P + P / 2 + (rand() - 0.5) * 4;
+    const tone = 0.8 + rand() * 0.3; // one yarn round the row
+    const w = P * (0.5 + rand() * 0.3);
+    for (let i = r % 2; i < cols; i += 2) strand(i * P - P * 0.12, y, i * P + P * 1.12, y, w * (0.85 + rand() * 0.3), tone * (0.93 + rand() * 0.14));
   }
-  for (let x = 0; x < W; x += 4) {
-    g.fillStyle = `rgba(${x % 8 ? '90,60,30' : '255,235,200'},${0.06 + rand() * 0.06})`;
-    g.fillRect(x, 0, 2, H);
+  // Loose fibres and grime: short dark and light scratches, so no two patches match.
+  for (let k = 0; k < 380; k++) {
+    const x = rand() * W;
+    const y = rand() * hemY;
+    g.strokeStyle = rand() < 0.5 ? `rgba(60,38,16,${0.25 + rand() * 0.3})` : `rgba(240,210,160,${0.15 + rand() * 0.2})`;
+    g.lineWidth = 0.8 + rand();
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + (rand() - 0.5) * 10, y + (rand() - 0.5) * 10);
+    g.stroke();
   }
   g.restore();
   // Frayed threads hanging off the hem.
-  g.strokeStyle = '#a77a48';
-  g.lineWidth = 1.5;
+  g.strokeStyle = '#a37443';
+  g.lineWidth = 2;
   for (const [x, y] of hem) {
     for (let k = 0; k < 2; k++) {
       g.beginPath();
       const fx = x + rand() * 8;
-      g.moveTo(fx, y - 2);
-      g.lineTo(fx + (rand() - 0.5) * 3, y + 3 + rand() * 6);
+      g.moveTo(fx, y - 3);
+      g.lineTo(fx + (rand() - 0.5) * 4, y + 4 + rand() * 7);
       g.stroke();
     }
   }
-  // The rope seam, laced down its right side (just round from the face).
-  const sx = 214;
-  g.strokeStyle = '#8a5f30';
+  // The rope seam, laced down its right side, from the knot to the hem.
+  const sx = D.seamU * W;
+  g.strokeStyle = '#6e4a22';
   g.lineWidth = 3;
   g.beginPath();
   g.moveTo(sx, 0);
-  g.lineTo(sx, 182);
+  g.lineTo(sx, hemY);
   g.stroke();
-  for (let y = 8; y < 180; y += 13) {
-    g.strokeStyle = '#d6a868';
-    g.lineWidth = 6;
+  for (let y = 10; y < hemY; y += 13) {
+    g.strokeStyle = '#d9c08a';
+    g.lineWidth = 7;
     g.beginPath();
-    g.moveTo(sx - 7, y);
-    g.lineTo(sx + 7, y + 8);
+    g.moveTo(sx - 8, y);
+    g.lineTo(sx + 8, y + 8);
     g.stroke();
-    g.strokeStyle = 'rgba(90,55,25,0.6)';
+    g.strokeStyle = 'rgba(90,60,25,0.7)';
     g.lineWidth = 1.5;
     g.stroke();
   }
-  // The face, stitched in dark thread, centred on the front (u = 0.25).
-  const ink = '#3a2312';
-  g.strokeStyle = ink;
-  g.fillStyle = ink;
-  g.lineCap = 'round';
-  g.lineWidth = 9;
-  g.beginPath();
-  g.moveTo(92, 76);
-  g.lineTo(120, 92);
-  g.moveTo(164, 76);
-  g.lineTo(136, 92);
-  g.stroke();
-  for (const x of [110, 146]) {
-    g.beginPath();
-    g.ellipse(x, 106, 7, 9, 0, 0, Math.PI * 2);
-    g.fill();
+
+  // The decal: face, tally and patch, drawn flat (canvas S×S covers ±1 ball radius).
+  const S = 400;
+  const [dc, d] = mk(S, S);
+  const px = (v) => ((v + 1) / 2) * S; // ball radii -> decal pixels
+  // Charcoal: each mark is a few overlapping passes, wobbling and changing
+  // thickness, like a hand going over it again.
+  const charcoal = (pts, width, passes = 3) => {
+    d.strokeStyle = '#000';
+    d.lineCap = 'round';
+    d.lineJoin = 'round';
+    for (let p = 0; p < passes; p++) {
+      for (let k = 0; k + 1 < pts.length; k++) {
+        d.lineWidth = width * (0.6 + rand() * 0.7);
+        d.beginPath();
+        const j = () => (rand() - 0.5) * width * 0.5;
+        d.moveTo(px(pts[k][0]) + j(), px(pts[k][1]) + j());
+        d.lineTo(px(pts[k + 1][0]) + j(), px(pts[k + 1][1]) + j());
+        d.stroke();
+      }
+    }
+  };
+  const blob = (x, y, rx, ry, rot) => {
+    // A filled eye: a scribbled, lumpy oval.
+    d.fillStyle = '#000';
+    d.beginPath();
+    for (let k = 0; k <= 10; k++) {
+      const a = (k / 10) * Math.PI * 2;
+      const w = 0.85 + rand() * 0.3;
+      d.lineTo(px(x + Math.cos(a + rot) * rx * w), px(y + Math.sin(a + rot) * ry * w));
+    }
+    d.fill();
+  };
+  const F = D.faceScale; // features, in ball radii, before this scale
+  const f = (x, y) => [x * F, y * F];
+  // Brows: a hard V, the left steeper than the right.
+  charcoal([f(-0.5, -0.36), f(-0.3, -0.27), f(-0.08, -0.15)], 16);
+  charcoal([f(0.08, -0.16), f(0.27, -0.25), f(0.46, -0.31)], 14);
+  // Eyes: lopsided blobs, the right a little bigger and lower.
+  blob(-0.24 * F, -0.02 * F, 0.075 * F, 0.1 * F, 0.3);
+  blob(0.22 * F, 0.01 * F, 0.09 * F, 0.11 * F, -0.2);
+  // The mouth: a gritted grimace, a crooked rounded box with one tooth line.
+  charcoal([f(-0.34, 0.22), f(-0.1, 0.19), f(0.18, 0.2), f(0.35, 0.25), f(0.37, 0.38), f(0.15, 0.44), f(-0.12, 0.43), f(-0.33, 0.38), f(-0.36, 0.24)], 11);
+  charcoal([f(0.0, 0.2), f(0.02, 0.43)], 8, 2);
+  // The tally on its cheek: four strokes and a slash, scrawled.
+  for (let k = 0; k < 4; k++) charcoal([[0.6 + k * 0.07, -0.08 + (rand() - 0.5) * 0.04], [0.6 + k * 0.07 + (rand() - 0.5) * 0.03, 0.14]], 6, 2);
+  charcoal([[0.55, 0.1], [0.86, -0.04]], 6, 2);
+  const marks = d.getImageData(0, 0, S, S).data; // alpha: the charcoal
+  // The patch (its own layer): a blue-grey square sewn on with big sand stitches, below the tally.
+  const [pc, pg] = mk(S, S);
+  pg.translate(px(0.62), px(0.5));
+  pg.rotate(-0.18);
+  const ps = 0.34 * (S / 2);
+  pg.fillStyle = '#4e5f7a';
+  pg.fillRect(-ps / 2, -ps / 2, ps, ps * 0.9);
+  pg.strokeStyle = '#2b3546';
+  pg.lineWidth = 3;
+  pg.strokeRect(-ps / 2, -ps / 2, ps, ps * 0.9);
+  pg.strokeStyle = '#d9c08a';
+  pg.lineWidth = 5;
+  for (const [x, y, dx, dy] of [[-0.5, -0.25, -0.12, 0], [-0.5, 0.2, -0.12, 0], [0.5, -0.25, 0.12, 0], [0.5, 0.2, 0.12, 0], [-0.15, -0.5, 0, -0.12], [0.2, 0.4, 0, 0.12]]) {
+    pg.beginPath();
+    pg.moveTo((x - dx) * ps, (y - dy) * ps);
+    pg.lineTo((x + dx) * ps, (y + dy) * ps);
+    pg.stroke();
   }
-  g.lineWidth = 6;
-  g.beginPath();
-  g.roundRect(100, 124, 56, 24, 11);
-  g.stroke();
-  g.beginPath();
-  g.moveTo(128, 126);
-  g.lineTo(128, 146);
-  g.stroke();
-  // The tally on its cheek: four strokes and a slash.
-  g.lineWidth = 3.5;
-  g.beginPath();
-  for (let k = 0; k < 4; k++) {
-    g.moveTo(172 + k * 6, 100);
-    g.lineTo(172 + k * 6, 118);
+  const patch = pg.getImageData(0, 0, S, S).data;
+
+  // Project the decal onto the sack, seen from the camera's side.
+  const e = THREE.MathUtils.degToRad(D.faceElevationDeg);
+  const fwd = new THREE.Vector3(0, Math.sin(e), Math.cos(e)); // the face looks this way
+  const right = new THREE.Vector3(1, 0, 0);
+  const up = new THREE.Vector3().crossVectors(fwd, right); // up the face, toward the crown
+  const img = g.getImageData(0, 0, W, H);
+  const px2 = img.data;
+  const dir = new THREE.Vector3();
+  for (let y = 0; y < H; y++) {
+    const theta = ((y + 0.5) / H) * Math.PI; // from the top
+    for (let x = 0; x < W; x++) {
+      const phi = ((x + 0.5) / W) * Math.PI * 2;
+      // (three's SphereGeometry: x = -cos(phi) sin(theta), y = cos(theta), z = sin(phi) sin(theta))
+      dir.set(-Math.cos(phi) * Math.sin(theta), Math.cos(theta), Math.sin(phi) * Math.sin(theta));
+      if (dir.dot(fwd) < 0.15) continue;
+      const sx2 = dir.dot(right);
+      const sy2 = -dir.dot(up); // down the decal
+      if (Math.abs(sx2) > 1 || Math.abs(sy2) > 1) continue;
+      const ix = Math.min(S - 1, Math.floor(px(sx2)));
+      const iy = Math.min(S - 1, Math.floor(px(sy2)));
+      const di = (iy * S + ix) * 4;
+      const i = (y * W + x) * 4;
+      const pa = patch[di + 3] / 255;
+      if (pa > 0) for (let k = 0; k < 3; k++) px2[i + k] = px2[i + k] * (1 - pa) + patch[di + k] * pa;
+      const ma = marks[di + 3] / 255;
+      if (ma > 0) {
+        // Charcoal in the weave: the brighter (raised) the strand there, the more pigment it holds.
+        const luma = (px2[i] * 0.3 + px2[i + 1] * 0.59 + px2[i + 2] * 0.11) / 255;
+        const a = ma * Math.min(1, 0.45 + luma * 0.9) * (0.85 + rand() * 0.15);
+        for (let k = 0; k < 3; k++) px2[i + k] = px2[i + k] * (1 - a) + [22, 20, 19][k] * a;
+      }
+    }
   }
-  g.moveTo(167, 113);
-  g.lineTo(196, 104);
-  g.stroke();
-  // A blue patch sewn on below the tally, with big stitches.
-  g.save();
-  g.translate(190, 150);
-  g.rotate(-0.15);
-  g.fillStyle = '#4e5f7a';
-  g.fillRect(-17, -15, 34, 30);
-  g.strokeStyle = 'rgba(20,25,40,0.5)';
-  g.lineWidth = 2;
-  g.strokeRect(-17, -15, 34, 30);
-  g.strokeStyle = '#d6a868';
-  g.lineWidth = 3;
-  for (const [x, y, dx, dy] of [[-17, -8, -5, 0], [-17, 8, -5, 0], [17, -8, 5, 0], [17, 8, 5, 0], [-6, -15, 0, -5], [6, 15, 0, 5]]) {
-    g.beginPath();
-    g.moveTo(x - dx, y - dy);
-    g.lineTo(x + dx, y + dy);
-    g.stroke();
-  }
-  g.restore();
+  g.putImageData(img, 0, 0);
   dummyTex = new THREE.CanvasTexture(c);
   dummyTex.colorSpace = THREE.SRGBColorSpace;
+  dummyTex.anisotropy = 4;
   return dummyTex;
 }
 
 /**
- * The top of a dummy's sack: a tuft of burlap gathered up and tied off with
- * a twist of rope, outlined (on its body, so it rolls with it).
+ * The top of a dummy's sack: the burlap gathered into a frayed tuft and
+ * tied off with a fat sand-coloured rope knot (a ring round the neck and a
+ * twisted loop over it), its loose end trailing down the side and off the
+ * ball. On its body, so it all rolls with it.
  */
 function dummyKnot(r) {
+  const D = CONFIG.render.dummy;
   const knot = new THREE.Group();
-  const rope = clearOccluder(toonMaterial(0xc99a5a));
-  // The rope: a fat ring round the neck of the sack.
-  const ringGeo = new THREE.TorusGeometry(r * 0.2, r * 0.085, 8, 18).rotateX(Math.PI / 2);
-  const ringHull = new THREE.Mesh(ringGeo, outlineHullMaterial);
-  ringHull.scale.setScalar(1.1);
-  knot.add(ringHull, new THREE.Mesh(ringGeo, rope));
-  // The tuft: the gathered burlap above it, flaring out, its top frayed (a jagged rim).
+  const rope = clearOccluder(toonMaterial(D.ropeColor));
+  const outlined = (geo, mat, grow = 1.1) => {
+    const h = new THREE.Mesh(geo, outlineHullMaterial);
+    h.scale.setScalar(grow);
+    const g = new THREE.Group();
+    g.add(h, new THREE.Mesh(geo, mat));
+    return g;
+  };
+  // The ring round the neck, and a loop twisted over it (the knot).
+  knot.add(outlined(new THREE.TorusGeometry(r * 0.21, r * 0.095, 8, 18).rotateX(Math.PI / 2), rope));
+  const loop = outlined(new THREE.TorusGeometry(r * 0.13, r * 0.075, 8, 14), rope);
+  loop.position.set(r * 0.12, r * 0.06, r * 0.12);
+  loop.rotation.set(0.5, 0.8, 0.3);
+  knot.add(loop);
+  // The tuft: the gathered burlap above it, flaring out, its top frayed.
   const tuftGeo = new THREE.CylinderGeometry(r * 0.3, r * 0.16, r * 0.42, 12, 1, true).translate(0, r * 0.25, 0);
   const pos = tuftGeo.attributes.position;
   for (let i = 0; i < pos.count; i++) if (pos.getY(i) > r * 0.3) pos.setY(i, pos.getY(i) + (i % 3 === 0 ? r * 0.08 : i % 3 === 1 ? -r * 0.04 : 0));
   tuftGeo.computeVertexNormals();
-  const tuftMat = clearOccluder(toonMaterial(0xb98a55, { side: THREE.DoubleSide }));
-  const tuftHull = new THREE.Mesh(tuftGeo, outlineHullMaterial);
-  tuftHull.scale.setScalar(1.08);
-  knot.add(tuftHull, new THREE.Mesh(tuftGeo, tuftMat));
+  knot.add(outlined(tuftGeo, clearOccluder(toonMaterial(0xa9783f, { side: THREE.DoubleSide })), 1.08));
+  // The trailing cord: from the knot over the crown, down the right side past the seam, and off the ball.
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(r * 0.2, 0, r * 0.05),
+    new THREE.Vector3(r * 0.5, -r * 0.12, -r * 0.05),
+    new THREE.Vector3(r * 0.86, -r * 0.52, -r * 0.05),
+    new THREE.Vector3(r * 1.06, -r * 1.0, r * 0.08),
+    new THREE.Vector3(r * 1.16, -r * 1.35, r * 0.3),
+  ]);
+  knot.add(outlined(new THREE.TubeGeometry(curve, 24, r * 0.07, 7, false), rope, 1.12));
+  // Its frayed end: a little splayed tuft of fibres.
+  const end = outlined(new THREE.ConeGeometry(r * 0.1, r * 0.16, 7).translate(0, -r * 0.08, 0), rope, 1.1);
+  end.position.copy(curve.getPoint(1));
+  end.lookAt(curve.getPoint(1).add(curve.getTangent(1)));
+  end.rotateX(-Math.PI / 2);
+  knot.add(end);
   knot.position.y = r * 0.99; // (the ring sits on the crown, not sunk into it)
   return knot;
 }

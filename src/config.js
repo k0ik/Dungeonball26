@@ -879,15 +879,25 @@ export const CONFIG = {
     // A Rubber's beach ball (your mockup): gores round it, from the face round.
     // Your held sword and shield (src/render/heldGear.js): the pickups' 3D
     // models, floating at your ball's sides.
+    // Held as if in hands: each placed by `side` (ball radii to the
+    // screen's right, negative: left) and `front` (ball radii toward the
+    // camera), `lift` (tiles off the floor; their models stand on y = 0),
+    // `lean` (radians back from the camera, so its face turns up to it),
+    // `turn` (radians about upright) and `tilt` (radians, + leaning left).
     heldGear: {
       scale: 1.0, // of the pickup's size
-      gap: 0.24, // tiles between your ball's edge and the gear's middle
-      lift: 0.14, // tiles off the floor (their models stand on y = 0): floating at your ball's side
-      bob: 0.025, // tiles they bob up and down...
+      // The shield, braced across your front, low on your left, overlapping you a little.
+      shield: { side: -0.6, front: 1.3, lift: 0.08, lean: 0.5, turn: 0.35, tilt: 0.12, scale: 1.0, phase: 0 },
+      // The sword, close in at your right, angled out like a grip.
+      sword: { side: 1.15, front: 0.25, lift: 0.1, lean: 0.7, turn: -0.2, tilt: -0.55, scale: 0.95, phase: Math.PI },
+      bob: 0.025, // tiles they bob up and down at rest...
       bobHz: 0.6, // ...this often
-      turn: 0.25, // radians each is turned in toward your ball
-      tilt: 0.12, // radians each leans out, away from it
-      lean: 0.75, // radians each leans back, away from the camera, so its face turns up to it
+      // Rolling: they trail behind your motion on a soft spring and rock in time with the roll.
+      lagPerSpeed: 0.025, // tiles of trail per tile/s of speed...
+      lagMax: 0.16, // ...up to this
+      lagRate: 7, // 1/s: how quickly they settle
+      sway: 0.3, // radians they rock either way at speed...
+      swaySpeed: 4, // ...reached at this speed (tiles/s)
     },
     // Arrow tiles (boosters): a dark inset plate with glowing chevrons that
     // scroll slowly the way they point, so a field of them reads as a current.

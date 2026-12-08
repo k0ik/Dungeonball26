@@ -887,7 +887,7 @@ export const CONFIG = {
     heldGear: {
       scale: 1.0, // of the pickup's size
       // The shield, braced across your front, low on your left, overlapping you a little.
-      shield: { side: -0.45, front: 1.65, lift: 0.19, lean: 0.45, turn: 0, tilt: 0, scale: 1.0, phase: 0 },
+      shield: { side: -0.75, front: 1.45, lift: 0.27, lean: 0.4, turn: -0.5, tilt: 0, scale: 1.0, phase: 0 },
       // The sword, close in at your right, angled out like a grip.
       sword: { side: 1.15, front: 0.25, lift: 0.1, lean: 0.7, turn: -0.2, tilt: -0.55, scale: 0.95, phase: Math.PI },
       bob: 0.025, // tiles they bob up and down at rest...

@@ -10,3 +10,4 @@
 #EOOSOOE#
 #########
 #########
+theme: meadow

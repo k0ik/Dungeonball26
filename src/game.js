@@ -26,7 +26,7 @@ import { chooseVantage } from './killCutVantage.js';
 import { setFaceView } from './render/faces.js';
 import { createCombat, createEnemy } from './combat.js';
 import { canSee, lungeClear } from './sight.js';
-import { lungeVelocity, patrolMove, pickPatrollers, walkDistances, seekerMove } from './turns.js';
+import { lungeVelocity, lungeSafe, patrolMove, pickPatrollers, walkDistances, seekerMove } from './turns.js';
 import { shotFromDrag, previewPath } from './aim.js';
 import { buildLevelView, tickLevelView } from './render/levelView.js';
 import { themeOf } from './render/themes.js';
@@ -366,7 +366,7 @@ export function createGame(container, levels, startIndex = 0) {
       e.wakeT = 0;
       e.enraged = false; // its one attack is now
       const target = jekyllTarget(e);
-      if (!target) continue;
+      if (!target || !lungeSafe(level, e, target)) continue;
       combat.addActor(e);
       state.moves.push({ enemy: e, from: { x: e.x, z: e.z }, kind: 'lunge', target });
       Object.assign(e, lungeVelocity(e, target));
@@ -848,18 +848,18 @@ export function createGame(container, levels, startIndex = 0) {
         if (!enemy.enraged) continue;
         const target = jekyllTarget(enemy);
         enemy.enraged = false; // its one attack (or chance to) is now; it calms down after
-        if (target) moves.push({ enemy, from, kind: 'lunge', target });
+        if (target && lungeSafe(level, enemy, target)) moves.push({ enemy, from, kind: 'lunge', target }); // (not into the drink)
         continue;
       }
       if (jekyllsOnly) continue;
       // A faded Ghost doesn't know it's harmless: it lunges like any enemy (and passes straight through).
       if (canSee(level, enemy, hero, world.balls, world.statics)) {
-        if (lungeClear(level, enemy, hero)) moves.push({ enemy, from, kind: 'lunge' });
+        if (lungeClear(level, enemy, hero) && lungeSafe(level, enemy, hero)) moves.push({ enemy, from, kind: 'lunge' });
         else {
-          // It sees you over a half-wall but can't roll through it: it works
-          // its way round toward you instead.
+          // It sees you over a half-wall but can't roll through it, or across
+          // lava or a pit it would fall in: it works its way round toward you instead.
           toHero ??= walkDistances(level, hero.x, hero.z);
-          const move = seekerMove(level, enemy, [...world.balls, ...claimed], toHero, Math.random, world.statics);
+          const move = seekerMove(level, enemy, [...world.balls, ...claimed], toHero, Math.random, world.statics, undefined, hero);
           if (!move) continue;
           moves.push({ enemy, from, kind: 'patrol', hunting: true, ...move });
           claimed.push({ x: move.target.x, z: move.target.z, radius: enemy.radius });

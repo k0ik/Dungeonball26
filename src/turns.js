@@ -45,6 +45,32 @@ export function lungeVelocity(enemy, hero) {
   return { vx: (dx / d) * speed, vz: (dz / d) * speed };
 }
 
+/**
+ * Would a lunge at `target` keep `enemy` out of the drink? Its straight run
+ * up to where the two balls touch must not cross a pit or lava tile (a
+ * faded Ghost passes through you, so its whole glide counts; a Sticky Icky
+ * creeps at most crawlMax). An enemy that sees you across lava works its way
+ * round toward you instead of charging in.
+ */
+export function lungeSafe(level, enemy, target) {
+  const dx = target.x - enemy.x;
+  const dz = target.z - enemy.z;
+  const dist = Math.hypot(dx, dz) || 1;
+  const T = enemy.type ? E.types[enemy.type] : null;
+  let reach = Math.max(0, dist - enemy.radius - (target.radius ?? 0));
+  if (enemy.phased) {
+    const speed = T?.lungeSpeed ?? E.lungeSpeed;
+    reach = Math.max(reach, (speed * speed) / (2 * CONFIG.physics.friction * (enemy.friction ?? 1)));
+  }
+  if (enemy.type === 'sticky') reach = Math.min(reach, T.crawlMax);
+  const steps = Math.ceil(reach / 0.1);
+  for (let i = 1; i <= steps; i++) {
+    const t = ((i / steps) * reach) / dist;
+    if (isHazard(tileAt(level, Math.floor(enemy.x + dx * t), Math.floor(enemy.z + dz * t)))) return false;
+  }
+  return true;
+}
+
 function pathClear(level, statics, x0, z0, x1, z1, r) {
   const d = Math.hypot(x1 - x0, z1 - z0);
   const steps = Math.ceil(d / 0.1);
@@ -125,15 +151,17 @@ export function walkDistances(level, x, z) {
 }
 
 /**
- * Working round toward the hero (an enemy that sees you over a half-wall it can't roll through): of `tries` ordinary patrol moves, the one that ends
+ * Working round toward the hero (an enemy that sees you over a half-wall it can't roll through, or across lava or a pit it won't charge over): of `tries` ordinary patrol moves, the one that ends
  * closest to the hero by walking distance (`toHero` from walkDistances).
  */
-export function seekerMove(level, enemy, balls, toHero, rng = Math.random, statics = [], tries = E.huntTries) {
+export function seekerMove(level, enemy, balls, toHero, rng = Math.random, statics = [], tries = E.huntTries, hero = null) {
   let best = null;
   for (let i = 0; i < tries; i++) {
     const move = patrolMove(level, enemy, balls, rng, statics);
     if (!move) return null;
-    const d = toHero(Math.floor(move.target.x), Math.floor(move.target.z));
+    // By walking distance; where there's no way round (you're across lava), as the crow flies.
+    const walk = toHero(Math.floor(move.target.x), Math.floor(move.target.z));
+    const d = Number.isFinite(walk) ? walk : 1e6 + (hero ? Math.hypot(move.target.x - hero.x, move.target.z - hero.z) : 0);
     if (!best || d < best.d) best = { move, d };
   }
   return best.move;

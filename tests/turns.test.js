@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { parseLevel } from '../src/level.js';
 import { createBall, createWorld, stepWorld, isAtRest } from '../src/physics.js';
 import { canSee } from '../src/sight.js';
-import { nextActor, lungeVelocity, patrolMove, heroDamage, pickPatrollers, walkDistances, seekerMove } from '../src/turns.js';
+import { nextActor, lungeVelocity, patrolMove, heroDamage, pickPatrollers, walkDistances, seekerMove, lungeSafe } from '../src/turns.js';
 import { createCombat, createEnemy } from '../src/combat.js';
 import { CONFIG } from '../src/config.js';
 
@@ -267,4 +267,26 @@ test('a Brute lunges at you hugging a wall (the sweep stops where the balls touc
   // A half-wall really in the way still blocks it.
   const walled = parseLevel(['#######', '#.....#', '#....=#', '#S....#', '#.....#', '#######'].join('\n'));
   assert.equal(lungeClear(walled, { x: 5.5, z: 4.5, radius: 0.45 }, { x: 5.5, z: 1.5, radius: 0.325 }), false);
+});
+
+test('an enemy won\'t charge across lava: the lunge is unsafe, and its move closes in on your side instead', () => {
+  const level = parseLevel(`
+1#########
+#........#
+#........#
+#~~~~~~~~#
+#........#
+#....S...#
+##########`);
+  const e = createEnemy({ x: 4.5, z: 1.5, level: 1, id: 'e' });
+  const hero = { x: 5.5, z: 5.5, radius: 0.325 };
+  assert.equal(lungeSafe(level, e, hero), false, 'across lava');
+  assert.equal(lungeSafe(level, e, { x: 7.5, z: 1.5, radius: 0.325 }), true, 'on its own side');
+  const toHero = walkDistances(level, hero.x, hero.z);
+  let seed = 0.7;
+  const rng = () => (seed = (seed * 9301 + 0.49297) % 1);
+  const move = seekerMove(level, e, [e], toHero, rng, [], 8, hero);
+  assert.ok(move);
+  assert.ok(move.target.z > e.z, `toward you: ${move.target.z} from ${e.z}`);
+  assert.ok(Math.floor(move.target.z) !== 3, 'never onto the lava');
 });

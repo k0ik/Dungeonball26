@@ -668,6 +668,80 @@ export const ghostAwareFace = () => faceTexture('ghostAware', (g) => ghostFace(g
 export const ghostAttackFace = () => faceTexture('ghostAttack', (g) => ghostFace(g, 'attack'));
 export const ghostHurtFace = () => faceTexture('ghostHurt', (g) => ghostFace(g, 'hurt'));
 
+/**
+ * A Golem's faces (your concept, docs/concept/golem.png): no features drawn
+ * on, only holes in the rock, dark and deep, with a lit lower lip and a
+ * shadowed upper edge. `mood`: 'idle', grumpy (eye holes with flat brows
+ * slanting down to the middle, no mouth); 'aware', startled (two round holes
+ * and a small open mouth); 'attack', roaring (narrow slanted eyes, a big
+ * open mouth); 'hurt' (one eye squeezed to a curved slit, the other half
+ * shut, a crooked grimace).
+ */
+function golemFace(g, mood) {
+  const hole = (path) => {
+    // The lip: lighter rock round the hole, brightest below.
+    g.save();
+    path();
+    g.lineWidth = 7;
+    g.strokeStyle = 'rgba(232, 172, 120, 0.85)';
+    g.translate(0, 1.5);
+    g.stroke();
+    g.restore();
+    // The hole: near black, a little warmer at the bottom.
+    path();
+    const grad = g.createLinearGradient(0, 30, 0, 110);
+    grad.addColorStop(0, '#120804');
+    grad.addColorStop(1, '#2e160a');
+    g.fillStyle = grad;
+    g.fill();
+    // Its upper edge in shadow.
+    g.save();
+    path();
+    g.clip();
+    g.lineWidth = 6;
+    g.strokeStyle = 'rgba(0, 0, 0, 0.6)';
+    g.translate(0, 3);
+    path();
+    g.stroke();
+    g.restore();
+  };
+  const poly = (pts) => () => {
+    g.beginPath();
+    g.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) {
+      const [x0, y0] = pts[i];
+      const [x1, y1] = pts[(i + 1) % pts.length];
+      g.quadraticCurveTo(x0, y0, (x0 + x1) / 2, (y0 + y1) / 2);
+    }
+    g.closePath();
+  };
+  const oval = (x, y, rx, ry, rot = 0) => () => {
+    g.beginPath();
+    g.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
+  };
+  if (mood === 'idle') {
+    hole(poly([[24, 42], [54, 54], [56, 68], [42, 76], [26, 68], [22, 52]]));
+    hole(poly([[104, 42], [74, 54], [72, 68], [86, 76], [102, 68], [106, 52]]));
+  } else if (mood === 'aware') {
+    hole(oval(42, 52, 15, 16));
+    hole(oval(88, 52, 14, 15));
+    hole(poly([[52, 88], [80, 84], [84, 100], [66, 106], [50, 100]]));
+  } else if (mood === 'attack') {
+    hole(poly([[22, 40], [56, 54], [54, 64], [38, 66], [24, 56]]));
+    hole(poly([[106, 40], [72, 54], [74, 64], [90, 66], [104, 56]]));
+    hole(poly([[30, 78], [64, 84], [98, 76], [92, 106], [64, 114], [36, 106]]));
+  } else {
+    // Hurt: the left eye squeezed to a slit, the right half shut, a grimace.
+    hole(poly([[22, 54], [40, 44], [58, 50], [56, 56], [40, 52], [24, 60]]));
+    hole(poly([[74, 50], [100, 46], [104, 60], [88, 66], [74, 60]]));
+    hole(poly([[36, 96], [60, 84], [92, 90], [94, 98], [62, 94], [38, 104]]));
+  }
+}
+export const golemIdleFace = () => faceTexture('golemIdle', (g) => golemFace(g, 'idle'));
+export const golemAwareFace = () => faceTexture('golemAware', (g) => golemFace(g, 'aware'));
+export const golemAttackFace = () => faceTexture('golemAttack', (g) => golemFace(g, 'attack'));
+export const golemHurtFace = () => faceTexture('golemHurt', (g) => golemFace(g, 'hurt'));
+
 // A Rubber's faces (your beach ball sheet): cool, excited, hurt.
 const BEACH_INK = '#1c1420';
 const BEACH_BLUSH = '#f27aa0';

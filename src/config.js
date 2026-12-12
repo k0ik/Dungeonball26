@@ -203,7 +203,7 @@ export const CONFIG = {
         stageHp: [4, 2, 1],
         stageRadius: [0.45, 0.34, 0.26], // tiles
         spread: 0.45, // radians each piece veers off the struck golem's path
-        color: 0x7a5a9c, // dark lilac
+        color: 0xb0704a, // terracotta (your concept; it was dark lilac)
       },
       bomb: {
         // Hits don't hurt it: the first one (anyone's, or a blast) lights its
@@ -879,6 +879,22 @@ export const CONFIG = {
     // A Rubber's beach ball (your mockup): gores round it, from the face round.
     // Bloom (src/render/bloom.js): glowing things bleed soft light past
     // their edges. Selective: only things marked to glow feed it.
+    // A Golem (your concept, docs/concept/golem.png; src/render/enemyView.js
+    // golemRock): a ball of rounded rock chunks with dark seams, its face
+    // holes in the rock.
+    golem: {
+      color: 0xc0805a, // the rock (terracotta)
+      seamColor: 0x4a2414, // the seams between chunks
+      chunks: 14, // rock chunks round it
+      detail: 14, // the sphere's subdivision (20·(detail+1)² facets: flat-shaded, chiselled)
+      bulge: 0.15, // how much each chunk domes out (ball radii)
+      chunkVary: 0.4, // chunks bulge more or less than each other
+      seamDepth: 0.13, // how deep the seams sink (ball radii)
+      seamWidth: 0.09, // how wide (on the unit sphere)
+      toneVary: 0.2, // chunks lighter or darker than each other
+      faceFlat: 0.6, // how much the face's patch is smoothed down so the face holes lie on it (0..1)
+      faceOut: 1.09, // its face holes sit this far out (ball radii)
+    },
     // Squash and stretch (src/render/squash.js): a ball squashes along the
     // line of any impact (walls, barrels, balls) and springs back. A damped
     // spring: stiffness (1/s²; its wobble rate is √stiffness/2π Hz) and

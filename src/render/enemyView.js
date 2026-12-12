@@ -3,13 +3,14 @@
 // is a camera-facing sprite set just in front of the sphere. It's calm while
 // the enemy can't see the hero and turns angry while it can.
 
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createSquash } from './squash.js';
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { toonMaterial, outlineHullMaterial, clearOccluder, matteGradient } from './materials.js';
 import { createBreather } from './breathe.js';
 import { createBlinker } from './blink.js';
-import { calmFace, angryFace, goblinCalmFace, goblinAngryFace, bruteCalmFace, bruteAngryFace, tarantulaCalmFace, tarantulaAngryFace, beachCoolFace, beachExcitedFace, beachHurtFace, ghostIdleFace, ghostAwareFace, ghostAttackFace, ghostHurtFace, jekyllSleepFace, jekyllWokenFace, jekyllAttackFace, ouchFace, deadFace, faceCap, faceRoller, blinkOf } from './faces.js';
+import { calmFace, angryFace, goblinCalmFace, goblinAngryFace, bruteCalmFace, bruteAngryFace, tarantulaCalmFace, tarantulaAngryFace, beachCoolFace, beachExcitedFace, beachHurtFace, ghostIdleFace, ghostAwareFace, ghostAttackFace, ghostHurtFace, golemIdleFace, golemAwareFace, golemAttackFace, golemHurtFace, jekyllSleepFace, jekyllWokenFace, jekyllAttackFace, ouchFace, deadFace, faceCap, faceRoller, blinkOf } from './faces.js';
 
 const shadowMaterial = new THREE.MeshBasicMaterial({
   color: CONFIG.colors.shadow,
@@ -96,68 +97,65 @@ function beachValve(r) {
   return g;
 }
 
-const crackMat = new THREE.MeshBasicMaterial({ color: 0x4e3568 }); // a dark purple, a shade under the Golem's lilac
 /**
- * A Golem's crack: a zigzag right round the ball like an egg's (on a tilt
- * that differs from golem to golem), with a few short branches, as thin
- * dark tubes just above the surface; children of the body, so they roll with it.
+ * A Golem's body (your concept): a sphere of rounded rock chunks, each its
+ * own dome, chiselled flat (flat-shaded facets), with dark seams between.
+ * Cells round seed points on the sphere (one per chunk, jittered per golem);
+ * the face's patch (round +z, where the face sits as the body turns with it)
+ * is kept low and smooth so the face holes sit on it.
  */
-function golemCracks(r, id = '') {
-  let seed = 11;
+function golemRock(r, id = '') {
+  const G = CONFIG.render.golem;
+  let seed = 7;
   for (const ch of String(id)) seed = (seed * 31 + ch.charCodeAt(0)) % 2147483647;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const R = r * 1.004;
-  const onSphere = (lat, lon) => new THREE.Vector3(Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon)).multiplyScalar(R);
-  const group = new THREE.Group();
-  const width = r * 0.025;
-  const tube = (pts) => {
-    const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0);
-    group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, pts.length * 6, width, 4, false), crackMat));
-  };
-  const N = 18;
-  const ring = [];
-  for (let i = 0; i <= N; i++) {
-    const lon = (i / N) * Math.PI * 2;
-    const lat = (i % 2 ? 1 : -1) * (0.16 + rnd() * 0.12); // the zigzag
-    ring.push({ lat, lon });
+  const seeds = [];
+  const n = G.chunks;
+  for (let i = 0; i < n; i++) {
+    const y = 1 - ((i + 0.5) / n) * 2;
+    const rr = Math.sqrt(1 - y * y);
+    const a = i * 2.39996 + rnd() * 0.6;
+    const v = new THREE.Vector3(Math.cos(a) * rr, y, Math.sin(a) * rr);
+    v.x += (rnd() - 0.5) * 0.25;
+    v.y += (rnd() - 0.5) * 0.25;
+    v.z += (rnd() - 0.5) * 0.25;
+    seeds.push({ v: v.normalize(), h: 1 + (rnd() - 0.5) * G.chunkVary, tone: 1 + (rnd() - 0.5) * G.toneVary });
   }
-  ring[N] = ring[0];
-  tube(ring.map((p) => onSphere(p.lat, p.lon)));
-  // Branches off a few of the zigzag's points, running away from the middle.
-  for (let b = 0; b < 4; b++) {
-    const p = ring[1 + Math.floor(rnd() * (N - 1))];
-    const dir = Math.sign(p.lat) || 1;
-    const pts = [onSphere(p.lat, p.lon)];
-    let { lat, lon } = p;
-    for (let k = 0; k < 3; k++) {
-      lat += dir * (0.12 + rnd() * 0.1);
-      lon += (rnd() - 0.5) * 0.35;
-      pts.push(onSphere(lat, lon));
+  const geo = new THREE.IcosahedronGeometry(r, G.detail);
+  const pos = geo.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  const base = new THREE.Color(G.color);
+  const seam = new THREE.Color(G.seamColor);
+  const c = new THREE.Color();
+  const d = new THREE.Vector3();
+  const cell = Math.sqrt((4 * Math.PI) / n) * 0.7; // a chunk's rough radius (chord)
+  for (let i = 0; i < pos.count; i++) {
+    d.fromBufferAttribute(pos, i).normalize();
+    let f1 = Infinity;
+    let f2 = Infinity;
+    let near = null;
+    for (const s of seeds) {
+      const dist = d.distanceTo(s.v);
+      if (dist < f1) {
+        f2 = f1;
+        f1 = dist;
+        near = s;
+      } else if (dist < f2) f2 = dist;
     }
-    tube(pts);
+    const edge = f2 - f1; // 0 on a seam
+    const groove = 1 - THREE.MathUtils.smoothstep(edge, 0, G.seamWidth);
+    const dome = Math.sqrt(Math.max(0, 1 - (f1 / cell) ** 2));
+    let k = 1 + G.bulge * dome * near.h - G.seamDepth * groove;
+    // The face's patch: lower and smoother, so the face lies on it.
+    const facing = THREE.MathUtils.smoothstep(d.z, 0.7, 0.95) * G.faceFlat;
+    k = THREE.MathUtils.lerp(k, 1 + G.bulge * 0.5 - G.seamDepth * groove * 0.6, facing);
+    pos.setXYZ(i, d.x * r * k, d.y * r * k, d.z * r * k);
+    c.copy(base).multiplyScalar(near.tone * (0.85 + 0.15 * dome)).lerp(seam, groove);
+    colors.set([c.r, c.g, c.b], i * 3);
   }
-  // And short starbursts spread over the rest of the shell, so some crack
-  // shows whichever way the ball has come to rest.
-  for (let k = 0; k < 6; k++) {
-    const y = 1 - (2 * (k + 0.5)) / 6; // spread evenly (a Fibonacci sphere)
-    const lat0 = Math.asin(y) * 0.85;
-    const lon0 = k * 2.39996 + rnd();
-    for (let arm = 0; arm < 3; arm++) {
-      let lat = lat0;
-      let lon = lon0;
-      const heading = (arm / 3) * Math.PI * 2 + rnd() * 0.8;
-      const pts = [onSphere(lat, lon)];
-      for (let step = 0; step < 2; step++) {
-        const turn = heading + (rnd() - 0.5) * 0.9;
-        lat += Math.sin(turn) * (0.13 + rnd() * 0.08);
-        lon += (Math.cos(turn) * (0.13 + rnd() * 0.08)) / Math.max(0.3, Math.cos(lat));
-        pts.push(onSphere(lat, lon));
-      }
-      tube(pts);
-    }
-  }
-  group.rotation.set((rnd() - 0.5) * 0.9, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.9);
-  return group;
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  return geo;
 }
 
 export function createEnemyView(ball) {
@@ -193,13 +191,14 @@ export function createEnemyView(ball) {
   const jekyll = ball.type === 'jekyll';
   const spider = ball.type === 'tarantula';
   const ghost = ball.type === 'ghost'; // a sheet, gliding (your mockup)
+  const golem = ball.type === 'golem'; // a ball of rock chunks, its face holes in the rock (your concept)
   let zzz = null; // a sleeping Jekyll's floating Z's
   // A Jekyll: asleep (snoring) until hit; woken it howls (><); attacking, its eyes glow yellow.
   // A Rubber (your beach ball sheet): cool when idle, glancing the way it looks; thrilled to see you (and to attack).
   let glance = 1;
-  const calm = ghost ? ghostIdleFace : beach ? () => beachCoolFace(glance) : goblin ? goblinCalmFace : brute ? bruteCalmFace : spider ? tarantulaCalmFace : jekyll ? () => jekyllSleepFace() : calmFace;
-  const angryLook = ghost ? () => (ball.lunging ? ghostAttackFace() : ghostAwareFace()) : beach ? beachExcitedFace : goblin ? goblinAngryFace : brute ? bruteAngryFace : spider ? tarantulaAngryFace : jekyll ? () => (ball.jekyllAttack ? jekyllAttackFace() : jekyllWokenFace()) : angryFace;
-  const cap = ball.type === 'bomb' || ball.type === 'gold' || dummy ? null : faceCap(calm(), ghost ? r * CONFIG.render.ghost.faceOut : r); // (a dummy's face is painted on its sack; a ghost's sits on its sheet)
+  const calm = golem ? golemIdleFace : ghost ? ghostIdleFace : beach ? () => beachCoolFace(glance) : goblin ? goblinCalmFace : brute ? bruteCalmFace : spider ? tarantulaCalmFace : jekyll ? () => jekyllSleepFace() : calmFace;
+  const angryLook = golem ? () => (ball.lunging ? golemAttackFace() : golemAwareFace()) : ghost ? () => (ball.lunging ? ghostAttackFace() : ghostAwareFace()) : beach ? beachExcitedFace : goblin ? goblinAngryFace : brute ? bruteAngryFace : spider ? tarantulaAngryFace : jekyll ? () => (ball.jekyllAttack ? jekyllAttackFace() : jekyllWokenFace()) : angryFace;
+  const cap = ball.type === 'bomb' || ball.type === 'gold' || dummy ? null : faceCap(calm(), ghost ? r * CONFIG.render.ghost.faceOut : golem ? r * CONFIG.render.golem.faceOut : r); // (a dummy's face is painted on its sack; a ghost's sits on its sheet)
   if (ghost) cap.pivot.position.y = r;
   const face = cap?.face ?? null;
   const patterned = ball.type === 'brute' || ball.type === 'golem' || (!ball.type && !!CONFIG.render.goblin); // (a goblin's blotches too)
@@ -234,7 +233,15 @@ export function createEnemyView(ball) {
   }
   // A Golem that will still split is cracked round the middle like an egg
   // about to hatch (the last, smallest pieces just die, so they're whole).
-  if (ball.type === 'golem' && (ball.stage ?? 0) < CONFIG.enemy.types.golem.stageHp.length - 1) body.add(golemCracks(r, ball.id));
+  // A Golem (your concept): a ball of rounded rock chunks, chiselled, with dark seams between them.
+  if (golem) {
+    body.geometry = golemRock(r, ball.id);
+    body.material = clearOccluder(toonMaterial(0xffffff, { vertexColors: true, flatShading: true }));
+    // (The outline grown along smooth normals: the facets' own would split it into shards.)
+    const smooth = mergeVertices(body.geometry.clone().deleteAttribute('color').deleteAttribute('normal').deleteAttribute('uv'));
+    outline.geometry = grownCopy(smooth, r * 0.05);
+    outline.scale.setScalar(1);
+  }
 
   // A bomb has a fuse on top (its shape cue, not just its colour). Once lit
   // the body turns red and a spark flickers at the fuse's tip; the fuse
@@ -636,7 +643,7 @@ export function createEnemyView(ball) {
           showFace(calm());
         }
       }
-      if (ghost && face && angry && ouchLeft <= 0 && dying < 0) showFace(angryLook()); // startled, then wicked as it lunges
+      if ((ghost || golem) && face && angry && ouchLeft <= 0 && dying < 0) showFace(angryLook()); // startled, then wicked as it lunges
       if (jekyll && face && ouchLeft <= 0 && dying < 0) {
         zzz?.update(dt, !angry);
         if (!angry) {
@@ -795,7 +802,7 @@ export function createEnemyView(ball) {
       if (!face) return;
       ouchLeft = seconds;
       ouchFrom = from;
-      showFace(beach ? beachHurtFace() : ghost ? ghostHurtFace() : ouchFace());
+      showFace(beach ? beachHurtFace() : ghost ? ghostHurtFace() : golem ? golemHurtFace() : ouchFace());
     },
     /** Spotted you: hop once in place. */
     hop() {

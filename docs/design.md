@@ -517,16 +517,18 @@ Changes agreed during development that aren't built yet. (Trait cards are schedu
 
 ### Backlog at a glance
 
-One line per open item, grouped; the full entries are below (or in the named section). `?` = an idea not yet agreed.
+One line per open item, grouped; the full entries are below (or in the named section). `?` = an idea not yet agreed. (Refreshed: items since built are gone from here, among them holding the camera on a dying enemy, the Bonuses Earned layout fixes, keys in card frames, click to inspect, and boost tiles, built as the arrow tiles.)
 
-- **Polish and feedback:** dust behind fast balls · tune the chase cam · hold the camera on an enemy's death · effects still to come (squash and stretch, motion trails, bloom, chest-lid debris, ice and goop shimmer) · swap in your sound effects · custom artifact icons (Artifacts table)
-- **HUD and menus:** a gameplay tip on each scoreboard · Bonuses Earned: a long bonus name ("Bring a Sword to a Ball Fight") wraps and pushes its coin icon and value out of line; keep the coin and value together on one line, level with the name's first line, whatever the name's length · Bonuses Earned: your ball's shield icon (and sword) shows on top of the list; hide the gear icons while the screen is up · lives counter · pause button and panel · keys stay on the key ring, in card-like frames · click an enemy to learn about it · accessibility pass · `?` map button
-- **Rules and scoring:** red barrel blast push · stackable artifacts (to explore, Artifacts)
-- **Tiles and level features:** portals · boost tiles · outdoor tiles (cobblestone, dirt, grass, mud, water) · `?` progressive reveal
-- **Enemies and tool balls** (Enemy ideas): Double · Slime · Zombie · Stink · Magnet (tool) · Key ball (tool)
+- **Polish and feedback:** dust behind fast balls · tune the chase cam · effects still to come (squash and stretch, motion trails, bloom, chest-lid debris, ice and goop shimmer) · sounds still missing: Golem, Jekyll, Ghost and Tarantula (all), the Ice ball's wound and death, the Training Dummy's burst (it borrows the barrel break) · custom artifact icons (Artifacts table)
+- **HUD and menus:** a gameplay tip on each scoreboard · lives counter · pause button and panel · accessibility pass · `?` map button
+- **Rules and scoring:** red barrel blast push (only Bombs push so far) · stackable artifacts (to explore, Artifacts)
+- **Tiles and level features:** portals · outdoor tiles (cobblestone, dirt, grass, mud, water) · `?` progressive reveal
+- **Enemies and tool balls** (Enemy ideas): the rest of the spider family (Black widow, Many-eyed, Purple ambusher, Spiderlings) · Double · Slime · Zombie · Stink · Magnet (tool) · Key ball (tool)
 - **Artifact ideas** (Artifacts): on hold: Charmer, Quartermaster, Clairvoyance
-- **Levels and tools:** level editor saving (step 2) · determinism check · community levels via Steam Workshop · remaining tutorial lessons · M8 levels (Two Keys, Gauntlet) · a second visual mood (stone crypt)
-- **Platform and input:** controller support (your to-do: see Desktop on Steam, Input, and Aiming rework, Controller and keyboard) · desktop on Steam (wrapper, Workshop, leaderboards, achievements) · aiming rework: the new aim UI is built (mouse); controller and keyboard aiming still to come; the preview's remaining gaps wait until after the chase cam
+- **Themes** (Themes): the Meadow's own exit (a burrow in a bank of earth, as in your mockup) and doors · more themes (stone crypt, ice caves, castle, sewer)
+- **Levels and tools:** level editor saving (step 2) · determinism check · community levels via Steam Workshop · remaining tutorial lessons · M8 levels (Two Keys, Gauntlet)
+- **Platform and input:** controller support (your to-do: see Desktop on Steam, Input, and Aiming rework, Controller and keyboard) · desktop on Steam (wrapper, Workshop, leaderboards, achievements) · aiming rework: the new aim UI is built (mouse); controller and keyboard aiming still to come; the preview's remaining gaps (Bug Zapper, Rogue's Dagger, golem splits, ghost fades)
+- **Other:** a dev recap documentary (parked, your idea: a short film of the game's evolution, filmed from old builds, cut to your voice-over, with captions and music)
 - **Bugs:** the ball sometimes jumps through a doorway: heading for an inner edge of a door's jamb, it seems to teleport forward and out through the door. Your clue: it happens at any door placed as a locked door (in the editor or a grid) once it has been opened, not at a plain gap in a wall; an opened door's edges stay square whatever the room's roundness, so the jump is likely where a square door edge meets the rounded wall beside it (to investigate)
 
 ### In detail

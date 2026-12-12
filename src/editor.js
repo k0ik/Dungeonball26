@@ -56,7 +56,9 @@ const TOOLS = [
   { ch: '>', name: 'Arrow east' },
 ];
 
-const SIZES = { small: [9, 12], medium: [13, 20], large: [17, 30] };
+const SIZES = { small: [9, 12], medium: [13, 20], large: [17, 30], square: [15, 15] };
+const MIN_SIZE = 5; // tiles, walls included
+const MAX_SIZE = 60;
 const DEFAULT_CURVE = 3;
 const KEY_HEX = { r: C.keys.red, b: C.keys.blue, y: C.keys.yellow, R: C.keys.red, B: C.keys.blue, Y: C.keys.yellow };
 
@@ -113,7 +115,8 @@ export function createEditor({ getLevel, onPlay }) {
   root.innerHTML = `
     <div class="ed-bar">
       <strong class="ed-title"></strong>
-      <span class="ed-group">New: <button data-new="small">Small 9×12</button><button data-new="medium">Medium 13×20</button><button data-new="large">Large 17×30</button></span>
+      <span class="ed-group">New: <button data-new="small">Small 9×12</button><button data-new="medium">Medium 13×20</button><button data-new="large">Large 17×30</button><button data-new="square">Square 15×15</button></span>
+      <span class="ed-group ed-size" title="Width × height in tiles, outer walls included (${MIN_SIZE} to ${MAX_SIZE})"><input class="ed-w" type="number" min="${MIN_SIZE}" max="${MAX_SIZE}"> × <input class="ed-h" type="number" min="${MIN_SIZE}" max="${MAX_SIZE}"><button data-new="custom">New</button><button class="ed-resize" title="Resize this level, keeping what's on it (anchored at the top left)">Resize</button></span>
       <span class="ed-group">Roundness: <span class="ed-curves"></span></span>
       <span class="ed-group">Theme: <span class="ed-themes"></span></span>
       <span class="ed-spacer"></span>
@@ -194,7 +197,7 @@ export function createEditor({ getLevel, onPlay }) {
     b.onclick = async () => {
       if (dirty && !(await ask(`Start a new level? Your changes to "${name}" haven't been played or saved, and will be lost.`, 'Start a new level', 'Keep editing'))) return;
       dirty = false;
-      grid = blankGrid(...SIZES[b.dataset.new]);
+      grid = blankGrid(...(b.dataset.new === 'custom' ? typedSize() : SIZES[b.dataset.new]));
       curve = DEFAULT_CURVE;
       theme = 'dungeon';
       levels = new Map();
@@ -204,6 +207,36 @@ export function createEditor({ getLevel, onPlay }) {
       refresh();
     };
   }
+  // A typed size (width × height, outer walls included), kept in range.
+  const wIn = root.querySelector('.ed-w');
+  const hIn = root.querySelector('.ed-h');
+  const clampSize = (v, fallback) => Math.min(MAX_SIZE, Math.max(MIN_SIZE, Math.round(Number(v)) || fallback));
+  function typedSize() {
+    const w = clampSize(wIn.value, grid[0].length);
+    const h = clampSize(hIn.value, grid.length);
+    wIn.value = w;
+    hIn.value = h;
+    return [w, h];
+  }
+  for (const input of [wIn, hIn]) input.onkeydown = (e) => e.key === 'Enter' && root.querySelector('[data-new="custom"]').click();
+  // Resize in place: everything inside the old walls is kept where it is
+  // (anchored at the top left); what falls outside the new walls is dropped.
+  root.querySelector('.ed-resize').onclick = () => {
+    const [w, h] = typedSize();
+    if (w === grid[0].length && h === grid.length) return;
+    const next = blankGrid(w, h);
+    for (let row = 1; row < Math.min(h, grid.length) - 1; row++) {
+      for (let col = 1; col < Math.min(w, grid[0].length) - 1; col++) next[row][col] = grid[row][col];
+    }
+    // (A cell the old outer wall ran through, now inside, is floor.)
+    for (const key of [...levels.keys()]) {
+      const [col, row] = key.split(',').map(Number);
+      if (col >= w - 1 || row >= h - 1) levels.delete(key);
+    }
+    grid = next;
+    dirty = true;
+    refresh();
+  };
   root.querySelector('.ed-play').onclick = () => {
     dirty = false; // the run now holds these edits
     elsewhere = null;
@@ -580,6 +613,11 @@ export function createEditor({ getLevel, onPlay }) {
     root.querySelector('.ed-title').textContent = elsewhere ? `${name} (the game is on ${elsewhere})` : name;
     for (const b of curves.children) b.classList.toggle('on', Number(b.textContent) === curve);
     for (const b of themes.children) b.classList.toggle('on', b.dataset.theme === theme);
+    // The size boxes show the level's size (unless you're typing in them).
+    for (const [cls, v] of [['.ed-w', grid[0].length], ['.ed-h', grid.length]]) {
+      const input = root.querySelector(cls);
+      if (document.activeElement !== input) input.value = v;
+    }
     computeOutline();
     layout();
     draw();

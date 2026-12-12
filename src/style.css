@@ -896,10 +896,20 @@ body {
 }
 .ed-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 14px;
   padding: 8px 12px;
   border-bottom: 1px solid #33353a;
+}
+.ed-size input {
+  width: 3.2em;
+  padding: 3px 4px;
+  background: #222428;
+  color: inherit;
+  border: 1px solid #4a4d55;
+  border-radius: 4px;
+  font: inherit;
 }
 .ed-title {
   font-size: 15px;

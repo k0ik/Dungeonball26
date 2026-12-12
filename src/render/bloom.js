@@ -76,6 +76,10 @@ export function createBloom(renderer, scene) {
         occluders.push({ mesh: o, material: o.material });
       });
     },
+    /** The glow's strength, as a share of render.bloom.strength (each theme sets its own). */
+    setStrength(share) {
+      bloomPass.strength = B.strength * share;
+    },
     /** Match the renderer's size and pixel ratio (call after either changes). */
     setSize(w, h) {
       const pr = renderer.getPixelRatio();

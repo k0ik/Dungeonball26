@@ -6,7 +6,7 @@
 // colours the level's faces are tinted with (multiplied by the textures:
 // themes with coloured textures tint near-white), the background past the
 // level, and the light: how bright the board is away from any light pool,
-// and the dark frame round the screen.
+// and the dark frame round the screen, and how strong the bloom is.
 
 import { CONFIG } from '../config.js';
 import { stoneTexture, courseTexture, grassTexture, earthTexture, strataTexture } from './textures.js';
@@ -23,6 +23,7 @@ export const THEMES = {
     borderFade: CONFIG.render.borderFade,
     ambient: CONFIG.lighting.ambient,
     vignette: CONFIG.lighting.vignette,
+    bloom: 0.6, // the glow's strength, a share of render.bloom.strength (it reads heavier on dark stone)
   },
   // The meadow (your mockup): outdoors. Packed earth underfoot; the walls
   // are banks of earth, grass on top with a ragged fringe hanging over
@@ -37,6 +38,7 @@ export const THEMES = {
     borderFade: 0.97,
     ambient: 0.82,
     vignette: 0.25,
+    bloom: 1,
   },
 };
 

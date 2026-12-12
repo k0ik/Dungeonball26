@@ -397,6 +397,7 @@ export function createGame(container, levels, startIndex = 0) {
     const theme = themeOf(level.theme);
     renderer.setClearColor(theme.background);
     lighting.setAmbient(theme.ambient);
+    bloom.setStrength(theme.bloom ?? 1);
     container.querySelector('.vignette')?.style.setProperty('--vignette', theme.vignette);
     scene.add(levelView);
     world = createWorld(level);

@@ -50,6 +50,7 @@ import { createIce, meltIce, stepIce } from './ice.js';
 import { createLooks } from './look.js';
 import { createItemsView, itemMesh } from './render/itemsView.js';
 import { createHeldGear } from './render/heldGear.js';
+import { createBloom } from './render/bloom.js';
 import { createLighting } from './render/lighting.js';
 import { createEffects } from './render/effects.js';
 import { createDoorsView } from './render/doorsView.js';
@@ -69,6 +70,7 @@ export function createGame(container, levels, startIndex = 0) {
 
   const scene = new THREE.Scene();
   const lighting = createLighting(scene);
+  const bloom = createBloom(renderer, scene); // glowing things bleed light (B toggles it)
 
   const rig = createCameraRig();
   // The camera you see through: high, looking up the table; optionally pushed
@@ -390,6 +392,7 @@ export function createGame(container, levels, startIndex = 0) {
     level = parseLevel(def.text, def.name);
     if (levelView) scene.remove(levelView);
     levelView = buildLevelView(level);
+    bloom.setOccluders(levelView); // (its walls block the glow behind them)
     // The level's theme (render/themes.js): what lies past it, and how bright it is.
     const theme = themeOf(level.theme);
     renderer.setClearColor(theme.background);
@@ -2338,6 +2341,7 @@ export function createGame(container, levels, startIndex = 0) {
     const h = container.clientHeight;
     if (!w || !h) return;
     renderer.setSize(w, h);
+    bloom.setSize(w, h);
     rig.setAspect(w / h);
     // killCutFov is the angle across the screen: the vertical one follows from the shape.
     const across = THREE.MathUtils.degToRad(CONFIG.camera.killCutFov);
@@ -2873,7 +2877,7 @@ export function createGame(container, levels, startIndex = 0) {
     viewCam.update(chaseOn && state.phase === 'shot' && !hero.inert, hero, rig, realDt, !(state.phase === 'enemyWait' || state.phase === 'enemyMove'));
     if (viewCam.blend > 0 && !state.aiming) setSeeThrough(hero, [], viewCam.camera.getWorldDirection(viewDir), realDt); // walls between it and your ball fade
     const view = cutting ? cutCam : viewCam.camera;
-    renderer.render(scene, view);
+    bloom.render(view);
     overlay.setCamera(view); // your sword and shield stay beside you in the cut
     overlay.update();
     trackPerf(Math.min(0.25, realDtRaw), performance.now() - frameStart);

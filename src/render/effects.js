@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
+import { markGlow } from './bloom.js';
 import { toonMaterial } from './materials.js';
 
 const E = CONFIG.effects;
@@ -21,7 +22,8 @@ function particleLayer(max, additive) {
   geo.setAttribute('size', new THREE.BufferAttribute(size, 1).setUsage(THREE.DynamicDrawUsage));
   geo.setAttribute('alpha', new THREE.BufferAttribute(alpha, 1).setUsage(THREE.DynamicDrawUsage));
   const material = new THREE.ShaderMaterial({
-    uniforms: { uPx: { value: 100 } },
+    // uGlow: the glowing layer shines past white, so its sparks and embers bloom (render.bloom.sparkGlow).
+    uniforms: { uPx: { value: 100 }, uGlow: { value: additive ? CONFIG.render.bloom.sparkGlow : 1 } },
     vertexShader: `
 attribute float size;
 attribute float alpha;
@@ -43,11 +45,12 @@ void main() {
     fragmentShader: `
 varying vec3 vColor;
 varying float vAlpha;
+uniform float uGlow;
 void main() {
   float r = length(gl_PointCoord - 0.5);
   float a = vAlpha * (1.0 - smoothstep(${additive ? '0.05' : '0.3'}, 0.5, r));
   if (a < 0.01) discard;
-  gl_FragColor = vec4(vColor, a);
+  gl_FragColor = vec4(vColor * uGlow, a);
 }`,
     transparent: true,
     depthWrite: false,
@@ -154,6 +157,7 @@ export function createEffects(scene) {
   const root = new THREE.Group();
   scene.add(root);
   const glow = particleLayer(E.maxParticles, true);
+  markGlow(glow.points); // (sparks, embers and glints glow: the bloom)
   const soft = particleLayer(E.maxParticles, false);
   root.add(glow.points, soft.points);
   const tmp = new THREE.Color();
@@ -173,9 +177,10 @@ export function createEffects(scene) {
     return new THREE.CanvasTexture(c);
   })();
   const flashes = Array.from({ length: 12 }, () => {
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTex, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTex, color: new THREE.Color().setScalar(CONFIG.render.bloom.sparkGlow), transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
     sp.visible = false;
     sp.renderOrder = 9;
+    markGlow(sp);
     root.add(sp);
     return { sp, age: 0, size: 0 };
   });
@@ -496,7 +501,7 @@ export function createEffects(scene) {
       burst(glow, x, 0.35, z, Math.round(30 * size), { color: E.fireColor, speed: [2, 6 * size], up: [0.5, 3], life: [0.25, 0.6], size: [0.05, 0.1], gravity: 4 });
       burst(glow, x, 0.35, z, Math.round(14 * size), { color: E.emberColor, speed: [1, 3.5 * size], up: [2, 4.5], life: [0.6, 1.2], size: [0.03, 0.06], gravity: 5, drag: 1 });
       burst(soft, x, 0.3, z, Math.round(10 * size), { color: E.smokeColor, speed: [0.3, 1.2], up: [0.4, 1.2], life: [0.8, 1.4], size: [0.3, 0.5], gravity: -0.4, drag: 2, alpha: 0.45, grow: 1.5, spread: 0.3 });
-      const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: E.fireColor, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
+      const ring = markGlow(new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(E.fireColor).multiplyScalar(CONFIG.render.bloom.sparkGlow), transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending })));
       ring.position.set(x, 0.03, z);
       ring.renderOrder = 7;
       markGroup.add(ring);

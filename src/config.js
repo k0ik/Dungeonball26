@@ -877,6 +877,17 @@ export const CONFIG = {
       earLift: 0.45, // ...and radians they tip up from straight out
     },
     // A Rubber's beach ball (your mockup): gores round it, from the face round.
+    // Bloom (src/render/bloom.js): glowing things bleed soft light past
+    // their edges. Selective: only things marked to glow feed it.
+    bloom: {
+      on: true, // (B in the game switches it, to compare)
+      strength: 0.55, // how strong the glow is
+      radius: 0.4, // how far it spreads (0..1)
+      resolution: 0.5, // its buffers, as a share of the screen's (a soft blur: cheap at half size)
+      lavaGlow: 1, // (extra brightness on the lava's seams, sparks and chevrons: none needed now the bloom is selective)
+      chevronGlow: 1,
+      sparkGlow: 1,
+    },
     // Your held sword and shield (src/render/heldGear.js): the pickups' 3D
     // models, floating at your ball's sides.
     // Held as if in hands: each placed by `side` (ball radii to the

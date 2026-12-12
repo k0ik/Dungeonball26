@@ -12,6 +12,7 @@ import { outlineLineMaterial, markOccluder, seeThrough } from './materials.js';
 import { litByPools } from './lighting.js';
 import { stoneSurface, cornerShade, setCornerShade, setSurfaceTheme, lavaTexture } from './textures.js';
 import { themeOf } from './themes.js';
+import { markGlow } from './bloom.js';
 
 // The colours of the level being built: its theme's (themes.js), set by buildLevelView.
 let C = themeOf('dungeon').colors;
@@ -129,11 +130,12 @@ const holeMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, side: THR
 // Lava: crust plates and molten seams (textures.js), churning: its texture
 // laid by world position, wobbled by slow waves that drift, and pulsing a
 // little brighter and dimmer (tickLevelView keeps its time).
-const lavaUniforms = { uLava: { value: null }, uTime: { value: 0 } };
+const lavaUniforms = { uLava: { value: null }, uTime: { value: 0 }, uGlow: { value: 1 } };
 let lavaMaterial = null;
 function getLavaMaterial() {
   if (lavaMaterial) return lavaMaterial;
   lavaUniforms.uLava.value = lavaTexture();
+  lavaUniforms.uGlow.value = CONFIG.render.bloom.lavaGlow;
   lavaMaterial = new THREE.ShaderMaterial({
     uniforms: lavaUniforms,
     vertexShader: `varying vec2 vXZ;
@@ -143,6 +145,7 @@ void main() {
 }`,
     fragmentShader: `uniform sampler2D uLava;
 uniform float uTime;
+uniform float uGlow;
 varying vec2 vXZ;
 void main() {
   vec2 uv = vXZ / 2.0;
@@ -152,6 +155,9 @@ void main() {
   vec3 col = texture2D(uLava, uv).rgb;
   // A gentle pulse, out of step across the pool.
   col *= 0.92 + 0.1 * sin(uTime * 2.2 + vXZ.x * 1.3 + vXZ.y * 0.9);
+  // The molten seams shine past white (the crust doesn't), so they bloom.
+  float hot = smoothstep(0.35, 0.8, dot(col, vec3(0.3, 0.59, 0.11)));
+  col *= 1.0 + (uGlow - 1.0) * hot;
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
 }`,
@@ -232,7 +238,7 @@ function addHoles(group, level) {
   if (lava.length) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(lava, 3));
-    group.add(new THREE.Mesh(geo, getLavaMaterial()));
+    group.add(markGlow(new THREE.Mesh(geo, getLavaMaterial()))); // (it glows: the bloom)
   }
 }
 
@@ -435,10 +441,11 @@ function boostDecal(kind, col, row) {
   const plate = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: boostTextures.plate, transparent: true, depthWrite: false }));
   plate.position.y = 0.004;
   plate.renderOrder = 1;
-  const glow = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: boostTextures.chevrons, transparent: true, opacity: B.opacity, blending: THREE.AdditiveBlending, depthWrite: false }));
+  // (Its colour past white, so the chevrons bloom: render.bloom.chevronGlow.)
+  const glow = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: boostTextures.chevrons, color: new THREE.Color().setScalar(CONFIG.render.bloom.chevronGlow), transparent: true, opacity: B.opacity, blending: THREE.AdditiveBlending, depthWrite: false }));
   glow.position.y = 0.006;
   glow.renderOrder = 1;
-  tile.add(plate, glow);
+  tile.add(plate, markGlow(glow));
   tile.position.set(col + 0.5, 0, row + 0.5);
   tile.rotation.y = { boostN: 0, boostE: -Math.PI / 2, boostS: Math.PI, boostW: Math.PI / 2 }[kind];
   return tile;

@@ -294,7 +294,7 @@ function resolveStatic(world, b, s) {
   b.vx = (b.vx - 2 * vn * c.nx) * P.bumperRestitution;
   b.vz = (b.vz - 2 * vn * c.nz) * P.bumperRestitution;
   if (b.inert) return; // your skull after a knockout: it bounces, but cracks, opens and sets off nothing
-  world.events.push({ type: 'static', ball: b, obj: s, speed: -vn });
+  world.events.push({ type: 'static', ball: b, obj: s, speed: -vn, nx: c.nx, nz: c.nz });
 }
 
 /**
@@ -414,7 +414,7 @@ function bounceOffWall(world, b, nx, nz, depth, col, row) {
   // Reflect, then keep a fraction of the total speed ("keeps 90% of speed").
   b.vx = (b.vx - 2 * vn * nx) * P.wallRestitution;
   b.vz = (b.vz - 2 * vn * nz) * P.wallRestitution;
-  world.events.push({ type: 'wall', ball: b, speed: -vn, col, row });
+  world.events.push({ type: 'wall', ball: b, speed: -vn, col, row, nx, nz });
 }
 
 /** Rounded walls: push out of (and bounce off) each overlapped piece, deepest first, re-testing after each push. */

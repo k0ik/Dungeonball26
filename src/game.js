@@ -1788,6 +1788,8 @@ export function createGame(container, levels, startIndex = 0) {
       // A Tarantula knocked by anything tumbles, out of control, until it rights itself (enemyView).
       if (ev.speed >= CONFIG.enemy.hitMinSpeed) for (const b of [ev.ball, ev.a, ev.b]) if (b?.type === 'tarantula') b.knocked = true;
       hitEffect(ev, damaging.has(ev));
+      // Squash and stretch: whatever was hit squashes along the impact's line.
+      if (ev.nx != null) for (const b of ev.type === 'ball' ? [ev.a, ev.b] : [ev.ball]) (b === hero ? heroView : enemyViews.get(b))?.impact(ev.nx, ev.nz, ev.speed);
       const bump = ev.type === 'wall' || (ev.type === 'static' && !objectHits.has(ev.obj));
       // A Rubber is rubber: whatever it meets (a wall, a barrel, a ball), its
       // own impact plays instead of the clacks and knocks (a barrel it

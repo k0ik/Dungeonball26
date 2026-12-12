@@ -3,6 +3,7 @@
 // is a camera-facing sprite set just in front of the sphere. It's calm while
 // the enemy can't see the hero and turns angry while it can.
 
+import { createSquash } from './squash.js';
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { toonMaterial, outlineHullMaterial, clearOccluder, matteGradient } from './materials.js';
@@ -472,7 +473,10 @@ export function createEnemyView(ball) {
   // The hop (spotting you) lifts and squashes all of it but the shadow.
   const hopper = new THREE.Group();
   hopper.add(breath);
-  group.add(hopper);
+  // Squash and stretch (squash.js): every impact squashes all of it along the hit's line; a Rubber wobbles.
+  const squash = createSquash(r, beach ? 'rubber' : brute ? 'brute' : 'default');
+  squash.inner.add(hopper);
+  group.add(squash.object);
   breath.remove(shadow);
   group.add(shadow);
   // A Tarantula tumbles when it's knocked: all of it rolls about its middle
@@ -526,6 +530,7 @@ export function createEnemyView(ball) {
     update(dt) {
       group.position.set(ball.x, 0, ball.z);
       hopStep(dt);
+      squash.update(dt);
       // Wincing: the face holds still, turned to whoever hit it (if anyone).
       const wincing = ouchLeft > 0 && dying < 0;
       if (wincing && ouchFrom) {
@@ -766,6 +771,14 @@ export function createEnemyView(ball) {
         group.scale.setScalar(s);
         if (t >= 1) group.visible = false;
       }
+    },
+    /** An impact along the line (nx, nz) at `speed`: it squashes and springs back. */
+    impact(nx, nz, speed) {
+      if (dying < 0) squash.hit(nx, nz, speed);
+    },
+    /** How squashed it is now (+) or stretched (-) (debugging). */
+    get squashed() {
+      return squash.amount;
     },
     /** Angry while it can see the hero, calm (and a bit dumb) otherwise. */
     setAngry(on) {

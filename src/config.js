@@ -879,6 +879,18 @@ export const CONFIG = {
     // A Rubber's beach ball (your mockup): gores round it, from the face round.
     // Bloom (src/render/bloom.js): glowing things bleed soft light past
     // their edges. Selective: only things marked to glow feed it.
+    // Squash and stretch (src/render/squash.js): a ball squashes along the
+    // line of any impact (walls, barrels, balls) and springs back. A damped
+    // spring: stiffness (1/s²; its wobble rate is √stiffness/2π Hz) and
+    // damping (1/s); perSpeed is the squash per tile/s of impact, up to max.
+    squash: {
+      on: true,
+      minSpeed: 0.8, // tiles/s: gentler touches don't squash
+      default: { stiffness: 900, damping: 26, perSpeed: 0.014, max: 0.18 },
+      rubber: { stiffness: 380, damping: 5, perSpeed: 0.03, max: 0.3 }, // the beach balls: loose, a long wobble
+      hero: { perSpeed: 0.012, max: 0.15 },
+      brute: { perSpeed: 0.007, max: 0.1 }, // heavy
+    },
     bloom: {
       on: true, // (B in the game switches it, to compare)
       strength: 0.55, // how strong the glow is

@@ -3,6 +3,7 @@
 // chrome, 'silver', or a glossy ivory cue ball, 'ivory'). It can flash red when hit. Given `toCamera`, it also
 // wears a camera-facing face (the hero's expressions, see faces.js).
 
+import { createSquash } from './squash.js';
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { toonMaterial, silverMaterial, ivoryMaterial, outlineHullMaterial, clearOccluder } from './materials.js';
@@ -88,7 +89,10 @@ export function createBallView(ball, { color, stripe, silver = false, finish = s
   const breath = new THREE.Group();
   const breathe = createBreather();
   breath.add(group);
-  root.add(breath);
+  // Squash and stretch (squash.js): impacts squash it along the hit's line.
+  const squash = createSquash(r, 'hero');
+  squash.inner.add(breath);
+  root.add(squash.object);
   let seeThrough = 1; // opacity while dodging (Tap Shoes: ball.passing)
   let beamT = -1; // seconds into the beam-out, or -1
   let lastE = 0; // how far down the stairs it had gone last frame
@@ -110,6 +114,10 @@ export function createBallView(ball, { color, stripe, silver = false, finish = s
     get descent() {
       if (beamT < 0) return null;
       return { dy: group.position.y, dz: group.position.z, scale: group.scale.x, dark: 1 - body.material.color.r / (baseColor.r || 1), visible: group.visible };
+    },
+    /** An impact along the line (nx, nz) at `speed`: it squashes and springs back (not as a skull). */
+    impact(nx, nz, speed) {
+      if (body.material !== bone) squash.hit(nx, nz, speed);
     },
     flash() {
       flashLeft = CONFIG.render.hitFlashSeconds;
@@ -143,6 +151,7 @@ export function createBallView(ball, { color, stripe, silver = false, finish = s
     },
     /** Sync to the simulation and roll by the distance moved since last frame. */
     update(dt = 0) {
+      squash.update(dt);
       rollFace?.(ball, ball.look, dt);
       if (face) {
         const tex = blink(heroFaces[expression](), dt);

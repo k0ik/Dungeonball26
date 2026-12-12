@@ -927,6 +927,17 @@ export const CONFIG = {
       seamU: 0.43, // where round the ball the rope seam runs (0.25 is the front; 0.5 its right side)
       ropeColor: 0xd9c08a, // sand
     },
+    // A Ghost (your mockup; src/render/enemyView.js ghostSheet): the ball
+    // under a white sheet, gliding (it turns to face the way it goes, never rolling).
+    ghost: {
+      color: 0xf2f2f6, // the sheet (white, a touch cool)
+      dome: 1.06, // the dome over its head, in ball radii (a little bigger than the ball)
+      hem: 1.22, // how far out its hem flares on the floor (ball radii)
+      folds: 0.07, // how deep its folds are at the hem (a share of its radius)
+      foldCount: 7, // folds round it
+      hemWave: 0.12, // how much the hem's edge waves up and down (ball radii)
+      faceOut: 1.08, // its face sits on the sheet, this far out (ball radii)
+    },
     // A Tarantula (your concept sheet): a hairy brown ball on eight short
     // legs. It never rolls: it turns to face the way it's going and walks
     // there, its legs stepping in time with the distance it covers.

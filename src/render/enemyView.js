@@ -8,7 +8,7 @@ import { CONFIG } from '../config.js';
 import { toonMaterial, outlineHullMaterial, clearOccluder, matteGradient } from './materials.js';
 import { createBreather } from './breathe.js';
 import { createBlinker } from './blink.js';
-import { calmFace, angryFace, goblinCalmFace, goblinAngryFace, bruteCalmFace, bruteAngryFace, tarantulaCalmFace, tarantulaAngryFace, beachCoolFace, beachExcitedFace, beachHurtFace, jekyllSleepFace, jekyllWokenFace, jekyllAttackFace, ouchFace, deadFace, faceCap, faceRoller, blinkOf } from './faces.js';
+import { calmFace, angryFace, goblinCalmFace, goblinAngryFace, bruteCalmFace, bruteAngryFace, tarantulaCalmFace, tarantulaAngryFace, beachCoolFace, beachExcitedFace, beachHurtFace, ghostCalmFace, ghostAngryFace, jekyllSleepFace, jekyllWokenFace, jekyllAttackFace, ouchFace, deadFace, faceCap, faceRoller, blinkOf } from './faces.js';
 
 const shadowMaterial = new THREE.MeshBasicMaterial({
   color: CONFIG.colors.shadow,
@@ -191,22 +191,36 @@ export function createEnemyView(ball) {
   const brute = ball.type === 'brute';
   const jekyll = ball.type === 'jekyll';
   const spider = ball.type === 'tarantula';
+  const ghost = ball.type === 'ghost'; // a sheet, gliding (your mockup)
   let zzz = null; // a sleeping Jekyll's floating Z's
   // A Jekyll: asleep (snoring) until hit; woken it howls (><); attacking, its eyes glow yellow.
   // A Rubber (your beach ball sheet): cool when idle, glancing the way it looks; thrilled to see you (and to attack).
   let glance = 1;
-  const calm = beach ? () => beachCoolFace(glance) : goblin ? goblinCalmFace : brute ? bruteCalmFace : spider ? tarantulaCalmFace : jekyll ? () => jekyllSleepFace() : calmFace;
-  const angryLook = beach ? beachExcitedFace : goblin ? goblinAngryFace : brute ? bruteAngryFace : spider ? tarantulaAngryFace : jekyll ? () => (ball.jekyllAttack ? jekyllAttackFace() : jekyllWokenFace()) : angryFace;
-  const cap = ball.type === 'bomb' || ball.type === 'gold' || dummy ? null : faceCap(calm(), r); // (a dummy's face is painted on its sack)
+  const calm = ghost ? ghostCalmFace : beach ? () => beachCoolFace(glance) : goblin ? goblinCalmFace : brute ? bruteCalmFace : spider ? tarantulaCalmFace : jekyll ? () => jekyllSleepFace() : calmFace;
+  const angryLook = ghost ? ghostAngryFace : beach ? beachExcitedFace : goblin ? goblinAngryFace : brute ? bruteAngryFace : spider ? tarantulaAngryFace : jekyll ? () => (ball.jekyllAttack ? jekyllAttackFace() : jekyllWokenFace()) : angryFace;
+  const cap = ball.type === 'bomb' || ball.type === 'gold' || dummy ? null : faceCap(calm(), ghost ? r * CONFIG.render.ghost.faceOut : r); // (a dummy's face is painted on its sack; a ghost's sits on its sheet)
+  if (ghost) cap.pivot.position.y = r;
   const face = cap?.face ?? null;
   const patterned = ball.type === 'brute' || ball.type === 'golem' || (!ball.type && !!CONFIG.render.goblin); // (a goblin's blotches too)
   let angry = false;
-  const rollFace = cap ? faceRoller(cap.pivot, r, ball.x, ball.z, { walk: spider }) : null;
+  const rollFace = cap ? faceRoller(cap.pivot, r, ball.x, ball.z, { walk: spider || ghost }) : null; // (spiders walk and ghosts glide: they turn to face the way they go, never rolling)
 
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(r * 0.95, 24), shadowMaterial);
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.005;
 
+  // A Ghost (your mockup): the ball under a white sheet, a rounded dome
+  // falling in soft folds to a wavy hem on the floor.
+  let sheet = null;
+  if (ghost) {
+    sheet = ghostSheet(r);
+    body.geometry = sheet.geometry;
+    body.material.color.set(CONFIG.render.ghost.color);
+    body.position.y = 0;
+    outline.geometry = sheet.hull;
+    outline.scale.setScalar(1);
+    outline.position.y = 0;
+  }
   group.add(shadow, outline, body);
   if (cap) group.add(cap.pivot);
   // A Tarantula stands up on eight legs (walking them, below), hairy.
@@ -525,6 +539,14 @@ export function createEnemyView(ball) {
       rollFace?.(ball, wincing && ouchFrom ? winceLook : ball.look, tumble !== 'no' ? 0 : dt, wincing);
       // A patterned body (a Brute's fur, a Golem's cracks) turns with the face, so it rolls with the ball.
       if (patterned && cap) body.quaternion.copy(cap.pivot.quaternion);
+      // A ghost's sheet turns (only about upright) with its face, and its hem ripples, more as it glides.
+      if (sheet) {
+        faceAt.set(0, 0, 1).applyQuaternion(cap.pivot.quaternion);
+        const yaw = Math.atan2(faceAt.x, faceAt.z);
+        body.rotation.set(0, yaw, 0);
+        outline.rotation.set(0, yaw, 0);
+        sheet.ripple(dt, Math.hypot(ball.vx, ball.vz));
+      }
       // A Tarantula's body and legs turn (only about upright) with its face; the legs walk.
       if (legs) {
         faceAt.set(0, 0, 1).applyQuaternion(cap.pivot.quaternion);
@@ -1968,4 +1990,67 @@ function goblinHatTexture(gv) {
   tex.wrapS = THREE.RepeatWrapping;
   goblinHats.set(key, tex);
   return tex;
+}
+
+/**
+ * A Ghost's sheet (your mockup, render.ghost): a lathe from the hem up, a
+ * dome over the ball (round its middle, a little bigger than it), the
+ * sides falling straight and then flaring out to the floor, with soft
+ * vertical folds that deepen toward the hem and a wavy bottom edge.
+ * ripple(dt, speed) sets the hem moving, gently at rest and more as it glides.
+ * Returns { geometry, hull (its outline: a copy grown along its normals), ripple }.
+ */
+function ghostSheet(r) {
+  const G = CONFIG.render.ghost;
+  const dome = r * G.dome;
+  // (Points close together near the hem, so its waves and folds come out smooth.)
+  const pts = [];
+  for (const [k, y] of [[1, 0.015], [0.985, 0.05], [0.965, 0.1], [0.94, 0.16], [0.91, 0.24], [0.88, 0.34], [0.86, 0.46], [0.86, 0.6], [0.87, 0.75], [0.87, 0.88]]) {
+    const out = dome + (r * G.hem - dome) * Math.max(0, (k - 0.86) / 0.14); // flaring from the dome's width out to the hem
+    pts.push(new THREE.Vector2(out, y * r));
+  }
+  for (let i = 0; i <= 10; i++) {
+    const a = (i / 10) * (Math.PI / 2);
+    pts.push(new THREE.Vector2(Math.max(0.001, dome * Math.cos(a)), r + dome * Math.sin(a)));
+  }
+  const geo = new THREE.LatheGeometry(pts, 72);
+  const pos = geo.attributes.position;
+  const base = Float32Array.from(pos.array);
+  const shape = (t) => {
+    for (let i = 0; i < pos.count; i++) {
+      const x = base[i * 3];
+      const y = base[i * 3 + 1];
+      const z = base[i * 3 + 2];
+      const rad = Math.hypot(x, z);
+      if (rad < 1e-4 || y > r) continue;
+      const th = Math.atan2(z, x);
+      const low = 1 - y / r; // 0 at the middle, 1 at the floor
+      // Folds: soft flutes down the sides, deeper toward the hem, drifting a little.
+      const fold = 1 + G.folds * low * low * Math.sin(th * G.foldCount + t * 0.6);
+      // The hem: a wavy bottom edge, rippling.
+      const lift = low > 0.8 ? r * G.hemWave * (0.5 + 0.5 * Math.sin(th * G.foldCount + t * 1.8)) * ((low - 0.8) / 0.2) ** 2 : 0;
+      pos.setXYZ(i, (x / rad) * rad * fold, y + lift, (z / rad) * rad * fold);
+    }
+    pos.needsUpdate = true;
+    geo.computeVertexNormals();
+  };
+  shape(0);
+  const hull = grownCopy(geo, r * 0.05);
+  let t = Math.random() * 10;
+  let pace = 0;
+  return {
+    geometry: geo,
+    hull,
+    ripple(dt, speed) {
+      if (dt <= 0) return;
+      pace += (Math.min(1, speed / 3) - pace) * Math.min(1, dt * 4);
+      t += dt * (1 + pace * 3);
+      shape(t);
+      // (The outline follows the sheet's new shape.)
+      const hp = hull.attributes.position;
+      const np = geo.attributes.normal;
+      for (let i = 0; i < hp.count; i++) hp.setXYZ(i, pos.getX(i) + np.getX(i) * r * 0.05, pos.getY(i) + np.getY(i) * r * 0.05, pos.getZ(i) + np.getZ(i) * r * 0.05);
+      hp.needsUpdate = true;
+    },
+  };
 }

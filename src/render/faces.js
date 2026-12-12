@@ -40,6 +40,7 @@ export function blinkOf(tex) {
   if (!name) return null;
   if (name in blinkCache) return blinkCache[name];
   if (name === 'goblinCalm' || name === 'goblinAngry') return (blinkCache[name] = faceTexture(`${name}Blink`, (g) => goblinFace(g, name === 'goblinAngry', true)));
+  if (name === 'ghostCalm' || name === 'ghostAngry') return (blinkCache[name] = faceTexture(`${name}Blink`, (g) => ghostFace(g, name === 'ghostAngry', true)));
   if (name === 'beachCoolL' || name === 'beachCoolR') return (blinkCache[name] = faceTexture(`${name}Blink`, (g) => beachCool(g, name === 'beachCoolR' ? 1 : -1, true)));
   if (name === 'tarantulaCalm' || name === 'tarantulaAngry') return (blinkCache[name] = faceTexture(`${name}Blink`, (g) => tarantulaFace(g, name === 'tarantulaAngry', true)));
   if (name === 'bruteCalm' || name === 'bruteAngry') return (blinkCache[name] = faceTexture(`${name}Blink`, (g) => bruteFace(g, name === 'bruteAngry', true)));
@@ -559,6 +560,67 @@ function tarantulaFace(g, angry, closed = false) {
     }
   }
 }
+/**
+ * A Ghost's face (your mockup): idle, a sly smirk, the left brow a flat
+ * dash and the right one raised in an arch, two tall oval eyes, a lopsided
+ * smile up at the right; aware of you, mischief: both brows slanting down
+ * to the middle, the eyes narrowed and a wide, wicked grin. `closed`: its blink.
+ */
+function ghostFace(g, angry, closed = false) {
+  const ink = '#141414';
+  g.strokeStyle = g.fillStyle = ink;
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  g.translate(64, 64);
+  g.scale(1.2, 1.2);
+  g.translate(-64, -64);
+  g.lineWidth = 6;
+  // Brows.
+  g.beginPath();
+  if (angry) {
+    g.moveTo(28, 38);
+    g.lineTo(52, 47);
+    g.moveTo(100, 38);
+    g.lineTo(76, 47);
+  } else {
+    g.moveTo(30, 44);
+    g.quadraticCurveTo(40, 40, 52, 44);
+    g.moveTo(76, 41);
+    g.quadraticCurveTo(88, 28, 101, 37);
+  }
+  g.stroke();
+  // Eyes: tall ovals (narrowed when it's up to something).
+  for (const x of [43, 87]) {
+    g.beginPath();
+    if (closed) {
+      g.moveTo(x - 8, 60);
+      g.quadraticCurveTo(x, 66, x + 8, 60);
+      g.stroke();
+    } else {
+      g.ellipse(x, angry ? 60 : 59, 6.5, angry ? 7 : 10.5, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  // Mouth.
+  g.lineWidth = 6;
+  g.beginPath();
+  if (angry) {
+    // A wide, wicked grin, open, curling up at both ends.
+    g.moveTo(34, 80);
+    g.quadraticCurveTo(64, 104, 94, 80);
+    g.quadraticCurveTo(64, 92, 34, 80);
+    g.fill();
+    g.stroke();
+  } else {
+    // A lopsided smirk, up at the right.
+    g.moveTo(42, 84);
+    g.quadraticCurveTo(66, 98, 90, 80);
+    g.stroke();
+  }
+}
+export const ghostCalmFace = () => faceTexture('ghostCalm', (g) => ghostFace(g, false));
+export const ghostAngryFace = () => faceTexture('ghostAngry', (g) => ghostFace(g, true));
+
 // A Rubber's faces (your beach ball sheet): cool, excited, hurt.
 const BEACH_INK = '#1c1420';
 const BEACH_BLUSH = '#f27aa0';

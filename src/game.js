@@ -2782,6 +2782,7 @@ export function createGame(container, levels, startIndex = 0) {
         continue;
       }
       const lunging = lungers.has(enemy);
+      enemy.lunging = lunging && enemyMove; // (a ghost grins as it comes at you)
       const aware = lunging || canSee(level, enemy, hero, world.balls, world.statics);
       if (aware && state.lvl && state.phase !== 'exiting' && state.phase !== 'score') state.lvl.seen = true; // spotted: no "Never seen" bonus
       enemy.watching = aware ? hero : null;

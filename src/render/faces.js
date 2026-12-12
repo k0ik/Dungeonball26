@@ -40,7 +40,7 @@ export function blinkOf(tex) {
   if (!name) return null;
   if (name in blinkCache) return blinkCache[name];
   if (name === 'goblinCalm' || name === 'goblinAngry') return (blinkCache[name] = faceTexture(`${name}Blink`, (g) => goblinFace(g, name === 'goblinAngry', true)));
-  if (name === 'ghostCalm' || name === 'ghostAngry') return (blinkCache[name] = faceTexture(`${name}Blink`, (g) => ghostFace(g, name === 'ghostAngry', true)));
+  if (name === 'ghostIdle' || name === 'ghostAware' || name === 'ghostAttack') return (blinkCache[name] = faceTexture(`${name}Blink`, (g) => ghostFace(g, name.slice(5).toLowerCase(), true)));
   if (name === 'beachCoolL' || name === 'beachCoolR') return (blinkCache[name] = faceTexture(`${name}Blink`, (g) => beachCool(g, name === 'beachCoolR' ? 1 : -1, true)));
   if (name === 'tarantulaCalm' || name === 'tarantulaAngry') return (blinkCache[name] = faceTexture(`${name}Blink`, (g) => tarantulaFace(g, name === 'tarantulaAngry', true)));
   if (name === 'bruteCalm' || name === 'bruteAngry') return (blinkCache[name] = faceTexture(`${name}Blink`, (g) => bruteFace(g, name === 'bruteAngry', true)));
@@ -561,12 +561,14 @@ function tarantulaFace(g, angry, closed = false) {
   }
 }
 /**
- * A Ghost's face (your mockup): idle, a sly smirk, the left brow a flat
- * dash and the right one raised in an arch, two tall oval eyes, a lopsided
- * smile up at the right; aware of you, mischief: both brows slanting down
- * to the middle, the eyes narrowed and a wide, wicked grin. `closed`: its blink.
+ * A Ghost's faces (your expression sheet), `mood`:
+ * 'idle', hollow: two tall dark ovals leaning in at the top, no brows, a
+ * small "oo" mouth; 'aware' of you, startled: arched brows, round eyes with
+ * white glints, a little open mouth; 'attack', wicked: wedge eyes slanting
+ * down to the middle and a wide grin; 'hurt': eyes squeezed shut (> <) and
+ * an open frown. `closed`: its blink.
  */
-function ghostFace(g, angry, closed = false) {
+function ghostFace(g, mood, closed = false) {
   const ink = '#141414';
   g.strokeStyle = g.fillStyle = ink;
   g.lineCap = 'round';
@@ -574,52 +576,97 @@ function ghostFace(g, angry, closed = false) {
   g.translate(64, 64);
   g.scale(1.2, 1.2);
   g.translate(-64, -64);
-  g.lineWidth = 6;
-  // Brows.
-  g.beginPath();
-  if (angry) {
-    g.moveTo(28, 38);
-    g.lineTo(52, 47);
-    g.moveTo(100, 38);
-    g.lineTo(76, 47);
-  } else {
-    g.moveTo(30, 44);
-    g.quadraticCurveTo(40, 40, 52, 44);
-    g.moveTo(76, 41);
-    g.quadraticCurveTo(88, 28, 101, 37);
-  }
-  g.stroke();
-  // Eyes: tall ovals (narrowed when it's up to something).
-  for (const x of [43, 87]) {
+  const closedEyes = (y) => {
+    g.lineWidth = 6;
     g.beginPath();
-    if (closed) {
-      g.moveTo(x - 8, 60);
-      g.quadraticCurveTo(x, 66, x + 8, 60);
-      g.stroke();
-    } else {
-      g.ellipse(x, angry ? 60 : 59, 6.5, angry ? 7 : 10.5, 0, 0, Math.PI * 2);
-      g.fill();
+    for (const x of [44, 84]) {
+      g.moveTo(x - 9, y);
+      g.quadraticCurveTo(x, y + 7, x + 9, y);
     }
-  }
-  // Mouth.
-  g.lineWidth = 6;
-  g.beginPath();
-  if (angry) {
-    // A wide, wicked grin, open, curling up at both ends.
-    g.moveTo(34, 80);
-    g.quadraticCurveTo(64, 104, 94, 80);
-    g.quadraticCurveTo(64, 92, 34, 80);
+    g.stroke();
+  };
+  if (mood === 'idle') {
+    if (closed) closedEyes(54);
+    else
+      for (const [x, tilt] of [[44, -0.22], [84, 0.22]]) {
+        g.beginPath();
+        g.ellipse(x, 52, 9, 14, tilt, 0, Math.PI * 2);
+        g.fill();
+      }
+    g.beginPath();
+    g.ellipse(64, 85, 6, 9, 0, 0, Math.PI * 2);
     g.fill();
+  } else if (mood === 'aware') {
+    g.lineWidth = 6;
+    g.beginPath();
+    g.moveTo(32, 36);
+    g.quadraticCurveTo(42, 26, 53, 33);
+    g.moveTo(75, 33);
+    g.quadraticCurveTo(86, 26, 96, 36);
     g.stroke();
+    if (closed) closedEyes(56);
+    else
+      for (const x of [44, 84]) {
+        g.fillStyle = ink;
+        g.beginPath();
+        g.ellipse(x, 55, 9.5, 12.5, 0, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = '#ffffff';
+        g.beginPath();
+        g.arc(x + 3, 50, 3.5, 0, Math.PI * 2);
+        g.fill();
+      }
+    // A little open "o", wider at the bottom.
+    g.fillStyle = ink;
+    g.beginPath();
+    g.moveTo(64, 77);
+    g.bezierCurveTo(72, 77, 73, 96, 64, 96);
+    g.bezierCurveTo(55, 96, 56, 77, 64, 77);
+    g.fill();
+  } else if (mood === 'attack') {
+    if (closed) closedEyes(56);
+    else
+      for (const sx of [-1, 1]) {
+        // A wedge: flat top slanting down to the middle, a round bottom.
+        const o = 64 + sx * 32; // outer end
+        const n = 64 + sx * 6; // inner end
+        g.beginPath();
+        g.moveTo(o, 44);
+        g.lineTo(n, 54);
+        g.quadraticCurveTo(n + sx * 2, 66, 64 + sx * 18, 64);
+        g.quadraticCurveTo(o - sx * 2, 60, o, 44);
+        g.fill();
+      }
+    // A wide grin: a flat top, a deep curved bottom.
+    g.beginPath();
+    g.moveTo(42, 76);
+    g.quadraticCurveTo(64, 82, 86, 76);
+    g.quadraticCurveTo(82, 102, 64, 102);
+    g.quadraticCurveTo(46, 102, 42, 76);
+    g.fill();
   } else {
-    // A lopsided smirk, up at the right.
-    g.moveTo(42, 84);
-    g.quadraticCurveTo(66, 98, 90, 80);
+    // Hurt: > <, and an open frown, round on top and wide at the bottom.
+    g.lineWidth = 7;
+    g.beginPath();
+    g.moveTo(30, 42);
+    g.lineTo(50, 52);
+    g.lineTo(30, 62);
+    g.moveTo(98, 42);
+    g.lineTo(78, 52);
+    g.lineTo(98, 62);
     g.stroke();
+    g.beginPath();
+    g.moveTo(48, 98);
+    g.quadraticCurveTo(50, 76, 64, 76);
+    g.quadraticCurveTo(78, 76, 80, 98);
+    g.quadraticCurveTo(64, 92, 48, 98);
+    g.fill();
   }
 }
-export const ghostCalmFace = () => faceTexture('ghostCalm', (g) => ghostFace(g, false));
-export const ghostAngryFace = () => faceTexture('ghostAngry', (g) => ghostFace(g, true));
+export const ghostIdleFace = () => faceTexture('ghostIdle', (g) => ghostFace(g, 'idle'));
+export const ghostAwareFace = () => faceTexture('ghostAware', (g) => ghostFace(g, 'aware'));
+export const ghostAttackFace = () => faceTexture('ghostAttack', (g) => ghostFace(g, 'attack'));
+export const ghostHurtFace = () => faceTexture('ghostHurt', (g) => ghostFace(g, 'hurt'));
 
 // A Rubber's faces (your beach ball sheet): cool, excited, hurt.
 const BEACH_INK = '#1c1420';

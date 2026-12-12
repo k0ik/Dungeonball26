@@ -8,7 +8,7 @@ import { CONFIG } from '../config.js';
 import { toonMaterial, outlineHullMaterial, clearOccluder, matteGradient } from './materials.js';
 import { createBreather } from './breathe.js';
 import { createBlinker } from './blink.js';
-import { calmFace, angryFace, goblinCalmFace, goblinAngryFace, bruteCalmFace, bruteAngryFace, tarantulaCalmFace, tarantulaAngryFace, beachCoolFace, beachExcitedFace, beachHurtFace, ghostCalmFace, ghostAngryFace, jekyllSleepFace, jekyllWokenFace, jekyllAttackFace, ouchFace, deadFace, faceCap, faceRoller, blinkOf } from './faces.js';
+import { calmFace, angryFace, goblinCalmFace, goblinAngryFace, bruteCalmFace, bruteAngryFace, tarantulaCalmFace, tarantulaAngryFace, beachCoolFace, beachExcitedFace, beachHurtFace, ghostIdleFace, ghostAwareFace, ghostAttackFace, ghostHurtFace, jekyllSleepFace, jekyllWokenFace, jekyllAttackFace, ouchFace, deadFace, faceCap, faceRoller, blinkOf } from './faces.js';
 
 const shadowMaterial = new THREE.MeshBasicMaterial({
   color: CONFIG.colors.shadow,
@@ -196,8 +196,8 @@ export function createEnemyView(ball) {
   // A Jekyll: asleep (snoring) until hit; woken it howls (><); attacking, its eyes glow yellow.
   // A Rubber (your beach ball sheet): cool when idle, glancing the way it looks; thrilled to see you (and to attack).
   let glance = 1;
-  const calm = ghost ? ghostCalmFace : beach ? () => beachCoolFace(glance) : goblin ? goblinCalmFace : brute ? bruteCalmFace : spider ? tarantulaCalmFace : jekyll ? () => jekyllSleepFace() : calmFace;
-  const angryLook = ghost ? ghostAngryFace : beach ? beachExcitedFace : goblin ? goblinAngryFace : brute ? bruteAngryFace : spider ? tarantulaAngryFace : jekyll ? () => (ball.jekyllAttack ? jekyllAttackFace() : jekyllWokenFace()) : angryFace;
+  const calm = ghost ? ghostIdleFace : beach ? () => beachCoolFace(glance) : goblin ? goblinCalmFace : brute ? bruteCalmFace : spider ? tarantulaCalmFace : jekyll ? () => jekyllSleepFace() : calmFace;
+  const angryLook = ghost ? () => (ball.lunging ? ghostAttackFace() : ghostAwareFace()) : beach ? beachExcitedFace : goblin ? goblinAngryFace : brute ? bruteAngryFace : spider ? tarantulaAngryFace : jekyll ? () => (ball.jekyllAttack ? jekyllAttackFace() : jekyllWokenFace()) : angryFace;
   const cap = ball.type === 'bomb' || ball.type === 'gold' || dummy ? null : faceCap(calm(), ghost ? r * CONFIG.render.ghost.faceOut : r); // (a dummy's face is painted on its sack; a ghost's sits on its sheet)
   if (ghost) cap.pivot.position.y = r;
   const face = cap?.face ?? null;
@@ -631,6 +631,7 @@ export function createEnemyView(ball) {
           showFace(calm());
         }
       }
+      if (ghost && face && angry && ouchLeft <= 0 && dying < 0) showFace(angryLook()); // startled, then wicked as it lunges
       if (jekyll && face && ouchLeft <= 0 && dying < 0) {
         zzz?.update(dt, !angry);
         if (!angry) {
@@ -781,7 +782,7 @@ export function createEnemyView(ball) {
       if (!face) return;
       ouchLeft = seconds;
       ouchFrom = from;
-      showFace(beach ? beachHurtFace() : ouchFace());
+      showFace(beach ? beachHurtFace() : ghost ? ghostHurtFace() : ouchFace());
     },
     /** Spotted you: hop once in place. */
     hop() {

@@ -933,7 +933,7 @@ export const CONFIG = {
       color: 0xf2f2f6, // the sheet (white, a touch cool)
       dome: 1.06, // the dome over its head, in ball radii (a little bigger than the ball)
       hem: 1.22, // how far out its hem flares on the floor (ball radii)
-      folds: 0.07, // how deep its folds are at the hem (a share of its radius)
+      folds: 0.09, // how deep its folds are at the hem (a share of its radius)
       foldCount: 7, // folds round it
       hemWave: 0.12, // how much the hem's edge waves up and down (ball radii)
       faceOut: 1.08, // its face sits on the sheet, this far out (ball radii)

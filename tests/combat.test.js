@@ -348,3 +348,42 @@ test('strike: damage from outside a collision (Bug Zapper, Rogue\'s Dagger) coun
   assert.ok(out.some((o) => o.type === 'kill'));
   assert.ok(!world.balls.includes(e));
 });
+
+test('Lava Golem: your hit burns you (once a shot) and leaves it whole; an enemy knocked into it splits it; its touch burns you on the enemy turn too', () => {
+  const ctx = setup([{ x: 10, z: 4.5, level: 1 }]);
+  const { world, hero, combat, list } = ctx;
+  hero.hp = 5;
+  const lava = createEnemy({ x: 6, z: 4.5, level: 1, id: 'L', type: 'lavaGolem' });
+  assert.equal(lava.hp, 4);
+  world.balls.push(lava);
+  const bump = (a, b) => {
+    world.time += 1;
+    world.events.push({ type: 'ball', a, b, speed: 5, nx: 1, nz: 0 });
+    const out = combat.resolve(world, hero);
+    world.events.length = 0;
+    return out;
+  };
+  let out = bump(hero, lava);
+  assert.ok(out.some((o) => o.type === 'hurt' && o.burn && o.target === hero));
+  assert.equal(hero.hp, 4, 'burned for 1');
+  assert.equal(lava.hp, 4, 'unharmed');
+  assert.ok(world.balls.includes(lava));
+  out = bump(hero, lava);
+  assert.equal(hero.hp, 4, 'only once a shot');
+  // A shield takes the burn instead.
+  combat.beginShot();
+  hero.shield = true;
+  out = bump(hero, lava);
+  assert.ok(out.some((o) => o.type === 'blocked') && !hero.shield && hero.hp === 4);
+  // Another enemy knocked into it: it splits, into Lava Golems.
+  lava.vx = 3;
+  out = bump(list[0], lava);
+  assert.ok(out.some((o) => o.type === 'split' && o.target === lava));
+  const pieces = world.balls.filter((b) => b.type === 'lavaGolem');
+  assert.deepEqual(pieces.map((p) => [p.stage, p.hp]), [[1, 2], [1, 2]]);
+  // The enemy turn: a piece that isn't even moving burns you on contact.
+  combat.beginEnemyTurn([list[0]]);
+  out = bump(pieces[0], hero);
+  assert.ok(out.some((o) => o.type === 'hurt' && o.target === hero));
+  assert.equal(hero.hp, 3);
+});

@@ -26,25 +26,29 @@ export function enemyMaxHp(level) {
   return E.hpPerLevel * level;
 }
 
+/** A Golem or a Lava Golem: they split in pairs (stageHp, stageRadius). */
+export const isGolem = (type) => type === 'golem' || type === 'lavaGolem';
+
 export function createEnemy({ x, z, level, id, type = null, stage = 0 }) {
   // An enemy type (CONFIG.enemy.types) changes one thing about it.
   const T = type ? CONFIG.enemy.types[type] : null;
   // Golems: a whole one unless a later `stage` is given (the pieces it splits into).
-  const radius = type === 'golem' ? T.stageRadius[stage] : type === 'gold' ? T.radiusByShotsLeft[T.shots - 1] : T?.radius;
+  const radius = isGolem(type) ? T.stageRadius[stage] : type === 'gold' ? T.radiusByShotsLeft[T.shots - 1] : T?.radius;
   const ball = createBall({ x, z, kind: 'enemy', id, radius });
-  if (type === 'golem') ball.stage = stage;
+  if (isGolem(type)) ball.stage = stage;
   ball.level = level;
   ball.type = type;
   if (T?.friction != null) ball.friction = T.friction;
   if (T?.mass != null) ball.mass = T.mass;
   // A Gold ball's "HP" is its shots left (its bar counts them down).
-  ball.maxHp = type === 'golem' ? T.stageHp[stage] : type === 'gold' ? T.shots : type === 'dummy' ? T.hits : Math.min(E.maxHp, enemyMaxHp(level) * (T?.hpScale ?? 1));
+  ball.maxHp = isGolem(type) ? T.stageHp[stage] : type === 'gold' ? T.shots : type === 'dummy' ? T.hits : Math.min(E.maxHp, enemyMaxHp(level) * (T?.hpScale ?? 1));
   ball.hp = ball.maxHp;
   ball.lastHit = -Infinity;
   return ball;
 }
 
 export function createCombat() {
+  const burnedThisShot = new Set(); // Lava Golems that have burned you this shot
   let pairsThisShot = new Set();
   // Per shot, for combo feedback: enemies damaged so far (in order) and kills.
   let damagedThisShot = new Set();
@@ -64,7 +68,7 @@ export function createCombat() {
    * its speed (as if they'd just been struck). The split itself doesn't hurt them.
    */
   function split(enemy, time, out, ev) {
-    const G = E.types.golem;
+    const G = E.types[enemy.type];
     const stage = enemy.stage + 1;
     let speed = Math.hypot(enemy.vx, enemy.vz);
     // Direction: its new motion, else away from whatever hit it.
@@ -86,7 +90,7 @@ export function createCombat() {
         z: enemy.z + dx * side * (r + 0.01),
         level: enemy.level,
         id: `${enemy.id}${'ab'[i]}`,
-        type: 'golem',
+        type: enemy.type,
         stage,
       });
       const a = side * G.spread;
@@ -114,7 +118,7 @@ export function createCombat() {
       return;
     }
     // A whole golem splits as soon as it's hit; a smaller one when it would die.
-    if (enemy.type === 'golem' && enemy.stage < E.types.golem.stageHp.length - 1 && (enemy.stage === 0 || enemy.hp - amount <= 0)) {
+    if (isGolem(enemy.type) && enemy.stage < E.types[enemy.type].stageHp.length - 1 && (enemy.stage === 0 || enemy.hp - amount <= 0)) {
       if (kind === 'hit') enemy.lastHit = time;
       if (!damagedThisShot.has(enemy)) damagedThisShot.add(enemy);
       out.push({ type: kind, target: enemy, amount: 0, event: ev, chain: 0 });
@@ -174,6 +178,7 @@ export function createCombat() {
     /** Call at each launch: the once-per-pair combo rule resets per shot. */
     beginShot() {
       pairsThisShot = new Set();
+      burnedThisShot.clear();
       damagedThisShot = new Set();
       killsThisShot = 0;
       actors = null;
@@ -314,7 +319,8 @@ export function createCombat() {
             continue;
           }
           const actor = ev.a === hero ? ev.b : ev.b === hero ? ev.a : null;
-          if (!actors.has(actor) || haveHit.has(actor) || hero.hp <= 0) continue;
+          // (A Lava Golem burns you on any touch, moving this round or not.)
+          if ((!actors.has(actor) && actor?.type !== 'lavaGolem') || haveHit.has(actor) || hero.hp <= 0) continue;
           haveHit.add(actor);
           if (hero.shield) {
             hero.shield = false;
@@ -334,6 +340,22 @@ export function createCombat() {
         if (a.hp <= 0 || b.hp <= 0) continue;
 
         const enemy = a === hero ? b : b === hero ? a : null;
+        if (enemy?.type === 'lavaGolem') {
+          // Too hot to hit: it burns you (once a shot), and your hit doesn't
+          // hurt it. Knock something else into it instead.
+          if (!burnedThisShot.has(enemy) && hero.hp > 0) {
+            burnedThisShot.add(enemy);
+            if (hero.shield) {
+              hero.shield = false;
+              out.push({ type: 'blocked', target: hero, source: enemy, event: ev });
+            } else {
+              const amount = E.types.lavaGolem.burn;
+              hero.hp = Math.max(0, hero.hp - amount);
+              out.push({ type: 'hurt', target: hero, amount, source: enemy, event: ev, burn: true });
+            }
+          }
+          continue;
+        }
         if (enemy?.kind === 'enemy') {
           if (canTakeHit(enemy, time)) {
             damage(enemy, hero.atk, time, out, ev, 'hit');

@@ -730,7 +730,7 @@ export function createGame(container, levels, startIndex = 0) {
       const key = e.type ?? 'goblin';
       const info = X[key] ?? { name: key, text: '' };
       return {
-        name: e.type === 'golem' || isTool(e) ? info.name : `${info.name} (level ${e.level})`,
+        name: e.type === 'golem' || e.type === 'lavaGolem' || isTool(e) ? info.name : `${info.name} (level ${e.level})`,
         text: info.text,
         build() {
           // A stand-in of it, full of health, standing still, with its own looks.
@@ -1958,7 +1958,7 @@ export function createGame(container, levels, startIndex = 0) {
         }
         if (o.type === 'hit' && state.phase === 'shot') {
           // Poisoned Pen: an enemy you hit yourself is poisoned (see newRound).
-          if (card('poisonedPen') && o.target.hp > 0 && !['golem', 'bomb', 'gold', 'dummy'].includes(o.target.type)) o.target.poisoned = true;
+          if (card('poisonedPen') && o.target.hp > 0 && !['golem', 'lavaGolem', 'bomb', 'gold', 'dummy'].includes(o.target.type)) o.target.poisoned = true;
           // Bug Zapper (was Wizard's Staff): lightning from the enemy you hit
           // to those near it, once this batch is handled (a golem's pieces
           // need their views first).

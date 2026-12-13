@@ -10,7 +10,7 @@ import { CONFIG } from '../config.js';
 import { toonMaterial, outlineHullMaterial, clearOccluder, matteGradient } from './materials.js';
 import { createBreather } from './breathe.js';
 import { createBlinker } from './blink.js';
-import { calmFace, angryFace, goblinCalmFace, goblinAngryFace, bruteCalmFace, bruteAngryFace, tarantulaCalmFace, tarantulaAngryFace, beachCoolFace, beachExcitedFace, beachHurtFace, ghostIdleFace, ghostAwareFace, ghostAttackFace, ghostHurtFace, golemIdleFace, golemAwareFace, golemAttackFace, golemHurtFace, jekyllSleepFace, jekyllWokenFace, jekyllAttackFace, ouchFace, deadFace, faceCap, faceRoller, blinkOf } from './faces.js';
+import { calmFace, angryFace, goblinCalmFace, goblinAngryFace, bruteCalmFace, bruteAngryFace, tarantulaCalmFace, tarantulaAngryFace, beachCoolFace, beachExcitedFace, beachHurtFace, ghostIdleFace, ghostAwareFace, ghostAttackFace, ghostHurtFace, golemIdleFace, golemAwareFace, golemAttackFace, golemHurtFace, lavaIdleFace, lavaSurprisedFace, lavaMeanFace, lavaOuchFace, jekyllSleepFace, jekyllWokenFace, jekyllAttackFace, ouchFace, deadFace, faceCap, faceRoller, blinkOf } from './faces.js';
 
 const shadowMaterial = new THREE.MeshBasicMaterial({
   color: CONFIG.colors.shadow,
@@ -231,8 +231,7 @@ function beachValve(r) {
  * the face's patch (round +z, where the face sits as the body turns with it)
  * is kept low and smooth so the face holes sit on it.
  */
-function golemRock(r, id = '') {
-  const G = CONFIG.render.golem;
+function golemRock(r, id = '', G = CONFIG.render.golem) {
   let seed = 7;
   for (const ch of String(id)) seed = (seed * 31 + ch.charCodeAt(0)) % 2147483647;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -327,16 +326,17 @@ export function createEnemyView(ball) {
   const spider = ball.type === 'tarantula';
   const ghost = ball.type === 'ghost'; // a sheet, gliding (your mockup)
   const golem = ball.type === 'golem'; // a ball of rock chunks, its face holes in the rock (your concept)
+  const lavaGolem = ball.type === 'lavaGolem'; // the same rock, dark crust over a molten core (your sheet)
   let zzz = null; // a sleeping Jekyll's floating Z's
   // A Jekyll: asleep (snoring) until hit; woken it howls (><); attacking, its eyes glow yellow.
   // A Rubber (your beach ball sheet): cool when idle, glancing the way it looks; thrilled to see you (and to attack).
   let glance = 1;
-  const calm = golem ? golemIdleFace : ghost ? ghostIdleFace : beach ? () => beachCoolFace(glance) : goblin ? goblinCalmFace : brute ? bruteCalmFace : spider ? tarantulaCalmFace : jekyll ? () => jekyllSleepFace() : calmFace;
-  const angryLook = golem ? () => (ball.lunging ? golemAttackFace() : golemAwareFace()) : ghost ? () => (ball.lunging ? ghostAttackFace() : ghostAwareFace()) : beach ? beachExcitedFace : goblin ? goblinAngryFace : brute ? bruteAngryFace : spider ? tarantulaAngryFace : jekyll ? () => (ball.jekyllAttack ? jekyllAttackFace() : jekyllWokenFace()) : angryFace;
-  const cap = ball.type === 'bomb' || ball.type === 'gold' || dummy || eye ? null : faceCap(calm(), ghost ? r * CONFIG.render.ghost.faceOut : golem ? r * CONFIG.render.golem.faceOut : r); // (a dummy's face is painted on its sack; a ghost's sits on its sheet)
+  const calm = lavaGolem ? lavaIdleFace : golem ? golemIdleFace : ghost ? ghostIdleFace : beach ? () => beachCoolFace(glance) : goblin ? goblinCalmFace : brute ? bruteCalmFace : spider ? tarantulaCalmFace : jekyll ? () => jekyllSleepFace() : calmFace;
+  const angryLook = lavaGolem ? () => (ball.lunging ? lavaMeanFace() : lavaSurprisedFace()) : golem ? () => (ball.lunging ? golemAttackFace() : golemAwareFace()) : ghost ? () => (ball.lunging ? ghostAttackFace() : ghostAwareFace()) : beach ? beachExcitedFace : goblin ? goblinAngryFace : brute ? bruteAngryFace : spider ? tarantulaAngryFace : jekyll ? () => (ball.jekyllAttack ? jekyllAttackFace() : jekyllWokenFace()) : angryFace;
+  const cap = ball.type === 'bomb' || ball.type === 'gold' || dummy || eye ? null : faceCap(calm(), ghost ? r * CONFIG.render.ghost.faceOut : golem ? r * CONFIG.render.golem.faceOut : lavaGolem ? r * CONFIG.render.lavaGolem.faceOut : r); // (a dummy's face is painted on its sack; a ghost's sits on its sheet)
   if (ghost) cap.pivot.position.y = r;
   const face = cap?.face ?? null;
-  const patterned = ball.type === 'brute' || ball.type === 'golem' || (!ball.type && !!CONFIG.render.goblin); // (a goblin's blotches too)
+  const patterned = ball.type === 'brute' || ball.type === 'golem' || lavaGolem || (!ball.type && !!CONFIG.render.goblin); // (a goblin's blotches too)
   let angry = false;
   const rollFace = cap ? faceRoller(cap.pivot, r, ball.x, ball.z, { walk: spider || ghost }) : null; // (spiders walk and ghosts glide: they turn to face the way they go, never rolling)
 
@@ -380,13 +380,19 @@ export function createEnemyView(ball) {
   // A Golem that will still split is cracked round the middle like an egg
   // about to hatch (the last, smallest pieces just die, so they're whole).
   // A Golem (your concept): a ball of rounded rock chunks, chiselled, with dark seams between them.
-  if (golem) {
-    body.geometry = golemRock(r, ball.id);
+  if (golem || lavaGolem) {
+    body.geometry = golemRock(r, ball.id, lavaGolem ? CONFIG.render.lavaGolem : CONFIG.render.golem);
     body.material = clearOccluder(toonMaterial(0xffffff, { vertexColors: true, flatShading: true }));
     // (The outline grown along smooth normals: the facets' own would split it into shards.)
     const smooth = mergeVertices(body.geometry.clone().deleteAttribute('color').deleteAttribute('normal').deleteAttribute('uv'));
     outline.geometry = grownCopy(smooth, r * 0.05);
     outline.scale.setScalar(1);
+  }
+  // A Lava Golem's molten core, glowing through the seams of its crust
+  // (unlit, so it always looks hot); a child of the body, so it rolls with it.
+  if (lavaGolem) {
+    const L = CONFIG.render.lavaGolem;
+    body.add(new THREE.Mesh(new THREE.SphereGeometry(r * L.coreRadius, 32, 20), new THREE.MeshBasicMaterial({ color: L.coreColor })));
   }
 
   // A bomb has a fuse on top (its shape cue, not just its colour). Once lit
@@ -789,7 +795,7 @@ export function createEnemyView(ball) {
           showFace(calm());
         }
       }
-      if ((ghost || golem) && face && angry && ouchLeft <= 0 && dying < 0) showFace(angryLook()); // startled, then wicked as it lunges
+      if ((ghost || golem || lavaGolem) && face && angry && ouchLeft <= 0 && dying < 0) showFace(angryLook()); // startled, then wicked as it lunges
       if (jekyll && face && ouchLeft <= 0 && dying < 0) {
         zzz?.update(dt, !angry);
         if (!angry) {
@@ -979,7 +985,7 @@ export function createEnemyView(ball) {
       if (!face) return;
       ouchLeft = seconds;
       ouchFrom = from;
-      showFace(beach ? beachHurtFace() : ghost ? ghostHurtFace() : golem ? golemHurtFace() : ouchFace());
+      showFace(beach ? beachHurtFace() : ghost ? ghostHurtFace() : golem ? golemHurtFace() : lavaGolem ? lavaOuchFace() : ouchFace());
     },
     /** Spotted you: hop once in place. */
     hop() {

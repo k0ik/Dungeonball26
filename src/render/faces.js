@@ -742,6 +742,87 @@ export const golemAwareFace = () => faceTexture('golemAware', (g) => golemFace(g
 export const golemAttackFace = () => faceTexture('golemAttack', (g) => golemFace(g, 'attack'));
 export const golemHurtFace = () => faceTexture('golemHurt', (g) => golemFace(g, 'hurt'));
 
+/**
+ * A Lava Golem's faces (your sheet): holes in the crust with molten light
+ * pouring out, yellow at the heart and orange at the rim, under heavy dark
+ * brows of crust. `mood`: 'idle', a sly, smug look (narrow slanted eyes, a
+ * wide grin); 'surprised' (round eyes, raised brows, an O mouth); 'mean',
+ * eager (brows slammed down, slanted eyes, a toothy grin); 'ouch' (eyes
+ * squeezed to slits, a gritted grimace).
+ */
+function lavaFace(g, mood) {
+  const glow = (path, cx, cy, rad) => {
+    path();
+    const grad = g.createRadialGradient(cx, cy, rad * 0.1, cx, cy, rad);
+    grad.addColorStop(0, '#fff3a0');
+    grad.addColorStop(0.45, '#ffc12e');
+    grad.addColorStop(1, '#ff5a0a');
+    g.fillStyle = grad;
+    g.fill();
+    g.strokeStyle = 'rgba(60, 14, 4, 0.9)';
+    g.lineWidth = 3;
+    g.stroke();
+  };
+  const poly = (pts) => () => {
+    g.beginPath();
+    g.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) {
+      const [x0, y0] = pts[i];
+      const [x1, y1] = pts[(i + 1) % pts.length];
+      g.quadraticCurveTo(x0, y0, (x0 + x1) / 2, (y0 + y1) / 2);
+    }
+    g.closePath();
+  };
+  const brow = (pts, w = 9) => {
+    g.strokeStyle = '#2b120b';
+    g.lineCap = 'round';
+    g.lineWidth = w;
+    g.beginPath();
+    g.moveTo(pts[0][0], pts[0][1]);
+    g.quadraticCurveTo(pts[1][0], pts[1][1], pts[2][0], pts[2][1]);
+    g.stroke();
+  };
+  if (mood === 'idle') {
+    glow(poly([[26, 50], [54, 58], [50, 66], [32, 64]]), 42, 60, 18);
+    glow(poly([[102, 50], [74, 58], [78, 66], [96, 64]]), 86, 60, 18);
+    brow([[22, 44], [40, 44], [58, 54]]);
+    brow([[106, 44], [88, 44], [70, 54]]);
+    glow(poly([[32, 80], [64, 88], [96, 78], [88, 98], [64, 106], [40, 98]]), 64, 92, 30);
+  } else if (mood === 'surprised') {
+    glow(() => { g.beginPath(); g.ellipse(42, 54, 14, 15, 0, 0, Math.PI * 2); }, 42, 54, 15);
+    glow(() => { g.beginPath(); g.ellipse(88, 54, 13, 14, 0, 0, Math.PI * 2); }, 88, 54, 14);
+    brow([[26, 34], [42, 24], [58, 32]], 7);
+    brow([[72, 32], [88, 24], [104, 34]], 7);
+    glow(() => { g.beginPath(); g.ellipse(66, 92, 10, 15, 0, 0, Math.PI * 2); }, 66, 92, 15);
+  } else if (mood === 'mean') {
+    glow(poly([[24, 46], [58, 58], [54, 68], [30, 64]]), 42, 60, 18);
+    glow(poly([[104, 46], [70, 58], [74, 68], [98, 64]]), 86, 60, 18);
+    brow([[20, 38], [42, 42], [60, 56]], 11);
+    brow([[108, 38], [86, 42], [68, 56]], 11);
+    // A toothy grin: the glow, with two dark fangs of crust hanging into it.
+    glow(poly([[28, 78], [64, 86], [100, 76], [92, 102], [64, 112], [36, 102]]), 64, 94, 32);
+    g.fillStyle = '#2b120b';
+    for (const x of [48, 80]) {
+      g.beginPath();
+      g.moveTo(x - 6, 82);
+      g.lineTo(x + 6, 82);
+      g.lineTo(x, 94);
+      g.closePath();
+      g.fill();
+    }
+  } else {
+    glow(poly([[24, 58], [42, 52], [58, 58], [42, 62]]), 42, 57, 14);
+    glow(poly([[70, 58], [86, 52], [104, 58], [86, 62]]), 86, 57, 14);
+    brow([[22, 46], [40, 40], [58, 50]], 9);
+    brow([[70, 50], [88, 40], [106, 46]], 9);
+    glow(poly([[34, 98], [48, 84], [80, 84], [94, 98], [80, 106], [48, 106]]), 64, 96, 26);
+  }
+}
+export const lavaIdleFace = () => faceTexture('lavaIdle', (g) => lavaFace(g, 'idle'));
+export const lavaSurprisedFace = () => faceTexture('lavaSurprised', (g) => lavaFace(g, 'surprised'));
+export const lavaMeanFace = () => faceTexture('lavaMean', (g) => lavaFace(g, 'mean'));
+export const lavaOuchFace = () => faceTexture('lavaOuch', (g) => lavaFace(g, 'ouch'));
+
 // A Rubber's faces (your beach ball sheet): cool, excited, hurt.
 const BEACH_INK = '#1c1420';
 const BEACH_BLUSH = '#f27aa0';

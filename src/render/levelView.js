@@ -12,7 +12,7 @@ import { outlineLineMaterial, markOccluder, seeThrough } from './materials.js';
 import { litByPools } from './lighting.js';
 import { stoneSurface, cornerShade, setCornerShade, setSurfaceTheme, lavaTexture } from './textures.js';
 import { themeOf } from './themes.js';
-import { markGlow } from './bloom.js';
+import { markGlow, GLOW_LAYER } from './bloom.js';
 
 // The colours of the level being built: its theme's (themes.js), set by buildLevelView.
 let C = themeOf('dungeon').colors;
@@ -131,13 +131,14 @@ const holeMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, side: THR
 // laid by world position, wobbled by slow waves that drift, and pulsing a
 // little brighter and dimmer (tickLevelView keeps its time).
 const lavaUniforms = { uLava: { value: null }, uTime: { value: 0 }, uGlow: { value: 1 } };
-let lavaMaterial = null;
-function getLavaMaterial() {
-  if (lavaMaterial) return lavaMaterial;
+const lavaMaterials = {};
+function getLavaMaterial(glowOnly = false) {
+  if (lavaMaterials[glowOnly]) return lavaMaterials[glowOnly];
   lavaUniforms.uLava.value = lavaTexture();
   lavaUniforms.uGlow.value = CONFIG.render.bloom.lavaGlow;
-  lavaMaterial = new THREE.ShaderMaterial({
+  const lavaMaterial = new THREE.ShaderMaterial({
     uniforms: lavaUniforms,
+    defines: glowOnly ? { GLOW_ONLY: 1 } : {},
     vertexShader: `varying vec2 vXZ;
 void main() {
   vXZ = position.xz;
@@ -148,9 +149,9 @@ uniform float uTime;
 uniform float uGlow;
 varying vec2 vXZ;
 void main() {
-  vec2 uv = vXZ / 2.0;
+  vec2 uv = vXZ / 3.4; // (the texture spans 3.4 tiles: plates about a tile and a quarter across)
   // Slow drifting waves bend the plates and seams, so it churns.
-  uv += 0.035 * vec2(sin(uv.y * 5.0 + uTime * 0.7), cos(uv.x * 4.0 - uTime * 0.55));
+  uv += 0.008 * vec2(sin(uv.y * 5.0 + uTime * 0.7), cos(uv.x * 4.0 - uTime * 0.55)); // (gently: the plates are rigid)
   uv += vec2(uTime * 0.012, uTime * 0.008);
   vec3 col = texture2D(uLava, uv).rgb;
   // A gentle pulse, out of step across the pool.
@@ -158,11 +159,14 @@ void main() {
   // The molten seams shine past white (the crust doesn't), so they bloom.
   float hot = smoothstep(0.35, 0.8, dot(col, vec3(0.3, 0.59, 0.11)));
   col *= 1.0 + (uGlow - 1.0) * hot;
+  #ifdef GLOW_ONLY
+  col *= hot;
+  #endif
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
 }`,
   });
-  return lavaMaterial;
+  return (lavaMaterials[glowOnly] = lavaMaterial);
 }
 function addHoles(group, level) {
   const R = CONFIG.render;
@@ -238,7 +242,14 @@ function addHoles(group, level) {
   if (lava.length) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(lava, 3));
-    group.add(markGlow(new THREE.Mesh(geo, getLavaMaterial()))); // (it glows: the bloom)
+    const pool = new THREE.Mesh(geo, getLavaMaterial());
+    pool.userData.noOcclude = true; // (its glow copy lies exactly on it)
+    group.add(pool);
+    // Only its molten seams glow (the bloom): a copy drawn only in the glow
+    // pass, the crust black. (The whole pool glowing washed the board orange.)
+    const glow = new THREE.Mesh(geo, getLavaMaterial(true));
+    glow.layers.set(GLOW_LAYER);
+    group.add(glow);
   }
 }
 

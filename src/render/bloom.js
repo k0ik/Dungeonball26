@@ -71,7 +71,7 @@ export function createBloom(renderer, scene) {
     setOccluders(group) {
       occluders = [];
       group?.traverse((o) => {
-        if (!o.isMesh || o.layers.isEnabled(GLOW_LAYER)) return;
+        if (!o.isMesh || o.layers.isEnabled(GLOW_LAYER) || o.userData.noOcclude) return;
         o.layers.enable(GLOW_LAYER);
         occluders.push({ mesh: o, material: o.material });
       });

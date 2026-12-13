@@ -251,9 +251,8 @@ export const CONFIG = {
       },
       lavaGolem: {
         // The Lava Golem (your design): too hot to hit. Your ball touching it
-        // costs you `burn` HP, on your turn or theirs, and your hit doesn't
-        // hurt it; anything else knocked into it (or a blast) does, and it
-        // splits in pairs like the Golem.
+        // costs you `burn` HP, on your turn or theirs; your hit still lands,
+        // and it splits in pairs like the Golem.
         stageHp: [4, 2, 1],
         stageRadius: [0.45, 0.34, 0.26], // tiles
         spread: 0.45,
@@ -444,7 +443,7 @@ export const CONFIG = {
     golem: { name: 'Golem', text: 'Made of stone. Hit it and it splits in two, and the halves split again, until the smallest pieces crumble.' },
     bomb: { name: 'Bomb', text: 'Not an enemy, just a bomb. The first hit lights its fuse; it blows up where it comes to rest, hurting every ball nearby and setting off red barrels.' },
     jekyll: { name: 'Jekyll', text: 'Dozes peacefully until something hits it. Then it wakes in a rage and attacks whatever ball is nearest, friend or foe, which can wake other Jekylls in turn.' },
-    lavaGolem: { name: 'Lava Golem', text: 'Too hot to hit! So hit them with someone else. Touching one costs you 1 health, even on your turn, and your hit does it no harm. Knock another enemy into it, or blast it: it splits in pairs like the Golem.' },
+    lavaGolem: { name: 'Lava Golem', text: 'Too hot to hit! So hit them with someone else. Touching one costs you 1 health, even on your turn: your hit still splits it, in pairs like the Golem, but burns you for it. Knock another enemy into it, or blast it, and it costs you nothing.' },
     eye: { name: 'All-Seeing Eye', text: 'It always knows where you are, even through walls, and every turn it rolls a little closer. When it can see you plainly, its iris burns red and it comes straight at you.' },
     tarantula: { name: 'Tarantula', text: 'A hairy spider. It walks rather than rolls, and its legs grip the floor: hit it and it skids only a short way, so it is hard to knock into anything. It scuttles at you fast and stops dead.' },
     dummy: { name: 'Training Dummy', text: 'A watermelon in a burlap sack. It never moves on its own and never fights back: knock it about, or knock things into it. Two hits and it bursts.' },

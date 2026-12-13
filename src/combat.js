@@ -341,8 +341,8 @@ export function createCombat() {
 
         const enemy = a === hero ? b : b === hero ? a : null;
         if (enemy?.type === 'lavaGolem') {
-          // Too hot to hit: it burns you (once a shot), and your hit doesn't
-          // hurt it. Knock something else into it instead.
+          // Too hot to hit: it burns you (once a shot), though your hit still
+          // lands (it splits as usual).
           if (!burnedThisShot.has(enemy) && hero.hp > 0) {
             burnedThisShot.add(enemy);
             if (hero.shield) {
@@ -354,7 +354,6 @@ export function createCombat() {
               out.push({ type: 'hurt', target: hero, amount, source: enemy, event: ev, burn: true });
             }
           }
-          continue;
         }
         if (enemy?.kind === 'enemy') {
           if (canTakeHit(enemy, time)) {

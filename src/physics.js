@@ -283,8 +283,26 @@ export function staticContact(b, s, r = b.radius) {
   return { nx: dx / d, nz: dz / d, depth: reach - d };
 }
 
+/**
+ * A ball whose centre has got inside a box (squeezed in against a wall, say):
+ * the way out, by the nearest side whose far edge is clear of walls. (Pushed
+ * out the same way every time, +x, it could be shoved back in by the wall
+ * there each step, stuck in the chest for good.)
+ */
+function boxEscape(level, b, s) {
+  const r = b.radius;
+  const sides = [
+    { nx: -1, nz: 0, depth: b.x - (s.x - s.halfX) + r },
+    { nx: 1, nz: 0, depth: s.x + s.halfX - b.x + r },
+    { nx: 0, nz: -1, depth: b.z - (s.z - s.halfZ) + r },
+    { nx: 0, nz: 1, depth: s.z + s.halfZ - b.z + r },
+  ].sort((p, q) => p.depth - q.depth);
+  return sides.find((o) => !overlapsSolid(level, b.x + o.nx * o.depth, b.z + o.nz * o.depth, r - 1e-3)) ?? sides[0];
+}
+
 function resolveStatic(world, b, s) {
-  const c = staticContact(b, s);
+  const inside = s.shape === 'box' && Math.abs(b.x - s.x) <= s.halfX && Math.abs(b.z - s.z) <= s.halfZ;
+  const c = inside ? boxEscape(world.level, b, s) : staticContact(b, s);
   if (!c) return;
   b.x += c.nx * c.depth;
   b.z += c.nz * c.depth;

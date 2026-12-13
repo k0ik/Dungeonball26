@@ -467,3 +467,25 @@ test('a ball set down on an arrow is left alone; one that stops on it is pushed 
   run(w2, 4);
   assert.ok(isAtRest(w2), 'it settles in the end (no endless kicks against the wall)');
 });
+
+test('a ball squeezed inside a chest against a wall gets out on the open side, not stuck', async () => {
+  const { createStaticBox, staticContact } = await import('../src/physics.js');
+  // A chest in a rounded top-right corner: the wall is right beside it.
+  const level = parseLevel(`5######
+#X...C#
+#.....#
+#.....#
+#..S..#
+#######`);
+  const O = CONFIG.objects;
+  for (const [dx, dz] of [[0.25, 0], [0.2, -0.1]]) {
+    const world = createWorld(level);
+    world.statics.push(createStaticBox({ x: 5.5, z: 1.5, halfX: O.chestHalfX, halfZ: O.chestHalfZ, kind: 'chest', id: 'c' }));
+    const b = createBall({ x: 5.5 + dx, z: 1.5 + dz });
+    world.balls.push(b);
+    run(world, 5);
+    const c = staticContact(b, world.statics[0]);
+    assert.ok(!c || c.depth < 0.02, `still in the chest at ${b.x.toFixed(2)}, ${b.z.toFixed(2)}`);
+    assert.ok(!overlapsSolid(level, b.x, b.z, b.radius - 0.02), 'and not in the wall');
+  }
+});

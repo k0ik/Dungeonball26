@@ -393,6 +393,7 @@ export function createGame(container, levels, startIndex = 0) {
     daggers.length = 0; // any still in flight go with the old level
     deaths.length = 0;
     level = parseLevel(def.text, def.name);
+    state.levelText = def.text; // (for a preview-mismatch report)
     if (levelView) scene.remove(levelView);
     levelView = buildLevelView(level);
     bloom.setOccluders(levelView); // (its walls block the glow behind them)
@@ -677,6 +678,82 @@ export function createGame(container, levels, startIndex = 0) {
     pointAt(groundPlane, aimPx.x, aimPx.y, state.pointer, aimCamera);
   }
 
+  // --- Catching the aim preview out (your reports of it lying) -------------
+  // At each shot, everything the shot depends on is snapshotted; when the
+  // shot comes to rest its real path (where it touched things, and where it
+  // stopped) is checked against the preview's. If they part by more than
+  // aim.mismatchTolerance, the report is kept (window.game.lastShotReport)
+  // and a small button offers to copy it, to paste to Claude, who can replay
+  // the exact situation.
+  function shotReport(shot, preview) {
+    if (!preview) return null;
+    const n = (v) => (typeof v === 'number' ? Math.round(v * 1e5) / 1e5 : v);
+    const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] != null).map((k) => [k, n(o[k])]));
+    const ballKeys = ['id', 'kind', 'type', 'x', 'z', 'vx', 'vz', 'radius', 'hp', 'maxHp', 'level', 'stage', 'fuse', 'phased', 'solidifying', 'friction', 'mass', 'lastHit', 'boostKey', 'boostRested', 'movingFor', 'enraged', 'poisoned'];
+    return {
+      v: 1,
+      level: level.name,
+      text: state.levelText,
+      doors: (level.doors ?? []).map((d) => pick(d, ['col', 'row', 'color', 'open'])),
+      time: n(world.time),
+      move: state.move ?? 0,
+      cards: [...state.cards],
+      keys: [...(state.keys ?? [])],
+      hero: pick(hero, ['x', 'z', 'radius', 'friction', 'atk', 'hp', 'maxHp', 'shield', 'sword', 'blastproof', 'potionScale', 'mass', 'boostKey', 'movingFor']),
+      shot: { dirX: n(shot.dirX), dirZ: n(shot.dirZ), speed: n(shot.speed) },
+      balls: world.balls.filter((b) => b !== hero).map((b) => pick(b, ballKeys)),
+      statics: world.statics.map((s) => Object.fromEntries(Object.entries(s).filter(([, v]) => typeof v !== 'object' || v === null).map(([k, v]) => [k, n(v)]))),
+      items: world.items.map((it) => pick(it, ['kind', 'color', 'x', 'z', 'value', 'fly', 'hot'])),
+      ice: [...ice.entries()].map(([k, p]) => [k, pick(p, ['kind', 'move', 'laid'])]),
+      preview: { end: preview.end.kind, points: preview.points.map((p) => [n(p.x), n(p.z)]) },
+    };
+  }
+  function checkShotPath() {
+    const r = state.shotCheck;
+    state.shotCheck = null;
+    if (!r || r.preview.end === 'exit' || !state.contacts) return;
+    const real = [...state.contacts.map((c) => [c.x, c.z]), [hero.x, hero.z]];
+    const pts = r.preview.points;
+    const tol = CONFIG.aim.mismatchTolerance;
+    let off = null;
+    const m = Math.min(pts.length, real.length);
+    for (let k = 1; k < m && !off; k++) if (Math.hypot(pts[k][0] - real[k][0], pts[k][1] - real[k][1]) > tol) off = k;
+    // (The preview shows the whole path when it ends in a stop, and only as far
+    // as a second bounce or a ball otherwise: the real path must be at least as long.)
+    if (!off && (r.preview.end === 'stop' ? real.length !== pts.length : real.length < pts.length)) off = m;
+    if (!off) return;
+    r.real = real.map(([x, z]) => [Math.round(x * 1e5) / 1e5, Math.round(z * 1e5) / 1e5]);
+    r.offAt = off;
+    api.lastShotReport = r;
+    console.warn('Dungeonball: the shot left its preview at point', off, r);
+    offerReport(JSON.stringify(r));
+  }
+  let reportBox = null;
+  function offerReport(json) {
+    reportBox?.remove();
+    const box = document.createElement('button');
+    box.className = 'shot-report';
+    box.textContent = 'The aim preview was off. Tap to copy a report for Claude';
+    box.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(json);
+        box.textContent = 'Copied: paste it to Claude';
+      } catch {
+        // No clipboard here: show it to select by hand.
+        const t = document.createElement('textarea');
+        t.className = 'shot-report-text';
+        t.value = json;
+        document.body.appendChild(t);
+        t.select();
+        box.textContent = 'Select all and copy the text below';
+      }
+      setTimeout(() => box.remove(), 4000);
+    };
+    container.appendChild(box);
+    reportBox = box;
+    setTimeout(() => box.isConnected && box.remove(), 30000);
+  }
+
   /** The shot the current drag sets up: aimed on the ground, powered by the drag's length on screen. */
   /** The old resting view's width (your ball filling restFill of it): the scale drag power is measured at. */
   const restWidth = () => CONFIG.ball.diameter / CONFIG.camera.restFill;
@@ -830,6 +907,7 @@ export function createGame(container, levels, startIndex = 0) {
     }
     if (shot.cancel || shot.speed <= CONFIG.physics.stopThreshold) return;
     state.shotFrom = { x: hero.x, z: hero.z }; // a knockout before your next shot puts you back here
+    state.shotCheck = shotReport(shot, state.shownPreview); // to catch the preview being wrong
     hero.vx = shot.dirX * shot.speed;
     hero.vz = shot.dirZ * shot.speed;
     state.phase = 'shot';
@@ -2633,6 +2711,7 @@ export function createGame(container, levels, startIndex = 0) {
         // carries on (their blast counts toward it) until everything settles.
         if (isAtRest(world) && (bombsPending() || daggers.length || deaths.length)) break; // and daggers land, and the dying finish
         if (isAtRest(world)) {
+          checkShotPath();
           endMoveForGold();
           // A sword breaks as the shot in which it hit an enemy comes to rest.
           if (endSwordShot(hero)) {

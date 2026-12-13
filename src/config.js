@@ -59,6 +59,7 @@ export const CONFIG = {
     // edgePushMinPx) keeps lengthening it toward full power, at up to
     // edgePushRate screen widths a second, so a ball by the edge of the
     // screen can still be pulled back hard on a touch screen.
+    mismatchTolerance: 0.05, // tiles: a real shot this far off its preview is reported (game.js checkShotPath)
     edgePushZone: 0.12,
     edgePushMinPx: 28,
     edgePushRate: 0.6,

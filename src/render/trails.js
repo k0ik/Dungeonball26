@@ -26,7 +26,7 @@ export function createTrails(scene) {
     }
     geo.setIndex(index);
     geo.setDrawRange(0, 0);
-    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
     mesh.frustumCulled = false;
     mesh.renderOrder = 1;
     scene.add(mesh);

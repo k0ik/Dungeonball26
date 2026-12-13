@@ -1,270 +1,178 @@
-// The lava's surface pattern (design doc: Lava pit), after your reference:
-// irregular, rounded islands of dark crust floating in saturated molten
-// lava. Pure, with no browser dependency, so it can also be rendered to an
-// image outside the game (a preview) and unit tested.
+// The lava's surface (design doc: Lava pit), your pick from the contact sheet
+// of noise experiments (number 10): derivative-damped fBm, "eroded" noise.
+// Each octave of Perlin noise is damped where the octaves before it are
+// steep, which gives smooth, lobed, organic shapes: cooling crust in
+// irregular regions with liquid lava between, no facets, no outlines.
 //
-// How: a periodic Voronoi diagram of jittered seeds, computed in a domain
-// warped by periodic noise (so cell borders curve and wander), with each
-// cell's distance-to-edge softened at the corners (a soft minimum) and then
-// eroded by its own amount plus noise, so the cells shrink into separate,
-// rounded islands. A global erosion offset is searched for so that a set
-// share of the surface (moltenShare) is liquid. Crust is shaded with low-poly
-// facets (a finer Voronoi, each facet tilted its own way) and a soft bevel
-// toward its rim; lava runs from deep orange-red at the crust's edge to
-// yellow in the middle of wide channels.
+// The field runs through a colour ramp: charcoal and dark reddish brown
+// crust (mottled), deep red at its edge, then saturated orange, golden
+// yellow only deep in the widest lava. The threshold is set from the
+// field's own distribution so that `molten` of the surface is liquid.
 //
-// Everything is periodic in both directions, so the image tiles seamlessly
-// and the game can lay it by world position across any number of tiles.
+// It's periodic (it tiles seamlessly) and covers `span` texture periods of
+// the original experiment, so it repeats only every few lava pools. Pure,
+// with no browser dependency, so it can be rendered outside the game too.
 
 const DEFAULTS = {
-  size: 512, // px
-  cells: 3, // crust cells per side (3 × 3 = 9 per tile of the texture)
-  warp: 0.05, // domain warp strength (share of the texture)
-  warpFreq: 3, // its noise frequency (whole periods per texture)
-  round: 0.018, // corner rounding (soft minimum), share of the texture
-  erodeMin: 0, // each cell's own erosion, share of the texture
-  erodeMax: 0.07,
-  edgeNoise: 0.014, // noise wobbling the crust's outline
-  moltenShare: 0.3, // share of the surface that's liquid
-  facets: 7, // facet cells per side
-  bevel: 0.034, // the crust's bevelled side, share of the texture
-  seed: 7,
+  size: 1024, // px
+  span: 4, // the experiment's tile, repeated this many times across (with fresh noise, not copies)
+  freq: 5, // base noise periods per experiment tile (the feature scale)
+  octaves: 6,
+  damping: 1.5, // how strongly steep earlier octaves damp later ones
+  molten: 0.3, // share of the surface that's liquid
+  edge: 0.02, // the crust's edge softness (share of the field's spread)
+  lavaDepth: 0.2, // how quickly liquid heats from the edge to its middle (same units)
+  seed: 1234,
+  detailSeed: 987,
 };
 
-function rng(seed) {
-  let s = seed % 2147483647 || 1;
-  return () => (s = (s * 16807) % 2147483647) / 2147483647;
-}
-
-/** Periodic value noise (period `period` lattice cells over the unit square), smooth, -1..1. */
-function makeNoise(period, seed) {
-  const rand = rng(seed);
-  const grid = Array.from({ length: period * period }, () => rand() * 2 - 1);
-  const at = (i, j) => grid[(((j % period) + period) % period) * period + (((i % period) + period) % period)];
-  const fade = (t) => t * t * (3 - 2 * t);
-  return (x, y) => {
-    const fx = x * period;
-    const fy = y * period;
-    const i = Math.floor(fx);
-    const j = Math.floor(fy);
-    const u = fade(fx - i);
-    const v = fade(fy - j);
-    const a = at(i, j) + (at(i + 1, j) - at(i, j)) * u;
-    const b = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * u;
-    return a + (b - a) * v;
+function makePerlin(seed) {
+  let s = seed;
+  const rand = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const perm = Array.from({ length: 256 }, (_, i) => i);
+  for (let i = 255; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [perm[i], perm[j]] = [perm[j], perm[i]];
+  }
+  const gx = new Float64Array(256);
+  const gy = new Float64Array(256);
+  for (let i = 0; i < 256; i++) {
+    const a = rand() * Math.PI * 2;
+    gx[i] = Math.cos(a);
+    gy[i] = Math.sin(a);
+  }
+  const out = { v: 0, dx: 0, dy: 0 };
+  /**
+   * Periodic Perlin noise at (x, y) in lattice units, repeating every
+   * `period`; sets out.v (about -1..1) and its gradient out.dx, out.dy.
+   */
+  return (x, y, period) => {
+    const xi = Math.floor(x);
+    const yi = Math.floor(y);
+    const fx = x - xi;
+    const fy = y - yi;
+    const h = (i, j) => perm[(perm[(((i % period) + period) % period) & 255] + (((j % period) + period) % period)) & 255];
+    const a = h(xi, yi);
+    const b = h(xi + 1, yi);
+    const c = h(xi, yi + 1);
+    const d = h(xi + 1, yi + 1);
+    const va = gx[a] * fx + gy[a] * fy;
+    const vb = gx[b] * (fx - 1) + gy[b] * fy;
+    const vc = gx[c] * fx + gy[c] * (fy - 1);
+    const vd = gx[d] * (fx - 1) + gy[d] * (fy - 1);
+    const u = fx * fx * fx * (fx * (fx * 6 - 15) + 10);
+    const v = fy * fy * fy * (fy * (fy * 6 - 15) + 10);
+    const du = 30 * fx * fx * (fx * (fx - 2) + 1);
+    const dv = 30 * fy * fy * (fy * (fy - 2) + 1);
+    const k = va - vb - vc + vd;
+    out.v = 1.4 * (va + u * (vb - va) + v * (vc - va) + u * v * k);
+    out.dx = 1.4 * (gx[a] + u * (gx[b] - gx[a]) + v * (gx[c] - gx[a]) + u * v * (gx[a] - gx[b] - gx[c] + gx[d]) + du * (vb - va + v * k));
+    out.dy = 1.4 * (gy[a] + u * (gy[b] - gy[a]) + v * (gy[c] - gy[a]) + u * v * (gy[a] - gy[b] - gy[c] + gy[d]) + dv * (vc - va + u * k));
+    return out;
   };
 }
-/** Fractal periodic noise: octaves at period, 2·period, 4·period. */
-function makeFbm(period, seed) {
-  const o = [makeNoise(period, seed), makeNoise(period * 2, seed + 11), makeNoise(period * 4, seed + 23)];
-  return (x, y) => o[0](x, y) * 0.57 + o[1](x, y) * 0.29 + o[2](x, y) * 0.14;
-}
 
-/** Jittered seeds on an n × n grid over the unit square, with per-seed values. */
-function jittered(n, rand, jitter = 0.8) {
-  const seeds = [];
-  for (let j = 0; j < n; j++) {
-    for (let i = 0; i < n; i++) {
-      seeds.push({ x: (i + 0.5 + (rand() - 0.5) * jitter) / n, y: (j + 0.5 + (rand() - 0.5) * jitter) / n, a: rand(), b: rand(), c: rand() });
-    }
+/** Plain fBm (value only) of a Perlin `noise`, at (u, v) in 0..1, base `freq` periods. */
+function fbm(noise, u, v, freq, octaves) {
+  let sum = 0;
+  let amp = 1;
+  let norm = 0;
+  let f = freq;
+  for (let i = 0; i < octaves; i++) {
+    sum += amp * noise(u * f, v * f, f).v;
+    norm += amp;
+    amp *= 0.5;
+    f *= 2;
   }
-  return seeds;
+  return sum / norm;
 }
 
-/** The seeds near (x, y) on a periodic n-grid, as images (positions shifted by whole periods to sit near it). */
-function nearby(seeds, n, x, y, reach = 2) {
-  const ci = Math.floor(x * n);
-  const cj = Math.floor(y * n);
-  const out = [];
-  for (let dj = -reach; dj <= reach; dj++) {
-    for (let di = -reach; di <= reach; di++) {
-      const i = ci + di;
-      const j = cj + dj;
-      const wi = ((i % n) + n) % n;
-      const wj = ((j % n) + n) % n;
-      const s = seeds[wj * n + wi];
-      out.push({ s, x: s.x + (i - wi) / n, y: s.y + (j - wj) / n });
-    }
-  }
-  return out;
-}
+// The colour ramp: heat 0 (cold crust) .. 1 (hottest lava).
+const RAMP = [
+  [0.0, [26, 20, 19]], // charcoal
+  [0.22, [62, 28, 22]], // dark reddish brown
+  [0.4, [96, 30, 20]],
+  [0.52, [140, 24, 12]], // deep red
+  [0.7, [255, 106, 0]], // saturated orange
+  [0.88, [255, 170, 30]],
+  [1.0, [255, 205, 70]], // golden yellow
+];
+const clamp = (x) => Math.min(1, Math.max(0, x));
 
-/**
- * The pattern as RGBA bytes (size × size × 4), plus `molten`, the share of
- * pixels that came out liquid.
- */
+/** The lava as RGBA bytes (size × size × 4), tiling seamlessly; `molten` is the liquid share it came out at. */
 export function lavaPixels(options = {}) {
   const O = { ...DEFAULTS, ...options };
   const N = O.size;
-  const rand = rng(O.seed);
-  const cells = jittered(O.cells, rand, 1);
-  for (const c of cells) c.erode = O.erodeMin + c.a * (O.erodeMax - O.erodeMin);
-  const facets = jittered(O.facets, rand, 0.9);
-  // Each facet tilts its own way (a low-poly face): a small random normal.
-  for (const f of facets) {
-    const ang = f.a * Math.PI * 2;
-    const tilt = 0.12 + f.b * 0.28;
-    f.nx = Math.cos(ang) * tilt;
-    f.ny = Math.sin(ang) * tilt;
-  }
-  const warpX = makeFbm(O.warpFreq, O.seed + 101);
-  const warpY = makeFbm(O.warpFreq, O.seed + 202);
-  const wobble = makeFbm(O.warpFreq * 3, O.seed + 303);
-  const streak = makeFbm(O.warpFreq * 4, O.seed + 404);
-
-  // Pass 1: each pixel's crust field (positive inside crust before the global
-  // offset), its cell, the edge direction and its facet.
-  const field = new Float32Array(N * N);
-  const cellOf = new Array(N * N);
-  const dirX = new Float32Array(N * N);
-  const dirY = new Float32Array(N * N);
-  const facetOf = new Array(N * N);
+  const noise = makePerlin(O.seed);
+  const detail = makePerlin(O.detailSeed);
+  const base = O.freq * O.span; // periods across the whole texture
+  // The field: derivative-damped fBm (high = crust).
+  const F = new Float32Array(N * N);
   for (let py = 0; py < N; py++) {
     for (let px = 0; px < N; px++) {
       const u = (px + 0.5) / N;
       const v = (py + 0.5) / N;
-      // The warped point (the warp is periodic, so this stays seamless).
-      const x = u + O.warp * warpX(u, v);
-      const y = v + O.warp * warpY(u, v);
-      const near = nearby(cells, O.cells, ((x % 1) + 1) % 1, ((y % 1) + 1) % 1);
-      // Shift the candidates by the whole periods the warp moved us.
-      const sx = x - (((x % 1) + 1) % 1);
-      const sy = y - (((y % 1) + 1) % 1);
-      let best = null;
-      let bd = Infinity;
-      for (const c of near) {
-        const d = Math.hypot(x - (c.x + sx), y - (c.y + sy));
-        if (d < bd) {
-          bd = d;
-          best = c;
-        }
+      let sum = 0;
+      let amp = 1;
+      let f = base;
+      let dx = 0;
+      let dy = 0;
+      for (let i = 0; i < O.octaves; i++) {
+        const n = noise(u * f, v * f, f);
+        dx += n.dx * amp;
+        dy += n.dy * amp;
+        sum += (amp * n.v) / (1 + (dx * dx + dy * dy) * O.damping);
+        amp *= 0.5;
+        f *= 2;
       }
-      // Distance to the cell's edge: a soft minimum of the bisectors.
-      const qx = x - (best.x + sx);
-      const qy = y - (best.y + sy);
-      let soft = 0;
-      let hard = Infinity;
-      let ex = 0;
-      let ey = 0;
-      for (const c of near) {
-        if (c === best) continue;
-        const ax = c.x - best.x;
-        const ay = c.y - best.y;
-        const al = Math.hypot(ax, ay);
-        const e = al / 2 - (qx * ax + qy * ay) / al;
-        soft += Math.exp(-e / O.round);
-        if (e < hard) {
-          hard = e;
-          ex = ax / al;
-          ey = ay / al;
-        }
-      }
-      const edge = Math.min(hard, -O.round * Math.log(soft));
-      const k = py * N + px;
-      field[k] = edge - best.s.erode - O.edgeNoise * wobble(u, v);
-      cellOf[k] = best.s;
-      dirX[k] = ex;
-      dirY[k] = ey;
-      // Its facet (unwarped, so facets are straight-edged, low-poly).
-      const fn = nearby(facets, O.facets, u, v, 1);
-      let fb = null;
-      let fd = Infinity;
-      for (const f of fn) {
-        const d = Math.hypot(u - f.x, v - f.y);
-        if (d < fd) {
-          fd = d;
-          fb = f.s;
-        }
-      }
-      facetOf[k] = fb;
+      F[py * N + px] = sum;
     }
   }
-  // The global erosion that leaves moltenShare of the surface liquid.
-  const sorted = Float32Array.from(field).sort();
-  const offset = sorted[Math.floor(O.moltenShare * (N * N - 1))];
+  const sorted = Float32Array.from(F).sort();
+  const q = (t) => sorted[Math.floor(t * (sorted.length - 1))];
+  const thr = q(O.molten);
+  const spread = q(0.9) - q(0.1) || 1;
+  const edge = O.edge * spread;
+  const lavaDepth = O.lavaDepth * spread;
 
-  // Pass 2: colour.
   const out = new Uint8ClampedArray(N * N * 4);
   let molten = 0;
-  const L = { x: -0.62, y: -0.62, z: 0.48 }; // light from the upper left, above
   for (let k = 0; k < N * N; k++) {
-    const px = k % N;
-    const py = (k / N) | 0;
-    const u = (px + 0.5) / N;
-    const v = (py + 0.5) / N;
-    const m = field[k] - offset; // >0 crust, <0 lava (share of the texture)
-    let r;
-    let g;
-    let b;
-    if (m < 0) {
-      molten++;
-      // Lava: deep orange-red at the crust's edge, orange, then yellow in
-      // the middle of wide channels; faint streaks of flow.
-      const depth = Math.min(1, -m / 0.1);
-      const s = 0.5 + 0.5 * streak(u, v);
-      const t = Math.min(1, depth * (0.75 + 0.5 * s));
-      // red-orange (#d8380a) -> orange (#ff7a12) -> yellow (#ffc93a) -> pale yellow (#ffe680)
-      const stops = [
-        [0, 216, 56, 10],
-        [0.3, 255, 122, 18],
-        [0.7, 255, 201, 58],
-        [1, 255, 230, 128],
-      ];
-      let a = stops[0];
-      let c = stops[stops.length - 1];
-      for (let i = 0; i < stops.length - 1; i++) {
-        if (t >= stops[i][0] && t <= stops[i + 1][0]) {
-          a = stops[i];
-          c = stops[i + 1];
-          break;
-        }
-      }
-      const f = (t - a[0]) / (c[0] - a[0] || 1);
-      r = a[1] + (c[1] - a[1]) * f;
-      g = a[2] + (c[2] - a[2]) * f;
-      b = a[3] + (c[3] - a[3]) * f;
+    const u = ((k % N) + 0.5) / N;
+    const v = (Math.floor(k / N) + 0.5) / N;
+    const d = F[k] - thr; // >0 crust
+    const hf = fbm(detail, u, v, 24 * O.span, 3) * 0.5 + 0.5; // fine surface texture
+    let h;
+    if (d > edge) {
+      // Crust: patches of charcoal and brown, warming toward its edge.
+      const mott = fbm(detail, u + 0.31, v + 0.17, 10 * O.span, 3) * 0.5 + 0.5;
+      const warm = clamp(1 - (d - edge) / (spread * 0.25));
+      h = clamp(0.02 + 0.2 * mott + 0.1 * hf + 0.16 * warm * warm);
+    } else if (d > -edge) {
+      // Its edge: deep red.
+      h = 0.42 + 0.22 * ((edge - d) / (2 * edge)) + 0.08 * (hf - 0.5);
     } else {
-      // Crust: dark reddish brown, a tone per island; low-poly facets lit
-      // from the upper left; a soft bevel down to the rim (the slope faces
-      // out toward the lava, lit or shaded by which way it faces); and a
-      // faint warm glow on the rim from the lava below.
-      const cell = cellOf[k];
-      const tone = 0.85 + cell.b * 0.3;
-      const fct = facetOf[k];
-      const bev = Math.max(0, 1 - m / O.bevel); // 1 at the rim, 0 inland
-      // The bevel's slope faces out, away from the island (toward the edge it's near).
-      // The outward direction: down the crust field's slope (periodic neighbours).
-      const xl = py * N + ((px + N - 1) % N);
-      const xr = py * N + ((px + 1) % N);
-      const yu = ((py + N - 1) % N) * N + px;
-      const yd = ((py + 1) % N) * N + px;
-      let ox = field[xl] - field[xr];
-      let oy = field[yu] - field[yd];
-      const ol = Math.hypot(ox, oy) || 1;
-      ox /= ol;
-      oy /= ol;
-      // A slab: a flat top, faintly faceted; round its edge a bevelled side,
-      // bright where it faces the light (upper left), dark and thick where
-      // it faces away (lower right).
-      const facetLit = (fct.nx * L.x + fct.ny * L.y) / 0.4; // -1..1 roughly
-      const top = 1 + 0.16 * facetLit;
-      const facing = (ox * L.x + oy * L.y) / Math.hypot(L.x, L.y); // -1 away .. 1 toward the light
-      const side = facing > 0 ? 1 + 0.5 * facing : 1 + 0.62 * facing;
-      const sb = bev * bev * (3 - 2 * bev); // smooth: 0 on top, 1 at the rim
-      const shade = top * (1 - sb) + side * 0.82 * sb;
-      r = 96 * tone * shade;
-      g = 38 * tone * shade;
-      b = 30 * tone * shade;
-      const rim = Math.max(0, 1 - m / 0.006);
-      r += (230 - r) * 0.55 * rim * rim;
-      g += (80 - g) * 0.55 * rim * rim;
-      b += (20 - b) * 0.4 * rim * rim;
+      // Liquid: saturated orange, golden yellow only deep in wide lava.
+      molten++;
+      const deep = clamp((-d - edge) / (lavaDepth * 2));
+      h = clamp(0.6 + 0.4 * Math.pow(deep, 1.4) * (0.7 + 0.6 * hf));
     }
-    const i = k * 4;
-    out[i] = r;
-    out[i + 1] = g;
-    out[i + 2] = b;
-    out[i + 3] = 255;
+    let r = RAMP[RAMP.length - 1][1];
+    let c = r;
+    let t = 0;
+    for (let i = 0; i < RAMP.length - 1; i++) {
+      if (h <= RAMP[i + 1][0]) {
+        r = RAMP[i][1];
+        c = RAMP[i + 1][1];
+        t = (h - RAMP[i][0]) / (RAMP[i + 1][0] - RAMP[i][0]);
+        break;
+      }
+    }
+    const i4 = k * 4;
+    out[i4] = r[0] + (c[0] - r[0]) * t;
+    out[i4 + 1] = r[1] + (c[1] - r[1]) * t;
+    out[i4 + 2] = r[2] + (c[2] - r[2]) * t;
+    out[i4 + 3] = 255;
   }
   return { data: out, size: N, molten: molten / (N * N) };
 }

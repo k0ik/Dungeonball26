@@ -6,6 +6,7 @@
 // so the baked colours stay as they were on average.
 
 import * as THREE from 'three';
+import { lavaPixels } from './lavaPattern.js';
 import { CONFIG } from '../config.js';
 import { tileAt } from '../level.js';
 
@@ -619,132 +620,14 @@ export function strataTexture() {
  */
 let lavaTex = null;
 export function lavaTexture() {
-  // Your redesign: chunky crust plates, dark red-brown and lit along their
-  // upper-left edges, floating on a web of glowing seams, white-yellow in
-  // the middle of each seam, orange toward the plates, which their rims catch.
-  // Tiles seamlessly (the plates wrap round its edges).
+  // Your pick from the noise experiments (number 10): eroded,
+  // derivative-damped fBm through a charcoal-to-golden ramp (lavaPattern.js).
   if (lavaTex) return lavaTex;
-  const px = 512;
-  const [c, g] = canvas(px, px);
-  const rand = rng(31);
-  const n = 8;
-  const pts = Array.from({ length: n }, () => ({ x: rand() * px, y: rand() * px, tone: 0.8 + rand() * 0.4 }));
-  const gap = 9; // half a seam's width, px
-  const rim = 9; // the plates' lit bevel, px
-  const round = 7; // how round the plates' corners are, px
-  const img = g.createImageData(px, px);
-  const d = img.data;
-  const wrap = (v) => (v > px / 2 ? v - px : v < -px / 2 ? v + px : v);
-  // Every seed and its copies round the tile, so plates wrap seamlessly.
-  const imgs = [];
-  for (const p of pts) for (const ox of [-px, 0, px]) for (const oy of [-px, 0, px]) imgs.push({ x: p.x + ox, y: p.y + oy, src: p, tone: p.tone });
-  for (let y = 0; y < px; y++) {
-    for (let x = 0; x < px; x++) {
-      // The nearest seed's plate, and the exact distance to its edge: the
-      // nearest of the bisectors with every other seed (p2, the neighbour
-      // across that edge).
-      let d1 = Infinity;
-      let p1 = null;
-      for (const p of imgs) {
-        const dist = Math.hypot(x - p.x, y - p.y);
-        if (dist < d1) {
-          d1 = dist;
-          p1 = p;
-        }
-      }
-      let edge = Infinity;
-      let p2 = null;
-      let soft = 0;
-      const qx = x - p1.x;
-      const qy = y - p1.y;
-      for (const p of imgs) {
-        if (p === p1) continue;
-        const ax = p.x - p1.x;
-        const ay = p.y - p1.y;
-        const al = Math.hypot(ax, ay);
-        const e = al / 2 - (qx * ax + qy * ay) / al; // to the bisector, px
-        if (e < 60) soft += Math.exp(-e / round);
-        if (e < edge) {
-          edge = e;
-          p2 = p;
-        }
-      }
-      // A soft minimum of the edges: the plates' corners rounded off, so
-      // the lava pools a little where seams meet; and the seams wander in width.
-      edge = Math.min(edge, -round * Math.log(soft)) - 2.5 * Math.sin(x * 0.045 + y * 0.02) * Math.cos(y * 0.05 - x * 0.015);
-      const i = (y * px + x) * 4;
-      let r;
-      let gr;
-      let b;
-      if (edge < gap) {
-        // Molten: white-yellow down the middle, orange out to the plates.
-        const k = Math.pow(Math.max(0, edge) / gap, 0.9);
-        r = 255;
-        gr = 240 - 150 * k;
-        b = 150 - 140 * k;
-      } else {
-        // Crust: the plate's top, a little uneven, with a bevel round its
-        // edge, lit where it faces up and left, in shadow facing down and
-        // right; a hot orange line where it meets the lava.
-        const into = edge - gap;
-        const nx = wrap(p2.x - p1.x);
-        const ny = wrap(p2.y - p1.y);
-        const nl = Math.hypot(nx, ny) || 1;
-        const facing = ((nx + ny) / nl) * -0.707; // >0: this edge faces the light (up-left)
-        const t = p1.tone * (0.92 + 0.08 * Math.sin(x * 0.11 + p1.src.x) * Math.cos(y * 0.09 + p1.src.y));
-        r = 92 * t;
-        gr = 34 * t;
-        b = 28 * t;
-        if (into < rim) {
-          const k = 1 - into / rim;
-          const light = facing > 0 ? 1 + 0.45 * facing * k : 1 + 0.4 * facing * k;
-          r *= light;
-          gr *= light;
-          b *= light;
-        }
-        if (into < 4) {
-          // The lava's glow on the plate's lip.
-          const k = (1 - into / 4) ** 2;
-          r += (255 - r) * 0.7 * k;
-          gr += (110 - gr) * 0.7 * k;
-          b += (30 - b) * 0.5 * k;
-        }
-      }
-      d[i] = Math.min(255, Math.round(r));
-      d[i + 1] = Math.min(255, Math.round(gr));
-      d[i + 2] = Math.min(255, Math.round(b));
-      d[i + 3] = 255;
-    }
-  }
+  const { data, size } = lavaPixels();
+  const [c, g] = canvas(size, size);
+  const img = g.createImageData(size, size);
+  img.data.set(data);
   g.putImageData(img, 0, 0);
-  // A few cracks across the plates: dark, with a faint lit edge.
-  for (const p of pts) {
-    if (rand() < 0.35) continue;
-    let x = p.x;
-    let y = p.y;
-    let a = rand() * Math.PI * 2;
-    const len = 4 + Math.floor(rand() * 4);
-    const path = [[x, y]];
-    for (let k = 0; k < len; k++) {
-      a += (rand() - 0.5) * 1.1;
-      x += Math.cos(a) * 7;
-      y += Math.sin(a) * 7;
-      path.push([x, y]);
-    }
-    for (const [dx, dy] of [[0, 0], [px, 0], [-px, 0], [0, px], [0, -px]]) {
-      g.beginPath();
-      path.forEach(([cx, cy], k) => (k ? g.lineTo(cx + dx, cy + dy) : g.moveTo(cx + dx, cy + dy)));
-      g.strokeStyle = 'rgba(30, 8, 6, 0.75)';
-      g.lineWidth = 2.5;
-      g.stroke();
-      g.beginPath();
-      path.forEach(([cx, cy], k) => (k ? g.lineTo(cx + dx + 1, cy + dy + 1.5) : g.moveTo(cx + dx + 1, cy + dy + 1.5)));
-      g.strokeStyle = 'rgba(150, 64, 48, 0.4)';
-      g.lineWidth = 1.2;
-      g.stroke();
-    }
-  }
-  speckle(g, px, px, rand, 0.06);
   lavaTex = toTexture(c, { color: true });
   return lavaTex;
 }

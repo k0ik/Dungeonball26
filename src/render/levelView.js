@@ -149,10 +149,10 @@ uniform float uTime;
 uniform float uGlow;
 varying vec2 vXZ;
 void main() {
-  vec2 uv = vXZ / 3.4; // (the texture spans 3.4 tiles: plates about a tile and a quarter across)
+  vec2 uv = vXZ / 13.6; // (the texture spans 13.6 tiles, so it repeats only across big lava fields)
   // Slow drifting waves bend the plates and seams, so it churns.
-  uv += 0.008 * vec2(sin(uv.y * 5.0 + uTime * 0.7), cos(uv.x * 4.0 - uTime * 0.55)); // (gently: the plates are rigid)
-  uv += vec2(uTime * 0.012, uTime * 0.008);
+  uv += 0.0025 * vec2(sin(uv.y * 20.0 + uTime * 0.7), cos(uv.x * 16.0 - uTime * 0.55)); // (gently: crust is stiff)
+  uv += vec2(uTime * 0.003, uTime * 0.002);
   vec3 col = texture2D(uLava, uv).rgb;
   // A gentle pulse, out of step across the pool.
   col *= 0.92 + 0.1 * sin(uTime * 2.2 + vXZ.x * 1.3 + vXZ.y * 0.9);

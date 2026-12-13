@@ -1666,19 +1666,28 @@ export function createGame(container, levels, startIndex = 0) {
   }
 
   /**
-   * Failsafe: if balls have been moving for more than `stallSeconds` in a
-   * row (something caught bouncing in a tight spot), drain their speed
-   * steadily so the turn always ends.
+   * Failsafe: a ball that has been moving for more than `stallSeconds` in a
+   * row (caught bouncing in a tight spot) loses speed steadily, so the turn
+   * always ends. Each ball keeps its own clock, from when it last stood still.
+   * (It was one clock for the whole board: one ball that never quite settled
+   * kept it running, through your aim and into your shot, so a fresh shot was
+   * braked from its first moment and fell short of its preview.)
    */
   function dampStalls(dt) {
-    if (isAtRest(world)) {
-      state.movingFor = 0;
-      return;
-    }
-    state.movingFor = (state.movingFor ?? 0) + dt;
-    if (state.movingFor < CONFIG.physics.stallSeconds) return;
     const k = Math.exp(-CONFIG.physics.stallDamping * dt);
     for (const b of world.balls) {
+      if (b.vx === 0 && b.vz === 0) {
+        b.movingFor = 0;
+        continue;
+      }
+      b.movingFor = (b.movingFor ?? 0) + dt;
+      if (b.movingFor < CONFIG.physics.stallSeconds) continue;
+      if (!b.stallNoted) {
+        // (Worth knowing about: something on the board wouldn't settle.)
+        b.stallNoted = true;
+        state.stalls = [...(state.stalls ?? []), { id: b.id, kind: b.kind, type: b.type ?? null, x: +b.x.toFixed(2), z: +b.z.toFixed(2), speed: +Math.hypot(b.vx, b.vz).toFixed(2), phase: state.phase }];
+        console.warn('Dungeonball: a ball has been moving for', CONFIG.physics.stallSeconds, 's; braking it', state.stalls[state.stalls.length - 1]);
+      }
       b.vx *= k;
       b.vz *= k;
     }
@@ -2948,6 +2957,7 @@ export function createGame(container, levels, startIndex = 0) {
         `view   ${rig.viewWidth.toFixed(2)} units`,
         `shots  ${state.shots}   exits  ${state.clears}`,
         `enemies ${enemies().length} left   gold ${state.gold}   atk ${hero.atk}${hero.sword ? ` (sword ${hero.sword})` : ''}${hero.shield ? '  shield' : ''}`,
+        `stalls ${(state.stalls ?? []).map((st) => `${st.type ?? st.kind}@${st.x},${st.z}`).join(' ') || 'none'}`,
         `[d] debug  [r] respawn  [n] next level`,
       ].join('\n');
     }

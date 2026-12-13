@@ -22,16 +22,8 @@ import sleepyTimes from './levels/sleepy-times.txt?raw';
 import precisionPractice from './levels/precision-practice.txt?raw';
 import currents from './levels/currents.txt?raw';
 import spiderDen from './levels/spider-den.txt?raw';
-import tenPin from './levels/ten-pin.txt?raw';
-import pinball from './levels/pinball.txt?raw';
-import ropeBridges from './levels/rope-bridges.txt?raw';
-import graveyard from './levels/graveyard.txt?raw';
-import frostHall from './levels/frost-hall.txt?raw';
-import sinkholeBog from './levels/sinkhole-bog.txt?raw';
-import golemQuarry from './levels/golem-quarry.txt?raw';
 import goldRush from './levels/gold-rush.txt?raw';
 import barBrawl from './levels/bar-brawl.txt?raw';
-import munitionsWorks from './levels/munitions-works.txt?raw';
 
 // The run, in order (design doc: "Levels"). Levels 4 and 5 arrive in M8.
 const LEVELS = [
@@ -43,16 +35,8 @@ const LEVELS = [
   { id: 'double-tap', name: 'Double Tap', text: doubleTap, message: 'Knock enemies into walls and hit them again on rebound.' },
   { id: 'fight', name: 'Fight!', text: fight, message: 'Knock enemies into each other!' },
   { id: 'barrel-run', name: 'Barrel Run', text: barrelRun, message: 'Break barrels open to find health potions, shields and more.' },
-  { id: 'ten-pin', name: 'Ten Pin', text: tenPin },
-  { id: 'pinball', name: 'Pinball', text: pinball },
-  { id: 'rope-bridges', name: 'Rope Bridges', text: ropeBridges },
-  { id: 'graveyard', name: 'Graveyard', text: graveyard },
-  { id: 'frost-hall', name: 'Frost Hall', text: frostHall },
-  { id: 'sinkhole-bog', name: 'Sinkhole Bog', text: sinkholeBog },
-  { id: 'golem-quarry', name: 'Golem Quarry', text: golemQuarry },
   { id: 'gold-rush', name: 'Gold Rush', text: goldRush },
   { id: 'bar-brawl', name: 'Bar Brawl', text: barBrawl },
-  { id: 'munitions-works', name: 'Munitions Works', text: munitionsWorks },
   { id: 'spider-den', name: 'Spider Den', text: spiderDen },
   { id: 'currents', name: 'Currents', text: currents },
   { id: 'baby-billiards', name: 'Baby Billiards', text: babyBilliards },

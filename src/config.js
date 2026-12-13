@@ -54,6 +54,14 @@ export const CONFIG = {
     cancelRadius: 0.6, // releasing closer than this to the hero cancels the shot
     fineAim: 0.2, // with Shift held, the drag (and an arrow nudge) moves at this share of the speed
     nudgeDeg: 0.2, // while aiming, each left or right arrow turns the aim this far
+    // Edge push (game.js edgePush): holding an aiming drag in the strip along
+    // a screen edge (edgePushZone of the screen's short side, at least
+    // edgePushMinPx) keeps lengthening it toward full power, at up to
+    // edgePushRate screen widths a second, so a ball by the edge of the
+    // screen can still be pulled back hard on a touch screen.
+    edgePushZone: 0.12,
+    edgePushMinPx: 28,
+    edgePushRate: 0.6,
     fullPowerDrag: 2.1, // drag distance that reaches max launch speed (about the screen's half-width at rest)
     // Power rises slowly near the ball and faster as you pull further:
     // power = (share of the drag range) ^ powerCurve. A shot's travel grows

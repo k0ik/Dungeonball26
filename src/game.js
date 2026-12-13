@@ -599,7 +599,7 @@ export function createGame(container, levels, startIndex = 0) {
     const c = tmp.set(hero.x, 0, hero.z).project(aimCamera).clone();
     const edge = tmp.set(hero.x + CONFIG.aim.cancelRadius, 0, hero.z).project(aimCamera);
     aimPx.ringPx = Math.max(8, (Math.abs(edge.x - c.x) / 2) * rect.width);
-    lockPointer();
+    if (e.pointerType === "mouse") lockPointer(); // (a mouse only: a finger has nothing to lock, and touch reports no reliable movement while locked)
     // Measured at the resting scale (a view restFill of a ball wide), not
     // the zoom you press at, so a drag's power feels the same at any zoom.
     aimPx.unitsPerPx = restWidth() / rect.width;
@@ -636,6 +636,43 @@ export function createGame(container, levels, startIndex = 0) {
     aimPx.y += dy * k;
     pointAt(groundPlane, aimPx.x, aimPx.y, state.pointer, aimCamera);
   });
+
+  /**
+   * Edge push (your mobile playtest): a finger can't drag past the edge of
+   * the screen, so with your ball near a side there was no room to pull back
+   * for power. While you hold the drag in the strip along an edge it's heading
+   * toward, it keeps lengthening, in the same direction, the deeper into the
+   * strip the faster, up to full power. (Not with the pointer locked: a locked
+   * mouse never runs out of room.)
+   */
+  function edgePush(dt) {
+    if (aimLocked || dt <= 0) return;
+    const A = CONFIG.aim;
+    const rect = canvas.getBoundingClientRect();
+    const fx = aimPx.lastX - rect.left;
+    const fy = aimPx.lastY - rect.top;
+    const zone = Math.max(A.edgePushMinPx, Math.min(rect.width, rect.height) * A.edgePushZone);
+    const dx = aimPx.x - aimPx.pressX;
+    const dy = aimPx.y - aimPx.pressY;
+    const len = Math.hypot(dx, dy);
+    if (len < aimPx.ringPx * 0.5) return; // (a drag with no direction yet)
+    const ux = dx / len;
+    const uy = dy / len;
+    // How deep into the strip of an edge the drag is heading toward (0..1).
+    const depth = Math.max(
+      ux < -0.2 ? (zone - fx) / zone : 0,
+      ux > 0.2 ? (fx - (rect.width - zone)) / zone : 0,
+      uy < -0.2 ? (zone - fy) / zone : 0,
+      uy > 0.2 ? (fy - (rect.height - zone)) / zone : 0,
+    );
+    if (depth <= 0) return;
+    const fullPx = aimPx.ringPx + (A.fullPowerDrag - A.cancelRadius) / aimPx.unitsPerPx;
+    if (len >= fullPx) return;
+    const step = Math.min(fullPx - len, Math.min(1, depth) * A.edgePushRate * rect.width * dt);
+    aimPx.x += ux * step;
+    aimPx.y += uy * step;
+    pointAt(groundPlane, aimPx.x, aimPx.y, state.pointer, aimCamera);
+  }
 
   /** The shot the current drag sets up: aimed on the ground, powered by the drag's length on screen. */
   /** The old resting view's width (your ball filling restFill of it): the scale drag power is measured at. */
@@ -2651,6 +2688,7 @@ export function createGame(container, levels, startIndex = 0) {
     let seePath = null;
     let fitPoints = null;
     if (state.aiming) {
+      edgePush(realDt);
       const shot = aimShot();
       state.shownShot = shot; // what release will fire
       const others = world.balls.filter((b) => b !== hero);

@@ -926,6 +926,7 @@ export const CONFIG = {
       strength: 0.55, // how strong the glow is
       radius: 0.4, // how far it spreads (0..1)
       resolution: 0.5, // its buffers, as a share of the screen's (a soft blur: cheap at half size)
+      lavaBloom: 0.5, // the lava's share of the bloom (halved at your request)
       lavaGlow: 1, // (extra brightness on the lava's seams, sparks and chevrons: none needed now the bloom is selective)
       chevronGlow: 1,
       sparkGlow: 1,

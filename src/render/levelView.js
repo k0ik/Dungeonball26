@@ -130,12 +130,13 @@ const holeMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, side: THR
 // Lava: crust plates and molten seams (textures.js), churning: its texture
 // laid by world position, wobbled by slow waves that drift, and pulsing a
 // little brighter and dimmer (tickLevelView keeps its time).
-const lavaUniforms = { uLava: { value: null }, uTime: { value: 0 }, uGlow: { value: 1 } };
+const lavaUniforms = { uLava: { value: null }, uTime: { value: 0 }, uGlow: { value: 1 }, uBloom: { value: 1 } };
 const lavaMaterials = {};
 function getLavaMaterial(glowOnly = false) {
   if (lavaMaterials[glowOnly]) return lavaMaterials[glowOnly];
   lavaUniforms.uLava.value = lavaTexture();
   lavaUniforms.uGlow.value = CONFIG.render.bloom.lavaGlow;
+  lavaUniforms.uBloom.value = CONFIG.render.bloom.lavaBloom;
   const lavaMaterial = new THREE.ShaderMaterial({
     uniforms: lavaUniforms,
     defines: glowOnly ? { GLOW_ONLY: 1 } : {},
@@ -147,6 +148,7 @@ void main() {
     fragmentShader: `uniform sampler2D uLava;
 uniform float uTime;
 uniform float uGlow;
+uniform float uBloom;
 varying vec2 vXZ;
 void main() {
   vec2 uv = vXZ / 13.6; // (the texture spans 13.6 tiles, so it repeats only across big lava fields)
@@ -160,7 +162,7 @@ void main() {
   float hot = smoothstep(0.35, 0.8, dot(col, vec3(0.3, 0.59, 0.11)));
   col *= 1.0 + (uGlow - 1.0) * hot;
   #ifdef GLOW_ONLY
-  col *= hot;
+  col *= hot * uBloom; // (how much of it feeds the bloom: render.bloom.lavaBloom)
   #endif
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>

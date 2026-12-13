@@ -937,6 +937,15 @@ export const CONFIG = {
       faceFlat: 0.6, // how much the face's patch is smoothed down so the face holes lie on it (0..1)
       faceOut: 1.09, // its face holes sit this far out (ball radii)
     },
+    // Motion trails (src/render/trails.js): a fast ball's short fading streak.
+    trails: {
+      on: true,
+      minSpeed: 4.5, // tiles/s: slower balls leave none
+      fullSpeed: 12, // tiles/s: at this speed it's at full strength
+      seconds: 0.14, // how long a point of it lasts (its length)
+      width: 0.8, // its half-width at the ball, in ball radii (it tapers to nothing)
+      opacity: 0.4,
+    },
     // Squash and stretch (src/render/squash.js): a ball squashes along the
     // line of any impact (walls, barrels, balls) and springs back. A damped
     // spring: stiffness (1/s²; its wobble rate is √stiffness/2π Hz) and

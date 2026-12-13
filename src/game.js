@@ -50,6 +50,7 @@ import { createIce, meltIce, stepIce } from './ice.js';
 import { createLooks } from './look.js';
 import { createItemsView, itemMesh } from './render/itemsView.js';
 import { createHeldGear } from './render/heldGear.js';
+import { createTrails } from './render/trails.js';
 import { createBloom } from './render/bloom.js';
 import { createLighting } from './render/lighting.js';
 import { createEffects } from './render/effects.js';
@@ -104,6 +105,7 @@ export function createGame(container, levels, startIndex = 0) {
   const combat = createCombat();
   const objectsView = createObjectsView(scene);
   const effects = createEffects(scene);
+  const trails = createTrails(scene); // fast balls' streaks
   /** Plain floor at (x, z): no pit, lava or wall (where a splat can land). */
   const onFloor = (x, z) => {
     const t = tileAt(level, Math.floor(x), Math.floor(z));
@@ -2783,6 +2785,7 @@ export function createGame(container, levels, startIndex = 0) {
     objectsView.update(dt);
     updateDaggers(dt);
     effects.update(dt, renderer.getDrawingBufferSize(bufSize).y / (2 * viewCam.halfHeight));
+    trails.update(world.balls, dt);
     iceView.update(ice, state.move ?? 0, dt);
     doorsView.update(dt);
     // Nothing in front of your knocked-out skull hides it in its close-up.

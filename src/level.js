@@ -49,7 +49,7 @@ export const LEGEND = {
 // grid, says otherwise: one level per species letter in reading order (row
 // by row, left to right), e.g. "levels: 2 1 3". Golems and Bombs have no
 // level, so they get no entry.
-export const SPECIES = { i: 'ice', l: 'sticky', p: 'rubber', m: 'brute', g: 'golem', d: 'bomb', j: 'jekyll', h: 'ghost', t: 'tarantula', D: 'dummy' };
+export const SPECIES = { i: 'ice', l: 'sticky', p: 'rubber', m: 'brute', g: 'golem', d: 'bomb', j: 'jekyll', h: 'ghost', t: 'tarantula', D: 'dummy', e: 'eye' };
 export const LEVELLESS = ['golem', 'bomb', 'dummy'];
 // The themes a level can name (their artwork is in src/render/themes.js).
 export const THEME_IDS = ['dungeon', 'meadow'];

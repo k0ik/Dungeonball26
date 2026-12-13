@@ -36,6 +36,7 @@ const TOOLS = [
   { ch: 'j', name: 'Jekyll' },
   { ch: 'h', name: 'Ghost' },
   { ch: 't', name: 'Tarantula' },
+  { ch: 'e', name: 'All-Seeing Eye' },
   { ch: 'd', name: 'Bomb' },
   { ch: 'D', name: 'Dummy' },
   { ch: '$', name: 'Gold ball' },
@@ -478,6 +479,7 @@ export function createEditor({ getLevel, onPlay }) {
       case 'k':
       case 'h':
       case 't':
+      case 'e':
       case 'D':
       case 'd': {
         // A species enemy: a ball in its own colour, with its level (none for a Golem or Bomb).

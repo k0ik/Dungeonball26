@@ -153,3 +153,14 @@ test('a theme line under the grid picks the level theme (the dungeon without one
   assert.equal(withLevels.enemies[0].level, 2);
   assert.throws(() => parseLevel(`${grid}\ntheme: moon`), /unknown theme/);
 });
+
+test('e is an All-Seeing Eye, with a level from the levels line', async () => {
+  const { parseLevel } = await import('../src/level.js');
+  const level = parseLevel(`#####
+#e.S#
+#.X.#
+#####
+levels: 2`);
+  assert.equal(level.enemies[0].type, 'eye');
+  assert.equal(level.enemies[0].level, 2);
+});

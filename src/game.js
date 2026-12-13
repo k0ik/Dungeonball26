@@ -260,6 +260,7 @@ export function createGame(container, levels, startIndex = 0) {
 
   /** Draw an enemy (and its HP bar); it must already be in world.balls. */
   function addEnemyView(enemy) {
+    if (enemy.type === 'eye') enemy.stare = hero; // its iris always on you
     const view = createEnemyView(enemy);
     scene.add(view.object);
     enemyViews.set(enemy, view);
@@ -890,6 +891,20 @@ export function createGame(container, levels, startIndex = 0) {
         continue;
       }
       if (jekyllsOnly) continue;
+      // The All-Seeing Eye always knows where you are: every enemy move it
+      // comes for you, straight at you when it can see you plainly (and it's
+      // safe), otherwise working its way round toward you, through the level.
+      if (enemy.type === 'eye') {
+        if (canSee(level, enemy, hero, world.balls, world.statics) && lungeClear(level, enemy, hero) && lungeSafe(level, enemy, hero)) moves.push({ enemy, from, kind: 'lunge' });
+        else {
+          toHero ??= walkDistances(level, hero.x, hero.z);
+          const move = seekerMove(level, enemy, [...world.balls, ...claimed], toHero, Math.random, world.statics, undefined, hero);
+          if (!move) continue;
+          moves.push({ enemy, from, kind: 'patrol', hunting: true, ...move });
+          claimed.push({ x: move.target.x, z: move.target.z, radius: enemy.radius });
+        }
+        continue;
+      }
       // A faded Ghost doesn't know it's harmless: it lunges like any enemy (and passes straight through).
       if (canSee(level, enemy, hero, world.balls, world.statics)) {
         if (lungeClear(level, enemy, hero) && lungeSafe(level, enemy, hero)) moves.push({ enemy, from, kind: 'lunge' });

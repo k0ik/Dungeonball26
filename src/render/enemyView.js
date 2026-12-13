@@ -21,6 +21,133 @@ const shadowMaterial = new THREE.MeshBasicMaterial({
 
 /** A Brute's fur: short strands in light and dark, over a near-white base the body colour tints. */
 let furTex = null;
+/**
+ * The All-Seeing Eye's white (your mockups): a pale, faintly pink sclera
+ * with branching red veins. Laid on a sphere whose pole is at its back (see
+ * createEnemyView), so the canvas's top is the back of the eye and its
+ * bottom the front: the veins grow from the back and fade before the iris.
+ */
+let eyeTex = null;
+function eyeVeinTexture() {
+  if (eyeTex) return eyeTex;
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 256;
+  const g = c.getContext('2d');
+  const grad = g.createLinearGradient(0, 0, 0, c.height);
+  grad.addColorStop(0, '#ecc6bc');
+  grad.addColorStop(0.55, '#f6e4dd');
+  grad.addColorStop(1, '#fbf1ec');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, c.width, c.height);
+  let seed = 23;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  g.lineCap = 'round';
+  // A vein wanders down from (x, y), thinning, forking now and then.
+  const vein = (x, y, a, w, len, depth) => {
+    for (let i = 0; i < len && w > 0.35; i++) {
+      const nx = x + Math.sin(a) * 5;
+      const ny = y + Math.cos(a) * 5;
+      const fade = Math.min(1, Math.max(0, (c.height * 0.84 - ny) / (c.height * 0.2))); // right up to the iris, then gone
+      g.strokeStyle = `rgba(${200 + rnd() * 30 | 0}, ${50 + rnd() * 25 | 0}, ${40 + rnd() * 20 | 0}, ${0.85 * fade})`;
+      g.lineWidth = w;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(nx, ny);
+      g.stroke();
+      // (Wrapping round the back: draw it at the far side too.)
+      if (nx < 8 || nx > c.width - 8) {
+        g.beginPath();
+        g.moveTo(x + (nx < 8 ? c.width : -c.width), y);
+        g.lineTo(nx + (nx < 8 ? c.width : -c.width), ny);
+        g.stroke();
+      }
+      x = nx;
+      y = ny;
+      a += (rnd() - 0.5) * 0.7;
+      w *= 0.975;
+      if (depth < 3 && rnd() < 0.09) vein(x, y, a + (rnd() < 0.5 ? -1 : 1) * (0.5 + rnd() * 0.6), w * 0.65, len * 0.5, depth + 1);
+    }
+  };
+  for (let i = 0; i < 12; i++) vein((i / 12) * c.width + rnd() * 30, rnd() * 20, (rnd() - 0.5) * 0.6, 4.4 + rnd() * 2, 46 + rnd() * 10, 0);
+  eyeTex = new THREE.CanvasTexture(c);
+  eyeTex.colorSpace = THREE.SRGBColorSpace;
+  eyeTex.wrapS = THREE.RepeatWrapping;
+  eyeTex.anisotropy = 4;
+  return eyeTex;
+}
+/** The eye's iris (your mockups), green or `angry` red: streaked, a dark rim and pupil, a highlight, in a soft socket ring. */
+const irisTexs = {};
+function irisTexture(angry) {
+  const key = angry ? 'angry' : 'calm';
+  if (irisTexs[key]) return irisTexs[key];
+  const E = CONFIG.render.eye;
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  const g = c.getContext('2d');
+  const cx = S / 2;
+  // The drawing spans faceCap's 1.7 ball radii: radii in px from ball radii.
+  const px = (k) => (k / 1.7) * S;
+  const R = px(E.irisSize);
+  const col = new THREE.Color(angry ? E.irisAngry : E.irisCalm);
+  const css = (k, a = 1) => `rgba(${Math.min(255, col.r * 255 * k) | 0}, ${Math.min(255, col.g * 255 * k) | 0}, ${Math.min(255, col.b * 255 * k) | 0}, ${a})`;
+  // The socket: a soft shaded ring round the iris.
+  const sock = g.createRadialGradient(cx, cx, R * 0.98, cx, cx, R * 1.28);
+  sock.addColorStop(0, 'rgba(120, 60, 50, 0.45)');
+  sock.addColorStop(0.35, 'rgba(255, 240, 235, 0.55)');
+  sock.addColorStop(1, 'rgba(255, 240, 235, 0)');
+  g.fillStyle = sock;
+  g.beginPath();
+  g.arc(cx, cx, R * 1.28, 0, Math.PI * 2);
+  g.fill();
+  // The iris: light at the pupil, deeper out to a dark rim.
+  const ir = g.createRadialGradient(cx, cx, R * 0.2, cx, cx, R);
+  ir.addColorStop(0, css(1.35));
+  ir.addColorStop(0.75, css(1));
+  ir.addColorStop(1, css(0.45));
+  g.fillStyle = ir;
+  g.beginPath();
+  g.arc(cx, cx, R, 0, Math.PI * 2);
+  g.fill();
+  // Streaks out from the pupil.
+  let seed = angry ? 5 : 9;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 90; i++) {
+    const a = rnd() * Math.PI * 2;
+    const r0 = R * (0.36 + rnd() * 0.1);
+    const r1 = R * (0.7 + rnd() * 0.25);
+    g.strokeStyle = rnd() < 0.5 ? css(1.6, 0.35) : css(0.55, 0.3);
+    g.lineWidth = 1 + rnd() * 1.6;
+    g.beginPath();
+    g.moveTo(cx + Math.cos(a) * r0, cx + Math.sin(a) * r0);
+    g.lineTo(cx + Math.cos(a) * r1, cx + Math.sin(a) * r1);
+    g.stroke();
+  }
+  // The rim.
+  g.strokeStyle = 'rgba(20, 10, 8, 0.75)';
+  g.lineWidth = R * 0.07;
+  g.beginPath();
+  g.arc(cx, cx, R * 0.97, 0, Math.PI * 2);
+  g.stroke();
+  // The pupil.
+  const pu = g.createRadialGradient(cx - R * 0.08, cx - R * 0.08, R * 0.05, cx, cx, R * 0.42);
+  pu.addColorStop(0, '#2a2422');
+  pu.addColorStop(1, '#050404');
+  g.fillStyle = pu;
+  g.beginPath();
+  g.arc(cx, cx, R * 0.42, 0, Math.PI * 2);
+  g.fill();
+  // The highlight, up and right.
+  g.fillStyle = 'rgba(255, 255, 255, 0.92)';
+  g.beginPath();
+  g.ellipse(cx + R * 0.32, cx - R * 0.36, R * 0.15, R * 0.11, -0.5, 0, Math.PI * 2);
+  g.fill();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return (irisTexs[key] = t);
+}
+
 function furTexture() {
   if (furTex) return furTex;
   const c = document.createElement('canvas');
@@ -158,6 +285,11 @@ function golemRock(r, id = '') {
   return geo;
 }
 
+const Z_AXIS = new THREE.Vector3(0, 0, 1);
+const eyeDir = new THREE.Vector3();
+const eyeGoal = new THREE.Quaternion();
+const eyeFlush = new THREE.Color();
+
 export function createEnemyView(ball) {
   const r = ball.radius;
   const group = new THREE.Group();
@@ -169,13 +301,16 @@ export function createEnemyView(ball) {
   const beach = ball.type === 'rubber';
   // A training dummy (your mockup): a watermelon in a stitched burlap sack, its face painted on.
   const dummy = ball.type === 'dummy';
+  // The All-Seeing Eye (your mockups): a veined eyeball, its iris always on you.
+  const eye = ball.type === 'eye';
   // Each goblin is a little different (goblinVariant): its own dirt, scar or none, hat and skin tone.
   const gv = !ball.type && CONFIG.render.goblin ? goblinVariant(ball.id) : null;
-  const skin = gv ? { map: goblinSkin(gv) } : ball.type === 'brute' ? { map: furTexture() } : beach ? { map: beachTexture() } : dummy ? { map: dummyTexture() } : {};
-  const painted = beach || dummy || (!ball.type && !!CONFIG.render.goblin); // (its texture carries its colours)
+  const skin = gv ? { map: goblinSkin(gv) } : ball.type === 'brute' ? { map: furTexture() } : beach ? { map: beachTexture() } : dummy ? { map: dummyTexture() } : eye ? { map: eyeVeinTexture() } : {};
+  const painted = beach || dummy || eye || (!ball.type && !!CONFIG.render.goblin); // (its texture carries its colours)
   const body = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 20), clearOccluder(toonMaterial(painted ? 0xffffff : color, skin)));
   if (beach) body.add(beachValve(r));
   if (dummy) body.add(dummyKnot(r));
+  if (eye) body.geometry = new THREE.SphereGeometry(r, 40, 24).rotateX(-Math.PI / 2); // (its pole at the back, where the veins start)
   body.position.y = r;
   const outline = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), outlineHullMaterial);
   outline.scale.setScalar(CONFIG.render.outlineScale);
@@ -198,7 +333,7 @@ export function createEnemyView(ball) {
   let glance = 1;
   const calm = golem ? golemIdleFace : ghost ? ghostIdleFace : beach ? () => beachCoolFace(glance) : goblin ? goblinCalmFace : brute ? bruteCalmFace : spider ? tarantulaCalmFace : jekyll ? () => jekyllSleepFace() : calmFace;
   const angryLook = golem ? () => (ball.lunging ? golemAttackFace() : golemAwareFace()) : ghost ? () => (ball.lunging ? ghostAttackFace() : ghostAwareFace()) : beach ? beachExcitedFace : goblin ? goblinAngryFace : brute ? bruteAngryFace : spider ? tarantulaAngryFace : jekyll ? () => (ball.jekyllAttack ? jekyllAttackFace() : jekyllWokenFace()) : angryFace;
-  const cap = ball.type === 'bomb' || ball.type === 'gold' || dummy ? null : faceCap(calm(), ghost ? r * CONFIG.render.ghost.faceOut : golem ? r * CONFIG.render.golem.faceOut : r); // (a dummy's face is painted on its sack; a ghost's sits on its sheet)
+  const cap = ball.type === 'bomb' || ball.type === 'gold' || dummy || eye ? null : faceCap(calm(), ghost ? r * CONFIG.render.ghost.faceOut : golem ? r * CONFIG.render.golem.faceOut : r); // (a dummy's face is painted on its sack; a ghost's sits on its sheet)
   if (ghost) cap.pivot.position.y = r;
   const face = cap?.face ?? null;
   const patterned = ball.type === 'brute' || ball.type === 'golem' || (!ball.type && !!CONFIG.render.goblin); // (a goblin's blotches too)
@@ -223,6 +358,17 @@ export function createEnemyView(ball) {
   }
   group.add(shadow, outline, body);
   if (cap) group.add(cap.pivot);
+  // The eye's iris: green, with a red one over it that fades in while it sees
+  // you; both on one pivot that turns to look at you (and the white with it).
+  let iris = null;
+  if (eye) {
+    const calmIris = faceCap(irisTexture(false), r);
+    const angryIris = faceCap(irisTexture(true), r * 1.003);
+    angryIris.face.material.opacity = 0;
+    calmIris.pivot.add(angryIris.face);
+    group.add(calmIris.pivot);
+    iris = { pivot: calmIris.pivot, red: angryIris.face.material, heat: 0, placed: false, t: 0 };
+  }
   // A Tarantula stands up on eight legs (walking them, below), hairy.
   const legs = spider ? spiderLegs(r) : null;
   if (spider) {
@@ -720,7 +866,38 @@ export function createEnemyView(ball) {
           hopper.position.x = hopper.position.z = 0;
         }
       }
-      if (ball.type !== 'jekyll' && ball.type !== 'bomb' && dying < 0 && !!ball.poisoned !== poisonShown) {
+      if (iris && dying < 0) {
+        // It looks at you, always (through walls), tipped up toward the camera.
+        const E = CONFIG.render.eye;
+        let dx = 0;
+        let dz = 1;
+        if (ball.stare) {
+          dx = ball.stare.x - ball.x;
+          dz = ball.stare.z - ball.z;
+          const d = Math.hypot(dx, dz) || 1;
+          dx /= d;
+          dz /= d;
+        }
+        const el = THREE.MathUtils.degToRad(E.lookElevationDeg);
+        eyeDir.set(dx * Math.cos(el), Math.sin(el), dz * Math.cos(el));
+        eyeGoal.setFromUnitVectors(Z_AXIS, eyeDir);
+        if (!iris.placed) iris.pivot.quaternion.copy(eyeGoal);
+        else iris.pivot.quaternion.slerp(eyeGoal, 1 - Math.exp(-E.turnRate * dt));
+        iris.placed = true;
+        body.quaternion.copy(iris.pivot.quaternion); // (its veins stay behind its iris)
+        // Seeing you: the iris reddens, the white flushes, and it throbs.
+        iris.heat += ((angry ? 1 : 0) - iris.heat) * Math.min(1, dt * 4);
+        iris.red.opacity = iris.heat;
+        body.material.color.setHex(color).lerp(eyeFlush.setHex(E.flush), iris.heat * E.flushShare);
+        if (ball.poisoned) body.material.color.lerp(eyeFlush.setHex(CONFIG.cards.poisonColor), CONFIG.cards.poisonTint);
+        iris.t += dt;
+        const th = 1 + E.throb * iris.heat * Math.sin(iris.t * E.throbHz * Math.PI * 2);
+        const w = 1 / Math.sqrt(th);
+        body.scale.set(w, th, w);
+        iris.pivot.scale.set(w, th, w);
+        outline.scale.set(w, th, w).multiplyScalar(CONFIG.render.outlineScale);
+      }
+      if (ball.type !== 'jekyll' && ball.type !== 'bomb' && !eye && dying < 0 && !!ball.poisoned !== poisonShown) {
         // Poisoned (the Poisoned Pen): tinted sickly green.
         poisonShown = !!ball.poisoned;
         body.material.color.setHex(color);
@@ -789,9 +966,9 @@ export function createEnemyView(ball) {
     },
     /** Angry while it can see the hero, calm (and a bit dumb) otherwise. */
     setAngry(on) {
-      if (on === angry || !face) return;
+      if (on === angry || (!face && !eye)) return;
       angry = on;
-      if (ouchLeft <= 0) showFace(on ? angryLook() : calm());
+      if (face && ouchLeft <= 0) showFace(on ? angryLook() : calm());
     },
     /** Seconds left on the ouch face (debugging). */
     get ouching() {

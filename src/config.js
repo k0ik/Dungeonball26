@@ -249,6 +249,11 @@ export const CONFIG = {
         radiusByShotsLeft: [0.24, 0.32, 0.42], // tiles: small, medium, large (1, 2, 3 shots left)
         color: 0xf2c230, // gold
       },
+      eye: {
+        // The All-Seeing Eye (your design): it always knows where you are,
+        // through walls, and works its way toward you every enemy move.
+        color: 0xf4e2dc, // the white of the eye (its veins are painted on)
+      },
       tarantula: {
         // The first spider (design doc: Enemy ideas, Spiders): it walks on its
         // legs instead of rolling, and they grip the floor. A knock carries it
@@ -428,6 +433,7 @@ export const CONFIG = {
     golem: { name: 'Golem', text: 'Made of stone. Hit it and it splits in two, and the halves split again, until the smallest pieces crumble.' },
     bomb: { name: 'Bomb', text: 'Not an enemy, just a bomb. The first hit lights its fuse; it blows up where it comes to rest, hurting every ball nearby and setting off red barrels.' },
     jekyll: { name: 'Jekyll', text: 'Dozes peacefully until something hits it. Then it wakes in a rage and attacks whatever ball is nearest, friend or foe, which can wake other Jekylls in turn.' },
+    eye: { name: 'All-Seeing Eye', text: 'It always knows where you are, even through walls, and every turn it rolls a little closer. When it can see you plainly, its iris burns red and it comes straight at you.' },
     tarantula: { name: 'Tarantula', text: 'A hairy spider. It walks rather than rolls, and its legs grip the floor: hit it and it skids only a short way, so it is hard to knock into anything. It scuttles at you fast and stops dead.' },
     dummy: { name: 'Training Dummy', text: 'A watermelon in a burlap sack. It never moves on its own and never fights back: knock it about, or knock things into it. Two hits and it bursts.' },
     ghost: { name: 'Ghost', text: 'Fades in and out every round. While faded, balls pass straight through it and it can neither hurt nor be hurt.' },
@@ -973,6 +979,20 @@ export const CONFIG = {
       foldCount: 7, // folds round it
       hemWave: 0.12, // how much the hem's edge waves up and down (ball radii)
       faceOut: 1.08, // its face sits on the sheet, this far out (ball radii)
+    },
+    // The All-Seeing Eye (your mockups; src/render/enemyView.js): a veined
+    // eyeball whose iris always looks at you, green, turning red (and the
+    // white flushing pink) while it can see you plainly.
+    eye: {
+      irisCalm: 0x2fa37a, // green
+      irisAngry: 0xd8261c, // red
+      flush: 0xffb4a8, // the white's tint while it sees you (it brings the veins out)
+      flushShare: 0.75,
+      irisSize: 0.56, // the iris's radius, in ball radii
+      lookElevationDeg: 38, // how far up toward the camera its gaze tips (straight at you on the ground would be edge-on)
+      turnRate: 9, // 1/s: how fast its gaze follows you
+      throb: 0.035, // while it sees you it throbs (squash and stretch), this much
+      throbHz: 2.2,
     },
     // A Tarantula (your concept sheet): a hairy brown ball on eight short
     // legs. It never rolls: it turns to face the way it's going and walks

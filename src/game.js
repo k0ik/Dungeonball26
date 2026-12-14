@@ -686,7 +686,6 @@ export function createGame(container, levels, startIndex = 0) {
   // and a small button offers to copy it, to paste to Claude, who can replay
   // the exact situation.
   function shotReport(shot, preview) {
-    if (!preview) return null;
     const n = (v) => (typeof v === 'number' ? Math.round(v * 1e5) / 1e5 : v);
     const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] != null).map((k) => [k, n(o[k])]));
     const ballKeys = ['id', 'kind', 'type', 'x', 'z', 'vx', 'vz', 'radius', 'hp', 'maxHp', 'level', 'stage', 'fuse', 'phased', 'solidifying', 'friction', 'mass', 'lastHit', 'boostKey', 'boostRested', 'movingFor', 'enraged', 'poisoned'];
@@ -705,14 +704,16 @@ export function createGame(container, levels, startIndex = 0) {
       statics: world.statics.map((s) => Object.fromEntries(Object.entries(s).filter(([, v]) => typeof v !== 'object' || v === null).map(([k, v]) => [k, n(v)]))),
       items: world.items.map((it) => pick(it, ['kind', 'color', 'x', 'z', 'value', 'fly', 'hot'])),
       ice: [...ice.entries()].map(([k, p]) => [k, pick(p, ['kind', 'move', 'laid'])]),
-      preview: { end: preview.end.kind, points: preview.points.map((p) => [n(p.x), n(p.z)]) },
+      preview: preview ? { end: preview.end.kind, points: preview.points.map((p) => [n(p.x), n(p.z)]) } : null,
     };
   }
   function checkShotPath() {
     const r = state.shotCheck;
     state.shotCheck = null;
-    if (!r || r.preview.end === 'exit' || !state.contacts) return;
+    if (!r || !state.contacts) return;
     const real = [...state.contacts.map((c) => [c.x, c.z]), [hero.x, hero.z]];
+    r.real = real.map(([x, z]) => [Math.round(x * 1e5) / 1e5, Math.round(z * 1e5) / 1e5]); // (the bug report has it too)
+    if (!r.preview || r.preview.end === 'exit') return;
     const pts = r.preview.points;
     const tol = CONFIG.aim.mismatchTolerance;
     let off = null;
@@ -728,6 +729,88 @@ export function createGame(container, levels, startIndex = 0) {
     console.warn('Dungeonball: the shot left its preview at point', off, r);
     offerReport(JSON.stringify(r));
   }
+  // --- Bug reports (your request): a button at the bottom left, always there.
+  // It opens a panel with an optional message; Send posts the report (the
+  // message, everything as it was just before your last shot, its preview and
+  // real path, and the board now) to CONFIG.bugReport.endpoint, or, where that
+  // fails, copies it to the clipboard to paste to Claude.
+  function setupBugReport() {
+    const btn = document.createElement('button');
+    btn.className = 'bug-btn';
+    btn.textContent = 'Bug';
+    btn.title = 'Report a bug';
+    const panel = document.createElement('div');
+    panel.className = 'bug-panel';
+    panel.hidden = true;
+    panel.innerHTML = '<p>What went wrong? (optional)</p><textarea maxlength="2000" placeholder="e.g. the preview said I\'d hit the goblin, but I stopped short"></textarea><div class="bug-row"><button class="bug-cancel">Cancel</button><button class="bug-send primary">Send</button></div><p class="bug-status"></p>';
+    const text = panel.querySelector('textarea');
+    const status = panel.querySelector('.bug-status');
+    const send = panel.querySelector('.bug-send');
+    const stop = (e) => e.stopPropagation(); // (taps here aren't aims)
+    for (const el of [btn, panel]) for (const ev of ['pointerdown', 'pointerup', 'click']) el.addEventListener(ev, stop);
+    btn.onclick = () => {
+      panel.hidden = !panel.hidden;
+      status.textContent = '';
+      send.disabled = false;
+      if (!panel.hidden) text.focus();
+    };
+    panel.querySelector('.bug-cancel').onclick = () => (panel.hidden = true);
+    send.onclick = async () => {
+      send.disabled = true;
+      const report = bugReport(text.value.trim());
+      const json = JSON.stringify(report);
+      status.textContent = 'Sending…';
+      try {
+        const res = await fetch(CONFIG.bugReport.endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: json });
+        if (!res.ok) throw new Error(`${res.status}`);
+        const out = await res.json().catch(() => ({}));
+        status.textContent = out.url ? 'Sent, thank you.' : 'Sent, thank you.';
+        text.value = '';
+        setTimeout(() => (panel.hidden = true), 1800);
+      } catch {
+        // Nowhere to send it from here: copy it instead.
+        try {
+          await navigator.clipboard.writeText(json);
+          status.textContent = "Couldn't send it from here, so it's copied: paste it to Claude.";
+        } catch {
+          const t = document.createElement('textarea');
+          t.className = 'shot-report-text';
+          t.value = json;
+          document.body.appendChild(t);
+          t.select();
+          status.textContent = "Couldn't send or copy it: select the text and copy it.";
+        }
+        send.disabled = false;
+      }
+    };
+    container.append(btn, panel);
+  }
+  function bugReport(message) {
+    const n = (v) => (typeof v === 'number' ? Math.round(v * 1e5) / 1e5 : v);
+    return {
+      kind: 'dungeonball-bug-report',
+      message,
+      build: typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev',
+      at: new Date().toISOString(),
+      page: location.href.split('#')[0].slice(0, 200),
+      agent: navigator.userAgent,
+      screen: `${innerWidth}x${innerHeight}@${devicePixelRatio}`,
+      level: level.name,
+      phase: state.phase,
+      shots: state.shots,
+      gold: state.gold,
+      cards: [...state.cards],
+      // Everything as it was just before your last shot (so it can be replayed), its preview and its real path.
+      lastShot: state.lastShot ?? null,
+      // And the board now.
+      now: {
+        hero: { x: n(hero.x), z: n(hero.z), hp: hero.hp, vx: n(hero.vx), vz: n(hero.vz) },
+        balls: world.balls.filter((b) => b !== hero).map((b) => ({ id: b.id, type: b.type ?? null, x: n(b.x), z: n(b.z), vx: n(b.vx), vz: n(b.vz), hp: b.hp })),
+      },
+      stalls: state.stalls ?? [],
+    };
+  }
+
   let reportBox = null;
   function offerReport(json) {
     reportBox?.remove();
@@ -908,6 +991,7 @@ export function createGame(container, levels, startIndex = 0) {
     if (shot.cancel || shot.speed <= CONFIG.physics.stopThreshold) return;
     state.shotFrom = { x: hero.x, z: hero.z }; // a knockout before your next shot puts you back here
     state.shotCheck = shotReport(shot, state.shownPreview); // to catch the preview being wrong
+    state.lastShot = state.shotCheck; // (and for a bug report: everything as it was before your last shot)
     hero.vx = shot.dirX * shot.speed;
     hero.vz = shot.dirZ * shot.speed;
     state.phase = 'shot';
@@ -2458,6 +2542,7 @@ export function createGame(container, levels, startIndex = 0) {
 
   window.addEventListener('keydown', (e) => {
     if (document.body.classList.contains('editing')) return; // the level editor has the keyboard
+    if (e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement) return; // typing (a bug report)
     if (e.key === 'd' || e.key === '`') debug.hidden = !debug.hidden;
     if (e.key === 'p') perfView.hidden = !perfView.hidden;
     if (e.key === 'Escape') cancelAim();
@@ -3062,6 +3147,7 @@ export function createGame(container, levels, startIndex = 0) {
     requestAnimationFrame(frame);
   }
   dealStartingCards();
+  setupBugReport();
   loadLevel(startIndex);
   levelBanner();
   requestAnimationFrame(frame);

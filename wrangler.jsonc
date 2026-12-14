@@ -1,9 +1,16 @@
-// Cloudflare deploy (Workers with static assets): `npm run build` writes the
-// game to dist/, and `npx wrangler deploy` serves that folder as is.
+// Cloudflare deploy (a Worker with static assets): `npm run build` writes the
+// game to dist/, and `npx wrangler deploy` serves that folder, with the
+// Worker in worker/index.js in front of it for the bug-report endpoint
+// (POST /api/bug-report; everything else is the game's files, as before).
 {
   "name": "dungeonball26", // must match the Worker's name in Cloudflare
   "compatibility_date": "2025-09-01",
+  "main": "worker/index.js",
   "assets": {
-    "directory": "./dist"
+    "directory": "./dist",
+    "binding": "ASSETS"
+  },
+  "vars": {
+    "GITHUB_REPO": "k0ik/Dungeonball26"
   }
 }

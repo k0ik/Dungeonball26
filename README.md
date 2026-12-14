@@ -45,3 +45,20 @@ The game is deployed to Cloudflare as a Worker serving static assets
 (`wrangler.jsonc`): Cloudflare runs `npm run build`, then `npx wrangler deploy`,
 which serves `dist/`. Every push to the production branch (set under the
 project's Settings → Build → Branch control) redeploys it.
+
+### Bug reports
+
+The game's **Bug** button (bottom left) posts a report to `/api/bug-report`,
+which the Worker in `worker/index.js` files as a GitHub issue on the repo
+(labelled `bug-report`), with everything as it was before your last shot
+attached so it can be replayed. To switch it on, once:
+
+1. On GitHub: Settings → Developer settings → Personal access tokens →
+   Fine-grained tokens → Generate new token. Repository access: only this
+   repo. Permissions: Issues → Read and write. Nothing else.
+2. In Cloudflare: Workers & Pages → `dungeonball26` → Settings → Variables
+   and Secrets → Add → type **Secret**, name `GITHUB_TOKEN`, value the token.
+
+Until then (and on pages that can't reach the Worker, like the claude.ai
+preview), the button copies the report to the clipboard instead.
+

@@ -50,6 +50,14 @@ export const CONFIG = {
     minChords: 4, // ...but at least this many per quarter circle
   },
 
+  // Bug reports (game.js setupBugReport): the button at the bottom left.
+  // Reports are POSTed here (the Cloudflare Worker in worker/index.js files
+  // them as GitHub issues); where that fails (no Worker, or a page that can't
+  // reach it), the report is copied to the clipboard instead, to paste to Claude.
+  bugReport: {
+    endpoint: '/api/bug-report',
+  },
+
   aim: {
     cancelRadius: 0.6, // releasing closer than this to the hero cancels the shot
     fineAim: 0.2, // with Shift held, the drag (and an arrow nudge) moves at this share of the speed

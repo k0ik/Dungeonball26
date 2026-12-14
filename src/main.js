@@ -22,6 +22,7 @@ import sleepyTimes from './levels/sleepy-times.txt?raw';
 import precisionPractice from './levels/precision-practice.txt?raw';
 import currents from './levels/currents.txt?raw';
 import spiderDen from './levels/spider-den.txt?raw';
+import microcircuit from './levels/microcircuit.txt?raw';
 import goldRush from './levels/gold-rush.txt?raw';
 import barBrawl from './levels/bar-brawl.txt?raw';
 
@@ -35,6 +36,7 @@ const LEVELS = [
   { id: 'double-tap', name: 'Double Tap', text: doubleTap, message: 'Knock enemies into walls and hit them again on rebound.' },
   { id: 'fight', name: 'Fight!', text: fight, message: 'Knock enemies into each other!' },
   { id: 'barrel-run', name: 'Barrel Run', text: barrelRun, message: 'Break barrels open to find health potions, shields and more.' },
+  { id: 'microcircuit', name: 'Microcircuit', text: microcircuit },
   { id: 'gold-rush', name: 'Gold Rush', text: goldRush },
   { id: 'bar-brawl', name: 'Bar Brawl', text: barBrawl },
   { id: 'spider-den', name: 'Spider Den', text: spiderDen },

@@ -27,7 +27,7 @@ import { setFaceView } from './render/faces.js';
 import { createCombat, createEnemy } from './combat.js';
 import { canSee, lungeClear } from './sight.js';
 import { lungeVelocity, lungeSafe, patrolMove, pickPatrollers, walkDistances, seekerMove } from './turns.js';
-import { shotFromDrag, previewPath } from './aim.js';
+import { shotFromDrag, previewPath, heldShot } from './aim.js';
 import { buildLevelView, tickLevelView } from './render/levelView.js';
 import { themeOf } from './render/themes.js';
 import { setSeeThrough } from './render/materials.js';
@@ -585,6 +585,7 @@ export function createGame(container, levels, startIndex = 0) {
     }
     state.aiming = true;
     state.shownShot = null; // nothing shown yet for this drag
+    aimHistory.length = 0; // (and no frames of it yet, for the lift-off guard)
     state.pointerId = e.pointerId;
     canvas.setPointerCapture(e.pointerId);
     aimCamera = viewCam.camera.clone();
@@ -959,6 +960,23 @@ export function createGame(container, levels, startIndex = 0) {
   }
   canvas.addEventListener('contextmenu', (e) => e.preventDefault()); // the right button pans
 
+  // The last moments of each drag, a frame at a time, for the lift-off
+  // guard: { t, x, y, shot, preview }.
+  const aimHistory = [];
+  /**
+   * What a finger's release should fire. Lifting a finger rolls its contact
+   * point a few pixels in the last frame or two, which nudges the angle and
+   * power after the player has already settled on the preview (the bug
+   * reports' shots matched their final preview exactly, yet not the one the
+   * player had been looking at). So when the pointer moved only a little in
+   * the last liftGuardMs, fire what showed liftGuardMs ago. A deliberate
+   * flick moves further than that and fires as it stands (aim.js heldShot).
+   */
+  function liftGuard(e) {
+    if (e.pointerType === 'mouse') return null;
+    return heldShot(aimHistory, performance.now(), CONFIG.aim);
+  }
+
   function endAim(e, fire) {
     if (e.pointerId === pan.pointerId) {
       pan.pointerId = null;
@@ -979,6 +997,12 @@ export function createGame(container, levels, startIndex = 0) {
     // point instead lets a finger's lift-off jitter nudge the angle, which a
     // long bank shot turns into a visible miss.
     let shot = state.shownShot;
+    let shownPreview = state.shownPreview;
+    const held = shot && liftGuard(e);
+    if (held) {
+      shot = held.shot;
+      shownPreview = held.preview;
+    }
     if (!shot) {
       if (!aimLocked) {
         const rect = canvas.getBoundingClientRect();
@@ -990,7 +1014,8 @@ export function createGame(container, levels, startIndex = 0) {
     }
     if (shot.cancel || shot.speed <= CONFIG.physics.stopThreshold) return;
     state.shotFrom = { x: hero.x, z: hero.z }; // a knockout before your next shot puts you back here
-    state.shotCheck = shotReport(shot, state.shownPreview); // to catch the preview being wrong
+    state.shotCheck = shotReport(shot, shownPreview); // to catch the preview being wrong
+    if (held) state.shotCheck.liftGuard = { ms: held.ms, px: held.px }; // (the report says the guard stepped in)
     state.lastShot = state.shotCheck; // (and for a bug report: everything as it was before your last shot)
     hero.vx = shot.dirX * shot.speed;
     hero.vz = shot.dirZ * shot.speed;
@@ -2893,6 +2918,8 @@ export function createGame(container, levels, startIndex = 0) {
           });
       aimView.show(hero, shot, preview, { from: press, to: state.pointer }, dt);
       state.shownPreview = preview; // debugging: the path the preview showed
+      aimHistory.push({ t: performance.now(), x: aimPx.x, y: aimPx.y, shot, preview });
+      while (aimHistory.length > 2 && performance.now() - aimHistory[1].t > CONFIG.aim.liftGuardMs * 3) aimHistory.shift();
       // Walls turn see-through along the hero's whole line (on through the
       // split); the camera fits all of it, the other ball's line too.
       seePath = preview ? [...preview.points, ...(preview.split?.hero?.points ?? [])] : null;

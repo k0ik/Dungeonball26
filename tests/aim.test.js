@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { shotFromDrag, canGrab, previewPath } from '../src/aim.js';
+import { shotFromDrag, canGrab, previewPath, heldShot } from '../src/aim.js';
 import { parseLevel } from '../src/level.js';
 import { createWorld, createBall, stepWorld, isAtRest, applyBumperKick, applyBumperKicks } from '../src/physics.js';
 import { CONFIG } from '../src/config.js';
@@ -54,6 +54,40 @@ test('preview shows one bounce, then stops at the next contact', () => {
   assert.equal(p.bends, 1);
   assert.equal(p.stopped, false);
   assert.equal(p.points.length, 3);
+});
+
+test('a preview cut short at its second wall says which way the ball carries on', () => {
+  const box = parseLevel('#####\n#...#\n#.S.#\n#...#\n#####');
+  const p = previewPath(box, { x: 2.5, z: 2.5, radius: hero.radius }, Math.SQRT1_2, -Math.SQRT1_2, A.maxLaunchSpeed);
+  assert.equal(p.end.kind, 'wall');
+  assert.ok(p.end.out && p.end.out.speed > 0, 'it still has speed');
+  assert.ok(Math.abs(Math.hypot(p.end.out.x, p.end.out.z) - 1) < 1e-9, 'a unit direction');
+  // It leaves the wall it ended at: back toward the box's middle.
+  const mid = { x: 2.5 - p.end.x, z: 2.5 - p.end.z };
+  assert.ok(p.end.out.x * mid.x + p.end.out.z * mid.z > 0);
+});
+
+test('lift-off guard: a small last-moment wobble fires the shot shown a moment earlier', () => {
+  const G = { liftGuardMs: 90, liftGuardPx: 10 };
+  const shot = (dirX) => ({ dirX, dirZ: 0, speed: 5, cancel: false });
+  const frames = [
+    { t: 0, x: 100, y: 100, shot: shot(1) },
+    { t: 50, x: 100, y: 100, shot: shot(1) },
+    { t: 100, x: 100, y: 100, shot: shot(1) }, // settled, the player looking at this
+    { t: 183, x: 104, y: 103, shot: shot(0.9) }, // the finger rolls as it lifts
+  ];
+  const held = heldShot(frames, 200, G);
+  assert.equal(held.shot.dirX, 1, 'the settled shot fires');
+  assert.equal(held.ms, 100);
+  assert.equal(held.px, 5);
+  // A real move (a flick) fires as it stands.
+  const flick = [...frames.slice(0, 3), { t: 183, x: 130, y: 140, shot: shot(0.5) }];
+  assert.equal(heldShot(flick, 200, G), null);
+  // Nothing old enough yet, or the guard off: nothing held.
+  assert.equal(heldShot(frames, 60, G), null);
+  assert.equal(heldShot(frames, 200, { ...G, liftGuardMs: 0 }), null);
+  // Held still all along: the newest frame is old enough itself, so it fires.
+  assert.equal(heldShot(frames.slice(0, 3), 300, G), null);
 });
 
 test('an enemy in the way ends the preview at the contact, with a split for both balls', () => {

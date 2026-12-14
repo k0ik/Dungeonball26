@@ -67,6 +67,12 @@ export const CONFIG = {
     // edgePushMinPx) keeps lengthening it toward full power, at up to
     // edgePushRate screen widths a second, so a ball by the edge of the
     // screen can still be pulled back hard on a touch screen.
+    // Lift-off guard (touch and pen): if the pointer moved no more than
+    // liftGuardPx (screen pixels) in the last liftGuardMs before release,
+    // the shot the preview showed liftGuardMs ago fires, not the one a
+    // finger's lift-off roll nudged it to (game.js liftGuard).
+    liftGuardMs: 90,
+    liftGuardPx: 10,
     mismatchTolerance: 0.05, // tiles: a real shot this far off its preview is reported (game.js checkShotPath)
     edgePushZone: 0.12,
     edgePushMinPx: 28,
@@ -130,7 +136,11 @@ export const CONFIG = {
     ghostDiscMin: 0.15, // the disc's radius (share of the ring's) just above discFrom
     ghostDiscMax: 0.9,
     ghostOpacity: 0.95, // at a ball
-    ghostDimOpacity: 0.45, // at a wall or where the ball stops
+    ghostDimOpacity: 0.45, // where the ball stops
+    // A preview cut short at its second wall: no ghost ring there (the ball
+    // doesn't stop), but the line runs on a little along the way it bounces
+    // off, fading out, so it reads as "carries on from here".
+    wallRunOn: 1.6, // tiles, leaving the wall fast (shorter when slower, never below half)
     // The split after a ball contact: evenly spaced dots that fade to nothing.
     splitDotSpacing: 0.22, // about a third of a ball's width
     splitDotRadius: 0.035,

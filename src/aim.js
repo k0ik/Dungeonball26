@@ -66,7 +66,8 @@ export function canGrab(hero, pointer) {
  * no line.
  *
  * Returns { points: [start, bend?, end], bends, stopped, fell, end, split }:
- * `end` is { x, z, kind: 'stop' | 'wall' | 'ball' | 'fall' | 'exit', arrival } (an exit end also has its col, row) with
+ * `end` is { x, z, kind: 'stop' | 'wall' | 'ball' | 'fall' | 'exit', arrival } (an exit end also has its col, row;
+ * a wall end has `out`, the unit direction and speed it leaves that wall at) with
  * the ghost's speed as it got there; `split` (after a ball contact) is
  * { hero: line, other: line | null }, a line being { points, speed, fell }
  * with the speed just after the hit.
@@ -181,7 +182,13 @@ export function previewPath(level, hero, dirX, dirZ, speed, others = [], statics
     }
     if (mine.length) {
       // A wall or fixed object: the first is the bounce, the second ends it.
-      if (bends >= A.previewBounces) return done('wall', before);
+      if (bends >= A.previewBounces) {
+        // Cut short: the ball carries on, off this wall (the way it leaves).
+        const res = done('wall', before);
+        const v = speedOf(ghost);
+        if (v > 0) res.end.out = { x: ghost.vx / v, z: ghost.vz / v, speed: v };
+        return res;
+      }
       bends++;
       points.push({ x: ghost.x, z: ghost.z });
     }
@@ -215,4 +222,29 @@ export function previewPath(level, hero, dirX, dirZ, speed, others = [], statics
     const out = (l) => l && { points: l.points, speed: l.speed, fell: l.fell };
     return { hero: out(lines[0]), other: out(lines[1]) ?? null };
   }
+}
+
+/**
+ * The lift-off guard's pick (game.js liftGuard): from a drag's frames,
+ * oldest first ({ t, x, y, shot, preview }, t in ms and x, y in screen
+ * pixels), the frame to fire on release at `now`. That's the newest frame at
+ * least liftGuardMs old, if the pointer moved no more than liftGuardPx from
+ * it to the newest frame; otherwise null (fire the newest as it stands).
+ * The result carries how far back it reached (ms) and how far the pointer
+ * had moved since (px).
+ */
+export function heldShot(frames, now, { liftGuardMs, liftGuardPx }) {
+  if (!liftGuardMs || frames.length < 2) return null;
+  const last = frames[frames.length - 1];
+  let then = null;
+  for (let i = frames.length - 1; i >= 0; i--) {
+    if (now - frames[i].t >= liftGuardMs) {
+      then = frames[i];
+      break;
+    }
+  }
+  if (!then || then === last || !then.shot || then.shot.cancel) return null;
+  const moved = Math.hypot(last.x - then.x, last.y - then.y);
+  if (moved > liftGuardPx) return null;
+  return { ...then, ms: Math.round(now - then.t), px: Math.round(moved * 10) / 10 };
 }

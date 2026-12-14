@@ -220,6 +220,36 @@ export function createAimView(yaw = 0) {
   exitRun.visible = false;
   group.add(exitMark, exitRun);
 
+  // A preview cut short at its second wall: the line carries on along the
+  // bounce in its end colour, fading out (it doesn't stop there).
+  const ON = 8;
+  const onGeo = new THREE.BufferGeometry();
+  onGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(ON * 2 * 3), 3));
+  const onCol = new Float32Array(ON * 2 * 4);
+  onGeo.setAttribute('color', new THREE.BufferAttribute(onCol, 4));
+  const onIdx = [];
+  for (let i = 0; i + 1 < ON; i++) onIdx.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
+  onGeo.setIndex(onIdx);
+  const runOn = new THREE.Mesh(onGeo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  runOn.frustumCulled = false;
+  runOn.visible = false;
+  group.add(runOn);
+  function layRunOn(end, len, col) {
+    const sx = -end.out.z * (A.lineWidth / 2);
+    const sz = end.out.x * (A.lineWidth / 2);
+    const posA = onGeo.attributes.position.array;
+    for (let i = 0; i < ON; i++) {
+      const t = i / (ON - 1);
+      const x = end.x + end.out.x * len * t;
+      const z = end.z + end.out.z * len * t;
+      posA.set([x + sx, Y, z + sz, x - sx, Y, z - sz], i * 6);
+      const alpha = 0.95 * (1 - t) * (1 - t);
+      for (const k of [0, 1]) onCol.set([col.r, col.g, col.b, alpha], (i * 2 + k) * 4);
+    }
+    onGeo.attributes.position.needsUpdate = true;
+    onGeo.attributes.color.needsUpdate = true;
+  }
+
   // A path that ends in a pit or lava ends in a red warning: a ring with an X.
   const fallMat = new THREE.MeshBasicMaterial({ color: CONFIG.colors.fallWarning, transparent: true, opacity: 0.95, depthWrite: false });
   const fallMark = new THREE.Group();
@@ -288,7 +318,7 @@ export function createAimView(yaw = 0) {
     showTurn(hero, dt) {
       group.visible = true;
       turnRing.show(hero, dt);
-      for (const o of [exitMark, exitRun, segments, stroke, xMark, powerMark, ghost, dots, fallMark]) o.visible = false;
+      for (const o of [exitMark, exitRun, runOn, segments, stroke, xMark, powerMark, ghost, dots, fallMark]) o.visible = false;
     },
     /**
      * shot: from shotFromDrag; path: from previewPath, or null (cancel);
@@ -308,7 +338,7 @@ export function createAimView(yaw = 0) {
 
       const on = !!path;
       for (const o of [segments, powerMark, ghost, dots]) o.visible = on;
-      exitMark.visible = exitRun.visible = false;
+      exitMark.visible = exitRun.visible = runOn.visible = false;
       fallMark.visible = on && path.fell;
       if (!on) return;
 
@@ -355,7 +385,8 @@ export function createAimView(yaw = 0) {
       // The ghost ring where it ends (the fall mark instead, at a pit).
       const end = path.end ?? { ...pts[pts.length - 1], kind: 'stop', arrival: 0 };
       const toExit = end.kind === 'exit';
-      ghost.visible = !path.fell && !toExit;
+      const cutShort = end.kind === 'wall' && !!end.out;
+      ghost.visible = !path.fell && !toExit && !cutShort;
       exitMark.visible = exitRun.visible = toExit;
       if (toExit) {
         exitMark.position.set(end.col + 0.5, S.frameHeight + 0.01, end.row + 0.5);
@@ -378,6 +409,9 @@ export function createAimView(yaw = 0) {
       if (path.split) {
         for (const line of [path.split.hero, path.split.other]) if (line) d = addDots(d, line.points, brightness(line.speed));
       }
+      // Cut short at a wall: the line runs on along the bounce, fading.
+      runOn.visible = cutShort;
+      if (cutShort) layRunOn(end, A.wallRunOn * Math.max(0.5, Math.min(1, end.out.speed / (0.6 * A.maxLaunchSpeed))), powerColor(shot.fill, color));
       dots.count = d;
       dots.instanceMatrix.needsUpdate = true;
       if (dots.instanceColor) dots.instanceColor.needsUpdate = true;

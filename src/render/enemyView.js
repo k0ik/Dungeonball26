@@ -225,6 +225,117 @@ function beachValve(r) {
 }
 
 /**
+ * A Golem's body (your concept and your notes on it): tightly packed stone
+ * masses, not a smooth sphere with cracks. Each stone is the patch of sphere
+ * nearest its seed, raised into a low-poly block: cut by a few flat planes
+ * tipped this way and that (so it has broad facets), each stone its own
+ * shade of terracotta or sandstone and each facet a touch lighter or
+ * darker. Between stones, wide V-shaped crevices with flat walls, shaded
+ * dark, so they read as gaps. Round the face (+z, where the face sits as
+ * the body turns with it): a heavy brow stone over each eye and a broad jaw
+ * stone under the mouth, standing out further, the cheeks between set
+ * back. The silhouette stays round: stones stay within a few hundredths of
+ * the radius.
+ */
+function golemStones(r, id = '') {
+  const G = CONFIG.render.golem;
+  const S = G.stones;
+  let seed = 7;
+  for (const ch of String(id)) seed = (seed * 31 + ch.charCodeAt(0)) % 2147483647;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const v3 = (x, y, z) => new THREE.Vector3(x, y, z).normalize();
+  // The face's stones first (fixed, so every golem has its brow and jaw),
+  // then the rest, spread round the sphere, kept clear of the face's.
+  const stones = [
+    { dir: v3(-0.34, 0.44, 0.83), h: S.brow, brow: true },
+    { dir: v3(0.34, 0.44, 0.83), h: S.brow, brow: true },
+    { dir: v3(0, -0.6, 0.8), h: S.jaw, jaw: true },
+    { dir: v3(-0.62, -0.08, 0.78), h: 0.99 }, // cheeks, set back
+    { dir: v3(0.62, -0.08, 0.78), h: 0.99 },
+    { dir: v3(0, 0.05, 1), h: 0.975 }, // the middle of the face, between the eyes and mouth
+  ];
+  const rest = S.count;
+  for (let i = 0; i < rest * 3 && stones.length < 6 + rest; i++) {
+    const y = 1 - ((i + 0.5) / (rest * 3)) * 2;
+    const rr = Math.sqrt(1 - y * y);
+    const a = i * 2.39996 + rnd() * 0.5;
+    const d = v3(Math.cos(a) * rr + (rnd() - 0.5) * 0.3, y + (rnd() - 0.5) * 0.3, Math.sin(a) * rr + (rnd() - 0.5) * 0.3);
+    if (stones.some((s) => s.dir.angleTo(d) < 0.62)) continue;
+    stones.push({ dir: d, h: S.height[0] + rnd() * (S.height[1] - S.height[0]) });
+  }
+  // Each stone: its shade, and its facets (planes: a normal tipped from its
+  // direction, at its height), each facet with its own tone.
+  const up = new THREE.Vector3();
+  for (const s of stones) {
+    s.color = new THREE.Color(S.palette[Math.floor(rnd() * S.palette.length)]);
+    up.set(0, 1, 0);
+    if (Math.abs(s.dir.y) > 0.9) up.set(1, 0, 0);
+    const t1 = new THREE.Vector3().crossVectors(s.dir, up).normalize();
+    const t2 = new THREE.Vector3().crossVectors(s.dir, t1).normalize();
+    s.planes = [];
+    const nf = S.facets;
+    for (let j = 0; j < nf; j++) {
+      const a = (j / nf) * Math.PI * 2 + rnd() * 0.8;
+      const tilt = S.tilt * (0.55 + rnd() * 0.6);
+      const n = s.dir.clone().addScaledVector(t1, Math.cos(a) * tilt).addScaledVector(t2, Math.sin(a) * tilt).normalize();
+      s.planes.push({ n, tone: 1 + (rnd() - 0.5) * 2 * S.facetTone });
+    }
+    // The brow stones' facets tip down over the eyes; the jaw's up under the mouth (a heavier look).
+    if (s.brow) s.planes.push({ n: s.dir.clone().add(new THREE.Vector3(0, -0.55, 0.15)).normalize(), tone: 0.82 });
+    if (s.jaw) s.planes.push({ n: s.dir.clone().add(new THREE.Vector3(0, 0.5, 0.1)).normalize(), tone: 0.9 });
+    // A flat top (facing straight out), the stone's largest face.
+    s.planes.push({ n: s.dir.clone(), tone: 1.04 });
+  }
+  const geo = new THREE.IcosahedronGeometry(r, G.detail);
+  const pos = geo.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  const dark = new THREE.Color(S.creviceColor);
+  const c = new THREE.Color();
+  const d = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    d.fromBufferAttribute(pos, i).normalize();
+    // Its stone, and how far into it (to the nearest edge with a neighbour).
+    let s1 = null;
+    let a1 = Infinity;
+    let a2 = Infinity;
+    for (const s of stones) {
+      const a = d.angleTo(s.dir);
+      if (a < a1) {
+        a2 = a1;
+        a1 = a;
+        s1 = s;
+      } else if (a < a2) a2 = a;
+    }
+    const edge = (a2 - a1) / 2; // angle from the border between the two stones
+    // The stone's block: the nearest of its planes along this direction.
+    let k = Infinity;
+    let face = null;
+    for (const p of s1.planes) {
+      const dot = d.dot(p.n);
+      if (dot <= 0.2) continue;
+      const t = s1.h / dot;
+      if (t < k) {
+        k = t;
+        face = p;
+      }
+    }
+    k = Math.min(k, s1.h + 0.04);
+    // The crevice: a V of flat walls down to its floor.
+    const floor = 1 - S.creviceDepth;
+    const wall = floor + (edge / S.crevice) * (s1.h - floor) * 1.6;
+    const inCrevice = wall < k;
+    if (inCrevice) k = wall;
+    pos.setXYZ(i, d.x * r * k, d.y * r * k, d.z * r * k);
+    c.copy(s1.color).multiplyScalar(face.tone);
+    if (inCrevice) c.lerp(dark, Math.min(1, 0.55 + 0.45 * (1 - edge / S.crevice)));
+    colors.set([c.r, c.g, c.b], i * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
  * A Golem's body (your concept): a sphere of rounded rock chunks, each its
  * own dome, chiselled flat (flat-shaded facets), with dark seams between.
  * Cells round seed points on the sphere (one per chunk, jittered per golem);
@@ -381,7 +492,7 @@ export function createEnemyView(ball) {
   // about to hatch (the last, smallest pieces just die, so they're whole).
   // A Golem (your concept): a ball of rounded rock chunks, chiselled, with dark seams between them.
   if (golem || lavaGolem) {
-    body.geometry = golemRock(r, ball.id, lavaGolem ? CONFIG.render.lavaGolem : CONFIG.render.golem);
+    body.geometry = lavaGolem ? golemRock(r, ball.id, CONFIG.render.lavaGolem) : golemStones(r, ball.id);
     body.material = clearOccluder(toonMaterial(0xffffff, { vertexColors: true, flatShading: true }));
     // (The outline grown along smooth normals: the facets' own would split it into shards.)
     const smooth = mergeVertices(body.geometry.clone().deleteAttribute('color').deleteAttribute('normal').deleteAttribute('uv'));

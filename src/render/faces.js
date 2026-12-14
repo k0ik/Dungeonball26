@@ -678,30 +678,29 @@ export const ghostHurtFace = () => faceTexture('ghostHurt', (g) => ghostFace(g, 
  * shut, a crooked grimace).
  */
 function golemFace(g, mood) {
+  // A cavity carved into the rock: near black, no rim round it. Inside,
+  // shaded edges: the lower inner wall catches a little warm light, the
+  // upper one falls into deep shadow.
   const hole = (path) => {
-    // The lip: lighter rock round the hole, brightest below.
-    g.save();
     path();
-    g.lineWidth = 7;
-    g.strokeStyle = 'rgba(232, 172, 120, 0.85)';
-    g.translate(0, 1.5);
-    g.stroke();
-    g.restore();
-    // The hole: near black, a little warmer at the bottom.
-    path();
-    const grad = g.createLinearGradient(0, 30, 0, 110);
-    grad.addColorStop(0, '#120804');
-    grad.addColorStop(1, '#2e160a');
-    g.fillStyle = grad;
+    g.fillStyle = '#100604';
     g.fill();
-    // Its upper edge in shadow.
     g.save();
     path();
     g.clip();
-    g.lineWidth = 6;
-    g.strokeStyle = 'rgba(0, 0, 0, 0.6)';
-    g.translate(0, 3);
+    g.lineWidth = 5;
+    g.translate(0, -3); // (a stroke shifted up, clipped: a band along the bottom inside edge)
     path();
+    g.strokeStyle = 'rgba(90, 38, 20, 0.45)';
+    g.stroke();
+    g.restore();
+    g.save();
+    path();
+    g.clip();
+    g.lineWidth = 9;
+    g.translate(0, 4); // (and shifted down: a band along the top)
+    path();
+    g.strokeStyle = 'rgba(0, 0, 0, 0.9)';
     g.stroke();
     g.restore();
   };
@@ -723,9 +722,10 @@ function golemFace(g, mood) {
     hole(poly([[24, 42], [54, 54], [56, 68], [42, 76], [26, 68], [22, 52]]));
     hole(poly([[104, 42], [74, 54], [72, 68], [86, 76], [102, 68], [106, 52]]));
   } else if (mood === 'aware') {
-    hole(oval(42, 52, 15, 16));
-    hole(oval(88, 52, 14, 15));
-    hole(poly([[52, 88], [80, 84], [84, 100], [66, 106], [50, 100]]));
+    // Alert: startled, exaggerated: wide round eyes, a big O of a mouth.
+    hole(oval(40, 50, 18, 19));
+    hole(oval(89, 50, 17, 18));
+    hole(oval(66, 96, 12, 15));
   } else if (mood === 'attack') {
     hole(poly([[22, 40], [56, 54], [54, 64], [38, 66], [24, 56]]));
     hole(poly([[106, 40], [72, 54], [74, 64], [90, 66], [104, 56]]));

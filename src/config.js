@@ -926,6 +926,24 @@ export const CONFIG = {
     // golemRock): a ball of rounded rock chunks with dark seams, its face
     // holes in the rock.
     golem: {
+      // Stones (golemStones): the body is tightly packed stone masses, each
+      // cut by a few flat planes (broad low-poly facets), with wide dark
+      // V-shaped crevices between them; a heavy brow stone over each eye and
+      // a broad jaw stone under the mouth.
+      stones: {
+        count: 15, // stones round it (besides the brow and jaw stones)
+        facets: 4, // flat planes cutting each stone
+        tilt: 0.6, // how far its facets tip from facing straight out
+        height: [0.98, 1.04], // how far out a stone stands (ball radii), varied
+        crevice: 0.24, // the crevices' width (on the unit sphere)
+        creviceDepth: 0.17, // and depth (ball radii)
+        creviceColor: 0x24100a, // dark: they read as gaps
+        // Several shades of terracotta and sandstone, one per stone.
+        palette: [0xc0805a, 0xb06c47, 0xd09868, 0xa45f3c, 0xc98d5f, 0xd6a878, 0xb8774f],
+        facetTone: 0.14, // each facet a little lighter or darker
+        brow: 1.07, // the brow stones stand this far out (ball radii)
+        jaw: 1.06,
+      },
       color: 0xc0805a, // the rock (terracotta)
       seamColor: 0x4a2414, // the seams between chunks
       chunks: 14, // rock chunks round it

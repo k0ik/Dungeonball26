@@ -22,6 +22,8 @@ import sleepyTimes from './levels/sleepy-times.txt?raw';
 import precisionPractice from './levels/precision-practice.txt?raw';
 import currents from './levels/currents.txt?raw';
 import spiderDen from './levels/spider-den.txt?raw';
+import theChamp from './levels/the-champ.txt?raw';
+import rooms from './levels/rooms.txt?raw';
 import wineCellar from './levels/wine-cellar.txt?raw';
 import breakthrough from './levels/breakthrough.txt?raw';
 import iceHockey from './levels/ice-hockey.txt?raw';
@@ -39,6 +41,8 @@ const LEVELS = [
   { id: 'double-tap', name: 'Double Tap', text: doubleTap, message: 'Knock enemies into walls and hit them again on rebound.' },
   { id: 'fight', name: 'Fight!', text: fight, message: 'Knock enemies into each other!' },
   { id: 'barrel-run', name: 'Barrel Run', text: barrelRun, message: 'Break barrels open to find health potions, shields and more.' },
+  { id: 'the-champ', name: 'The Champ', text: theChamp },
+  { id: 'rooms', name: 'Rooms', text: rooms },
   { id: 'wine-cellar', name: 'Wine Cellar', text: wineCellar },
   { id: 'breakthrough', name: 'Breakthrough', text: breakthrough },
   { id: 'ice-hockey', name: 'Ice Hockey', text: iceHockey },

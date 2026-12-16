@@ -2976,7 +2976,7 @@ export function createGame(container, levels, startIndex = 0) {
     objectsView.update(dt);
     updateDaggers(dt);
     effects.update(dt, renderer.getDrawingBufferSize(bufSize).y / (2 * viewCam.halfHeight));
-    trails.update(world.balls, dt);
+    trails.update(world.balls, dt, !!(state.killCam || state.killCut)); // (none during a kill cam)
     iceView.update(ice, state.move ?? 0, dt);
     doorsView.update(dt);
     // Nothing in front of your knocked-out skull hides it in its close-up.
@@ -3116,10 +3116,20 @@ export function createGame(container, levels, startIndex = 0) {
             // You've stopped but something you knocked is still going (an
             // Ice ball sliding away): frame what's moving, with you when it
             // all fits, else just the movers, so nothing rolls on unseen.
-            const withYou = [...points, hero];
-            const pts = rig.widthFor(withYou) <= C.maxFrameWidth ? withYou : points;
+            // Never wider than maxFrameWidth: framing every mover (up to
+            // enemyMaxWidth, 60 tiles) pulled the view out past the whole
+            // level when something rolled on far away. So: you and the
+            // movers nearest you, as many as fit; if none fits with you,
+            // the nearest alone.
+            const near = [...points].sort((a, b) => Math.hypot(a.x - hero.x, a.z - hero.z) - Math.hypot(b.x - hero.x, b.z - hero.z));
+            let pts = [hero];
+            for (const p of near) {
+              if (rig.widthFor([...pts, p]) > C.maxFrameWidth) break;
+              pts.push(p);
+            }
+            if (pts.length === 1) pts = [near[0]];
             state.framePoints = pts;
-            rig.frame(pts, Math.max(tight, enemyFit(pts, realDt)), realDt, 1, C.enemyMaxWidth);
+            rig.frame(pts, Math.min(C.maxFrameWidth, Math.max(tight, enemyFit(pts, realDt))), realDt, 1, C.maxFrameWidth);
           } else rig.follow(hero, points, tight + (C.maxViewWidth - tight) * fast, C.maxFrameWidth, realDt, C.followZoomOutRate);
         }
       }

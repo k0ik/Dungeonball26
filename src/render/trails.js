@@ -35,9 +35,20 @@ export function createTrails(scene) {
   }
 
   return {
-    /** Follow `balls` (the world's), `dt` seconds on. */
-    update(balls, dt) {
+    /**
+     * Follow `balls` (the world's), `dt` seconds on. `hidden` (a kill cam):
+     * no trails at all (its close-up cropped them oddly), and each starts
+     * afresh once it's over.
+     */
+    update(balls, dt, hidden = false) {
       if (!T.on) return;
+      if (hidden) {
+        for (const tr of trails.values()) {
+          tr.points.length = 0;
+          tr.mesh.geometry.setDrawRange(0, 0);
+        }
+        return;
+      }
       const live = new Set(balls);
       for (const [ball, tr] of trails) {
         if (live.has(ball)) continue;

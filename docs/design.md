@@ -203,7 +203,7 @@ Every bonus is paid **the moment it's earned** (`CONFIG.bonuses`), so it's yours
 | Bonus | When | Pays |
 | --- | --- | --- |
 | All Enemies Vanquished | the last enemy dies (tool balls don't count; a golem isn't done until its last piece is; whoever kills it, on either turn); only on levels with enemies; called out at once | +20 |
-| All Treasures Looted | the last chest opens; only on levels with chests; called out at once | +10 |
+| All Treasures Looted | the last chest opens; only on levels with chests; called out once that chest's artifact pick has been dismissed (your note: it used to show before the pick) | +10 |
 | Unscathed | as you reach the exit, if you weren't knocked out on the level | +15 |
 | One-Hit Wonder | every enemy (at least 2) dies in one shot of yours, none having died before it (tool balls don't count; a golem's pieces must all die in that shot); called out at once, on top of All Enemies Vanquished | +50 |
 | Ghost | as you reach the exit, if no enemy saw you at any moment (whenever its "!" would show, the enemy turn included); only on levels with enemies, and not always possible (some enemies see the start) | +25 |

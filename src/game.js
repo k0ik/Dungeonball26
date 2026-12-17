@@ -166,6 +166,7 @@ export function createGame(container, levels, startIndex = 0) {
     lvl: null, // this level's record for its bonuses (loadLevel)
     goldFraction: 0, // Bullionaire's leftover fraction of a gold, carried to the next pickup
     pendingPicks: [], // card picks waiting to open: seconds left for each (see updateCardPicks)
+    afterPicks: [], // callouts held back until every queued pick has been dismissed (afterCardPicks)
     cards: [], // trait cards held (ids), at most CONFIG.cards.slots
     returnBoost: 0, // seconds left of the camera's fast return to you
     shotCoins: 0, // coins taken this shot: the streak count (and the tick's pitch)
@@ -381,6 +382,7 @@ export function createGame(container, levels, startIndex = 0) {
   const bombsPending = () => enemies().some((e) => e.type === 'bomb' && e.fuse != null && world.balls.includes(e));
 
   function loadLevel(i) {
+    state.afterPicks = [];
     levelIndex = (i + levels.length) % levels.length;
     const def = levels[levelIndex];
     hud.setMessage(def.message ?? null);
@@ -1520,10 +1522,18 @@ export function createGame(container, levels, startIndex = 0) {
    */
   function bonus(name, gold, callout = true, eyebrow = '') {
     state.lvl?.bonuses.push({ name, gold });
-    if (callout) {
-      sfx.play('comboKill', 0.6, { pitch: 1.2 });
-      hud.callout(name.endsWith('!') ? name : `${name}!`, '', 0, '', eyebrow);
-    }
+    if (callout) bonusCallout(name, eyebrow);
+  }
+  function bonusCallout(name, eyebrow = '') {
+    sfx.play('comboKill', 0.6, { pitch: 1.2 });
+    hud.callout(name.endsWith('!') ? name : `${name}!`, '', 0, '', eyebrow);
+  }
+  /** Run the held-back callouts once no card pick is queued or showing. */
+  function afterCardPicks() {
+    if (state.pendingPicks.length) return;
+    const run = state.afterPicks;
+    state.afterPicks = [];
+    for (const f of run) f();
   }
 
   function updateExit(dt) {
@@ -1628,13 +1638,13 @@ export function createGame(container, levels, startIndex = 0) {
     if (state.pendingPicks[0] > 0) return;
     state.pendingPicks.shift();
     const [id] = offerCards(state.cards, Math.random, 1); // one card, not yet held
-    if (!id) return;
+    if (!id) return afterCardPicks();
     hud.showCardFind(
       id,
       state.cards,
       (replace) => {
-        if (replace === false) return; // skipped
-        takeArtifact(id, replace);
+        if (replace !== false) takeArtifact(id, replace); // (false: skipped)
+        afterCardPicks();
       },
       {
         // The prize-wheel spin: a tick per flick (rising as it slows), a bright jingle as it lands (taking it then shings).
@@ -2019,7 +2029,11 @@ export function createGame(container, levels, startIndex = 0) {
         effects.barrelBreak(obj.x, obj.z, CONFIG.colors.barrel);
         dropLoot(obj.x, obj.z);
       } else if (o.type === 'open') {
-        if (state.lvl && ++state.lvl.opened === state.lvl.chests) bonus('All Treasures Looted', CONFIG.bonuses.allChests);
+        // (Its callout waits until this chest's artifact pick is dismissed.)
+        if (state.lvl && ++state.lvl.opened === state.lvl.chests) {
+          bonus('All Treasures Looted', CONFIG.bonuses.allChests, false);
+          state.afterPicks.push(() => bonusCallout('All Treasures Looted'));
+        }
         if (state.phase === 'shot' && state.shotRec) {
           const R = state.shotRec;
           if (++R.chests >= 2) trick('Gold Digger');

@@ -2156,37 +2156,42 @@ body {
   border-color: #4a3a22;
   box-shadow: 0 3px 0 #3a2c16, 0 4px 10px rgba(0, 0, 0, 0.45);
 }
-.sh-tag.poor > * {
+.sh-tag.poor b {
   opacity: 0.55;
 }
-/* The circle-slash over a price you can't afford. */
-.sh-tag.poor::after {
+/* The circle-slash over the tag's coin: a price you can't afford. */
+.sh-tag .coin {
+  position: relative;
+}
+.sh-tag.poor .coin::after {
   content: '';
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 34px;
-  height: 34px;
+  width: 22px;
+  height: 22px;
   translate: -50% -50%;
-  border: 4px solid #e2262f;
+  box-sizing: border-box;
+  border: 3px solid #e2262f;
   border-radius: 50%;
-  background: linear-gradient(45deg, transparent calc(50% - 2px), #e2262f calc(50% - 2px), #e2262f calc(50% + 2px), transparent calc(50% + 2px));
+  background: linear-gradient(45deg, transparent calc(50% - 1.5px), #e2262f calc(50% - 1.5px), #e2262f calc(50% + 1.5px), transparent calc(50% + 1.5px));
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6));
   pointer-events: none;
 }
-/* The merchant's advice: a speech bubble under him, its tail pointing up at him. */
+/* The merchant's advice: an outlined speech bubble under him (no fill: light
+   type on the dark scene), its tail pointing up at him. */
 .sh-say {
   position: absolute;
   width: min(92%, 380px);
   padding: 10px 14px 11px;
-  border: 2px solid #3a2a18;
+  border: 2px solid rgba(242, 232, 210, 0.85);
   border-radius: 14px;
-  background: #fbf4e4;
-  color: #2a1e12;
+  background: none;
+  color: #f2ecdf;
   text-align: left;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
   font: 600 14px/1.35 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
 }
 .sh-say[hidden] {
   display: none;
@@ -2194,27 +2199,19 @@ body {
 .sh-say small {
   display: block;
   margin-bottom: 3px;
-  color: #8a5a22;
+  color: #ffd25a;
   font: 800 12px/1.2 system-ui, -apple-system, 'Segoe UI', sans-serif;
   letter-spacing: 0.02em;
 }
-.sh-say::before,
-.sh-say::after {
+.sh-say::before {
   content: '';
   position: absolute;
   left: var(--tail, 70%);
+  top: -11px;
   translate: -50% 0;
   border: solid transparent;
-}
-.sh-say::before {
-  top: -14px;
-  border-width: 0 11px 14px;
-  border-bottom-color: #3a2a18;
-}
-.sh-say::after {
-  top: -10px;
-  border-width: 0 9px 11px;
-  border-bottom-color: #fbf4e4;
+  border-width: 0 8px 10px;
+  border-bottom-color: rgba(242, 232, 210, 0.85);
 }
 .sh-tag.off {
   filter: grayscale(0.85) brightness(0.65);

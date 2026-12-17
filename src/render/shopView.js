@@ -340,6 +340,13 @@ export function createShopView(container) {
         tag.className = 'sh-sold';
         tag.textContent = 'SOLD';
         tag.disabled = true;
+      } else if (s.held) {
+        // Gear you already carry: a little "Sold Out" label in place of the
+        // price tag and its caption (nothing to click).
+        tag.className = 'sh-out';
+        tag.textContent = 'Sold Out';
+        tag.disabled = true;
+        tag.title = `${s.name}: you already have one`;
       } else {
         tag.className = `sh-tag${s.useless || s.poor ? ' off' : ''}`;
         tag.innerHTML = '<i class="coin"></i><b></b>';
@@ -390,7 +397,7 @@ export function createShopView(container) {
     const r = canvas.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    const hits = ray.intersectObjects(slotMeshes.filter(Boolean), true);
+    const hits = ray.intersectObjects(slotMeshes.filter((g, i) => g && !model?.slots[i]?.held), true);
     if (!hits.length) return;
     let o = hits[0].object;
     while (o && !slotMeshes.includes(o)) o = o.parent;
@@ -402,7 +409,7 @@ export function createShopView(container) {
     const r = canvas.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    canvas.style.cursor = ray.intersectObjects(slotMeshes.filter(Boolean), true).length ? 'pointer' : '';
+    canvas.style.cursor = ray.intersectObjects(slotMeshes.filter((g, i) => g && !model?.slots[i]?.held), true).length ? 'pointer' : '';
   });
   const onResize = () => renderer && (size(), placeTags());
   window.addEventListener('resize', onResize);

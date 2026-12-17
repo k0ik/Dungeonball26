@@ -2151,6 +2151,20 @@ body {
   font: 700 12px/1.2 system-ui, -apple-system, 'Segoe UI', sans-serif;
   filter: none;
 }
+.sh-out {
+  position: absolute;
+  translate: -50% -50%;
+  padding: 3px 9px;
+  border-radius: 5px;
+  background: rgba(10, 10, 12, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #f2f0ea;
+  font: 800 12px/1.2 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+}
 .sh-tag.off {
   filter: grayscale(0.85) brightness(0.65);
   cursor: not-allowed;

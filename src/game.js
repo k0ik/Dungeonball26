@@ -1678,19 +1678,21 @@ export function createGame(container, levels, startIndex = 0) {
     // The stall's places (peddler.slots), each sold once this visit.
     const slots = CONFIG.peddler.slots.map((id) => ({ it: CONFIG.peddler.items.find((x) => x.id === id), sold: false }));
     const KIND = { smallHealth: 'potion', shield: 'shield', sword: 'sword' };
+    // Gear you already hold: "Sold Out" for you (no price, nothing to open).
+    const held = (it) => !it.heal && useless(it);
     const model = () => ({
       gold: state.gold,
       hp: hero.hp,
       maxHp: hero.maxHp,
       sword: !!hero.sword, // held: shown beside your ball, as in play
       shield: !!hero.shield,
-      slots: slots.map(({ it, sold }) => ({ kind: KIND[it.id] ?? 'potion', name: it.name, price: it.price, text: text(it), sold, useless: useless(it), poor: state.gold < it.price, why: why(it) })),
+      slots: slots.map(({ it, sold }) => ({ kind: KIND[it.id] ?? 'potion', name: it.name, price: it.price, text: text(it), sold, useless: useless(it), poor: state.gold < it.price, why: why(it), held: held(it) })),
     });
     const shop = shopView.open(model(), {
       /** A closer look at a shelf's thing (the inspector), with its price and BUY. */
       inspect(i) {
         const { it, sold } = slots[i];
-        if (sold) return;
+        if (sold || held(it)) return;
         const kind = KIND[it.id] ?? 'potion';
         const base = inspectEntry({ kind: 'item', item: { kind } });
         // (A potion has the shop's own line: bought, it's drunk at once.)

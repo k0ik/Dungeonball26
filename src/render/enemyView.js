@@ -551,9 +551,11 @@ export function createEnemyView(ball) {
     hat = goblinHat(r, gv);
     helmet = hat; // flies off on death like the helmet
     group.add(hat);
-    const fist = goblinFist(r, color, 0.4, goblinSkin(gv)); // (grubby like the rest of it)
-    group.add(fist);
-    fists.push({ mesh: fist, side: 1, cfg: CONFIG.render.goblin });
+    if (CONFIG.render.enemyFists) {
+      const fist = goblinFist(r, color, 0.4, goblinSkin(gv)); // (grubby like the rest of it)
+      group.add(fist);
+      fists.push({ mesh: fist, side: 1, cfg: CONFIG.render.goblin });
+    }
     // Tiny pointy ears, on the face's pivot so they roll and turn with the face.
     if (cap) cap.pivot.add(goblinEars(r, new THREE.Color(color).multiplyScalar(gv.tone)));
   }
@@ -565,7 +567,7 @@ export function createEnemyView(ball) {
     hat = bruteHelmet(r);
     helmet = hat;
     group.add(hat);
-    for (const side of [-1, 1]) {
+    for (const side of CONFIG.render.enemyFists ? [-1, 1] : []) {
       const f = goblinFist(r, new THREE.Color(color).multiplyScalar(0.9), B.fistSize);
       f.scale.x *= side; // the left one mirrored (its thumb on the inside)
       group.add(f);

@@ -885,8 +885,11 @@ export const CONFIG = {
     // the face (following it as it looks around, and to the kill cam), so
     // the two never fight. It pops off and tumbles away when the enemy dies.
     helmet: false, // hidden for now: from the top-down views their orientation looks silly
+    // Floating fists (a Goblin's one, a Brute's two): off at your request,
+    // so no enemy has hands. True brings them back.
+    enemyFists: false,
     // Basic enemies are goblins (green, colors.enemy): a floppy felt hat that
-    // stays upright while the ball rolls under it, and a floating fist.
+    // stays upright while the ball rolls under it, and a floating fist (see enemyFists).
     // Breathing at rest (src/render/breathe.js), for you and every enemy.
     breath: {
       depth: 0.04, // the swell: this much taller (and half that narrower)

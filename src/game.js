@@ -1682,6 +1682,8 @@ export function createGame(container, levels, startIndex = 0) {
       gold: state.gold,
       hp: hero.hp,
       maxHp: hero.maxHp,
+      sword: !!hero.sword, // held: shown beside your ball, as in play
+      shield: !!hero.shield,
       slots: slots.map(({ it, sold }) => ({ kind: KIND[it.id] ?? 'potion', name: it.name, price: it.price, text: text(it), sold, useless: useless(it), poor: state.gold < it.price, why: why(it) })),
     });
     const shop = shopView.open(model(), {

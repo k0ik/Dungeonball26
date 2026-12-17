@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { itemMesh } from './itemsView.js';
 
-export function createHeldGear(scene) {
+export function createHeldGear(scene, { scale: sizeScale = 1 } = {}) {
   const G = CONFIG.render.heldGear;
   const make = (kind) => {
     const model = itemMesh({ kind });
@@ -87,7 +87,7 @@ export function createHeldGear(scene) {
         // Turned to the camera and leaned back so their faces turn up to it,
         // each set at its own angle in the hand, rocking as it rolls.
         g.holder.rotation.set(-P.lean, yaw + P.turn, P.tilt + g.sway);
-        g.holder.scale.setScalar(ds * G.scale * P.scale);
+        g.holder.scale.setScalar(ds * G.scale * P.scale * sizeScale); // (sizeScale: the merchant's scene draws your ball bigger)
       }
     },
   };

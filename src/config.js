@@ -575,7 +575,7 @@ export const CONFIG = {
     camHeight: 2.4,
     camDistance: 7.2,
     lookAtY: 1.5,
-    fitWidth: 3.9, // the view keeps this much width in frame...
+    fitWidth: 5.1, // the view keeps this much width in frame (was 3.9: your ball, its shield and the merchant were cut off at the sides)...
     fitHeight: 5.0, // ...against this much height
   },
 

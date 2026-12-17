@@ -15,6 +15,7 @@ import { itemMesh } from './itemsView.js';
 import { createBallView } from './ballView.js';
 import { faceCap } from './faces.js';
 import { createBreather } from './breathe.js';
+import { createHeldGear } from './heldGear.js';
 
 const S = CONFIG.shop;
 const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
@@ -260,6 +261,9 @@ export function createShopView(container) {
   const camera = new THREE.PerspectiveCamera(S.fov, 1, 0.05, 50);
   const heroView = createBallView(heroBall, { color: CONFIG.colors.hero, finish: CONFIG.render.heroFinish, toCamera: new THREE.Vector3(0, 0.4, 1).normalize() });
   scene.add(heroView.object);
+  // Your sword and shield, if you hold them (or just bought them): beside
+  // your ball as in play, so you can see what you already have.
+  const gear = createHeldGear(scene, { scale: S.heroScale });
 
   let slotMeshes = [];
   let model = null;
@@ -325,6 +329,7 @@ export function createShopView(container) {
 
   function render(m) {
     model = m;
+    gear.set(heroBall, { sword: m.sword, shield: m.shield });
     el.querySelector('.sh-gold b').textContent = m.gold;
     el.querySelector('.sh-hp b').textContent = `${m.hp}/${m.maxHp} HP`;
     tagsEl.innerHTML = '';
@@ -371,6 +376,7 @@ export function createShopView(container) {
     merchant.light.intensity = 2.2 * f;
     merchant.glass.material.color.setRGB(1, 0.78 * f, 0.35 * f);
     heroView.update(dt);
+    gear.update(dt, camera);
     renderer.render(scene, camera);
     placeTags(); // kept on their shelves (a resize, a late layout)
   }

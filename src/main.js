@@ -12,17 +12,14 @@ import barrelRun from './levels/barrel-run.txt?raw';
 import doubleTap from './levels/double-tap.txt?raw';
 import fight from './levels/fight.txt?raw';
 import tut01 from './levels/tut01.txt?raw';
-import floorIsLava from './levels/floor-is-lava.txt?raw';
 import enemytester01 from './levels/enemytester01.txt?raw';
 import castleClaude from './levels/castle-claude.txt?raw';
 import hazardousMaterials from './levels/hazardous-materials.txt?raw';
 import lavaPark from './levels/lava-park.txt?raw';
 import icky from './levels/icky.txt?raw';
 import sleepyTimes from './levels/sleepy-times.txt?raw';
-import precisionPractice from './levels/precision-practice.txt?raw';
 import currents from './levels/currents.txt?raw';
 import spiderDen from './levels/spider-den.txt?raw';
-import pachinko from './levels/pachinko.txt?raw';
 import theChamp from './levels/the-champ.txt?raw';
 import rooms from './levels/rooms.txt?raw';
 import wineCellar from './levels/wine-cellar.txt?raw';
@@ -34,25 +31,14 @@ import barBrawl from './levels/bar-brawl.txt?raw';
 
 // The run, in order (design doc: "Levels"). Levels 4 and 5 arrive in M8.
 const LEVELS = [
-  // The tutorials first, in order (see CLAUDE.md); a level played from the
-  // level editor slots in at the current place instead.
+  // The tutorials first, in order (see CLAUDE.md), then the run in your
+  // order; a level played from the level editor slots in at the current
+  // place instead.
   // `message` (optional): shown in a panel at the bottom while you're on the level.
   { id: 'tut01', name: 'Welcome to Dungeonball', text: tut01, message: 'Press on the ball and drag to aim. Release to shoot. Reach the exit.' },
-  { id: 'floor-is-lava', name: 'The Floor is Lava', text: floorIsLava, message: 'Be careful! Sometimes full power is dangerous.' },
   { id: 'double-tap', name: 'Double Tap', text: doubleTap, message: 'Knock enemies into walls and hit them again on rebound.' },
   { id: 'fight', name: 'Fight!', text: fight, message: 'Knock enemies into each other!' },
   { id: 'barrel-run', name: 'Barrel Run', text: barrelRun, message: 'Break barrels open to find health potions, shields and more.' },
-  { id: 'pachinko', name: 'Pachinko', text: pachinko },
-  { id: 'the-champ', name: 'The Champ', text: theChamp },
-  { id: 'rooms', name: 'Rooms', text: rooms },
-  { id: 'wine-cellar', name: 'Wine Cellar', text: wineCellar },
-  { id: 'breakthrough', name: 'Breakthrough', text: breakthrough },
-  { id: 'ice-hockey', name: 'Ice Hockey', text: iceHockey },
-  { id: 'microcircuit', name: 'Microcircuit', text: microcircuit },
-  { id: 'gold-rush', name: 'Gold Rush', text: goldRush },
-  { id: 'bar-brawl', name: 'Bar Brawl', text: barBrawl },
-  { id: 'spider-den', name: 'Spider Den', text: spiderDen },
-  { id: 'currents', name: 'Currents', text: currents },
   { id: 'baby-billiards', name: 'Baby Billiards', text: babyBilliards },
   { id: 'billiards', name: 'Billiards', text: billiards },
   { id: 'long-hall', name: 'Long Hall', text: longHall },
@@ -60,14 +46,23 @@ const LEVELS = [
   { id: 'warrens', name: 'Warrens', text: warrens },
   { id: 'gauntlet02', name: 'The Gauntlet', text: gauntlet02 },
   { id: 'enemytester01', name: 'The Hallway', text: enemytester01 },
+  { id: 'spider-den', name: 'Spider Den', text: spiderDen },
   { id: 'the-onion', name: 'The Onion', text: theOnion },
+  { id: 'the-champ', name: 'The Champ', text: theChamp },
+  { id: 'hazardous-materials', name: 'Hazardous Materials', text: hazardousMaterials },
   { id: 'crawlspace', name: 'Crawlspace', text: crawlspace },
   { id: 'castle-claude', name: 'Castle Claude', text: castleClaude },
-  { id: 'hazardous-materials', name: 'Hazardous Materials', text: hazardousMaterials },
   { id: 'lava-park', name: 'Lava Park', text: lavaPark },
   { id: 'icky', name: 'Icky', text: icky },
   { id: 'sleepy-times', name: 'Sleepy Times', text: sleepyTimes },
-  { id: 'precision-practice', name: 'Precision Practice', text: precisionPractice },
+  { id: 'wine-cellar', name: 'Wine Cellar', text: wineCellar },
+  { id: 'currents', name: 'Currents', text: currents },
+  { id: 'rooms', name: 'Rooms', text: rooms },
+  { id: 'breakthrough', name: 'Breakthrough', text: breakthrough },
+  { id: 'ice-hockey', name: 'Ice Hockey', text: iceHockey },
+  { id: 'microcircuit', name: 'Microcircuit', text: microcircuit },
+  { id: 'gold-rush', name: 'Gold Rush', text: goldRush },
+  { id: 'bar-brawl', name: 'Bar Brawl', text: barBrawl },
 ];
 
 // Start on a level with the URL hash, e.g. #one-key.

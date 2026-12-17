@@ -3055,7 +3055,11 @@ export function createGame(container, levels, startIndex = 0) {
     if (state.aiming) {
       // Aiming: zoom out with shot power, anchored on the ball.
       const fill = aimShot().fill;
-      const from = rig.aimStartWidth;
+      // From the baseline zoom at most: a press made while the view was
+      // still wide (the enemy turn's framing, or the trip back to you) used
+      // to keep that width for the whole aim (your friend's Ice Hockey
+      // screenshot: everything tiny); now it eases in to the baseline.
+      const from = Math.min(rig.aimStartWidth, CONFIG.camera.baseViewWidth);
       // Out with shot power, and always far enough to show the whole path.
       const byPower = from + (Math.max(from, CONFIG.camera.aimMaxWidth) - from) * fill;
       // Wide enough for the whole preview: as the flat rig judges it, and as

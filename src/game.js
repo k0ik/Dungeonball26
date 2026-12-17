@@ -1688,18 +1688,17 @@ export function createGame(container, levels, startIndex = 0) {
     try {
       tipAt = Number(localStorage.getItem(tipKey)) || 0;
     } catch {}
-    const pick = (list) => list[Math.floor(Math.random() * list.length)];
     let say = null;
-    const nextTip = (lead) => {
+    const nextTip = () => {
       const n = P.tips.length;
       if (!n) return;
-      say = { greeting: lead, text: P.tips[((tipAt % n) + n) % n] };
+      say = { text: P.tips[((tipAt % n) + n) % n] };
       tipAt = (tipAt + 1) % n;
       try {
         localStorage.setItem(tipKey, String(tipAt));
       } catch {}
     };
-    nextTip(pick(P.greetings));
+    nextTip();
     const model = () => ({
       gold: state.gold,
       hp: hero.hp,
@@ -1722,7 +1721,7 @@ export function createGame(container, levels, startIndex = 0) {
       },
       /** Tapping the merchant (or his bubble): another tip. */
       tip() {
-        nextTip(pick(P.again));
+        nextTip();
         shop.update(model());
       },
       buy(i) {

@@ -227,7 +227,7 @@ function buildMerchant() {
 /**
  * `container`: where the shop goes (over the board). Returns { open(model,
  * actions) } -> { update(model), close() }. A model is { gold, hp, maxHp,
- * sword, shield, say: { greeting, text } | null, slots: [{ kind, name, price,
+ * sword, shield, say: { text } | null, slots: [{ kind, name, price,
  * text, empty, poor }] }; actions { inspect(i), tip(), leave() }.
  */
 export function createShopView(container) {
@@ -236,7 +236,7 @@ export function createShopView(container) {
   el.innerHTML = `<canvas></canvas>
     <div class="sh-top"><span class="sh-gold"><i class="coin"></i><b></b></span><span class="sh-hp"><i class="sh-heart"></i><b></b></span></div>
     <div class="sh-tags"></div>
-    <button type="button" class="sh-say"><small></small><span></span></button>
+    <button type="button" class="sh-say"><span></span></button>
     <button type="button" class="card-skip sh-leave">Continue</button>`;
   container.appendChild(el);
   const canvas = el.querySelector('canvas');
@@ -360,7 +360,6 @@ export function createShopView(container) {
     });
     sayEl.hidden = !m.say;
     if (m.say) {
-      sayEl.querySelector('small').textContent = m.say.greeting;
       sayEl.querySelector('span').textContent = m.say.text;
     }
     if (renderer) {

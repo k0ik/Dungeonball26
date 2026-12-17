@@ -556,9 +556,7 @@ export const CONFIG = {
     // The merchant's advice: a tip in a speech bubble every visit, in this
     // order (the basics first), carrying on from where the last visit left
     // off (remembered in the browser); tapping him or the bubble gives the
-    // next. Each opens with one of his greetings ("again" on a tap).
-    greetings: ['Back again? A word of advice:', 'Welcome, traveller. Some free advice:', 'Still in one piece? Then listen:', 'Before you go, a tip:', 'On the house, friend:'],
-    again: ['And another thing:', 'Oh, and:', 'Also:'],
+    // next. Just the tip (no greeting line).
     tips: [
       'A light touch is often more strategic than full power.',
       'Knock an enemy into another enemy to hurt them both.',

@@ -1665,38 +1665,70 @@ export function createGame(container, levels, startIndex = 0) {
    */
   function openPeddler(next) {
     state.phase = 'shop';
+    const P = CONFIG.peddler;
     const heal = (it) => it.heal * (hero.potionScale ?? 1); // Doctor's Orders doubles these as it does potions
     const text = (it) =>
       it.heal ? `+${heal(it)} HP` : it.id === 'sword' ? `+${CONFIG.loot.swordAtk} ATK for your next shot.` : it.text;
     const useless = (it) => (it.heal ? hero.hp >= hero.maxHp : it.id === 'shield' ? hero.shield : it.id === 'sword' ? !!hero.sword : false);
-    const why = (it) => (useless(it) ? (it.heal ? 'Full health' : 'Already held') : state.gold < it.price ? 'Not enough gold' : '');
-    // The stall's places (peddler.slots), each sold once this visit.
-    const slots = CONFIG.peddler.slots.map((id) => ({ it: CONFIG.peddler.items.find((x) => x.id === id), sold: false }));
+    // What's stocked this visit (your rules), fixed as you arrive: potions
+    // for the health you're missing (as many as it takes to fill you), no
+    // gear you already carry. The rest of the stall is bare shelf.
+    const potion = P.items.find((x) => x.heal);
+    let potions = potion ? Math.ceil(Math.max(0, hero.maxHp - hero.hp) / heal(potion)) : 0;
+    const slots = P.slots.map((id) => {
+      const it = P.items.find((x) => x.id === id);
+      const stocked = it.heal ? potions-- > 0 : !useless(it);
+      return { it, sold: false, stocked };
+    });
     const KIND = { smallHealth: 'potion', shield: 'shield', sword: 'sword' };
-    // Gear you already hold: "Sold Out" for you (no price, nothing to open).
-    const held = (it) => !it.heal && useless(it);
+    // The merchant's advice: the next tip in the list, carried on from the
+    // last visit (remembered in the browser, where it can be).
+    const tipKey = 'dungeonball.nextTip';
+    let tipAt = 0;
+    try {
+      tipAt = Number(localStorage.getItem(tipKey)) || 0;
+    } catch {}
+    const pick = (list) => list[Math.floor(Math.random() * list.length)];
+    let say = null;
+    const nextTip = (lead) => {
+      const n = P.tips.length;
+      if (!n) return;
+      say = { greeting: lead, text: P.tips[((tipAt % n) + n) % n] };
+      tipAt = (tipAt + 1) % n;
+      try {
+        localStorage.setItem(tipKey, String(tipAt));
+      } catch {}
+    };
+    nextTip(pick(P.greetings));
     const model = () => ({
       gold: state.gold,
       hp: hero.hp,
       maxHp: hero.maxHp,
       sword: !!hero.sword, // held: shown beside your ball, as in play
       shield: !!hero.shield,
-      slots: slots.map(({ it, sold }) => ({ kind: KIND[it.id] ?? 'potion', name: it.name, price: it.price, text: text(it), sold, useless: useless(it), poor: state.gold < it.price, why: why(it), held: held(it) })),
+      say,
+      slots: slots.map(({ it, sold, stocked }) => ({ kind: KIND[it.id] ?? 'potion', name: it.name, price: it.price, text: text(it), empty: sold || !stocked, poor: state.gold < it.price })),
     });
     const shop = shopView.open(model(), {
       /** A closer look at a shelf's thing (the inspector), with its price and BUY. */
       inspect(i) {
-        const { it, sold } = slots[i];
-        if (sold || held(it)) return;
+        const { it, sold, stocked } = slots[i];
+        if (sold || !stocked) return;
         const kind = KIND[it.id] ?? 'potion';
         const base = inspectEntry({ kind: 'item', item: { kind } });
+        const why = state.gold < it.price ? 'Not enough gold' : null;
         // (A potion has the shop's own line: bought, it's drunk at once.)
-        inspector.open({ ...base, name: it.name, text: it.heal ? `Instantly heals you +${heal(it)} health point${heal(it) === 1 ? '' : 's'}.` : CONFIG.codex[kind]?.text ?? text(it), price: it.price, why: why(it) || null, onBuy: () => this.buy(i) });
+        inspector.open({ ...base, name: it.name, text: it.heal ? `Instantly heals you +${heal(it)} health point${heal(it) === 1 ? '' : 's'}.` : CONFIG.codex[kind]?.text ?? text(it), price: it.price, why, onBuy: () => this.buy(i) });
+      },
+      /** Tapping the merchant (or his bubble): another tip. */
+      tip() {
+        nextTip(pick(P.again));
+        shop.update(model());
       },
       buy(i) {
         const slot = slots[i];
         const it = slot?.it;
-        if (!it || slot.sold || useless(it) || state.gold < it.price) return;
+        if (!it || slot.sold || !slot.stocked || useless(it) || state.gold < it.price) return;
         slot.sold = true;
         state.gold -= it.price;
         if (it.heal) hero.hp = Math.min(hero.maxHp, hero.hp + heal(it));

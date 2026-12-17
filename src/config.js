@@ -549,6 +549,39 @@ export const CONFIG = {
     // The stall's four places (your mockup): two potions on the top shelf,
     // the shield and the sword below. Each sells once a visit (then SOLD).
     slots: ['smallHealth', 'smallHealth', 'shield', 'sword'],
+    // What's stocked (your rules): potions only for the health you're
+    // missing (as many as it takes to fill you, rounded up; two at most),
+    // no sword or shield you already carry. A bought one is gone from the
+    // shelf; one you can't afford stays, its price tag crossed out.
+    // The merchant's advice: a tip in a speech bubble every visit, in this
+    // order (the basics first), carrying on from where the last visit left
+    // off (remembered in the browser); tapping him or the bubble gives the
+    // next. Each opens with one of his greetings ("again" on a tap).
+    greetings: ['Back again? A word of advice:', 'Welcome, traveller. Some free advice:', 'Still in one piece? Then listen:', 'Before you go, a tip:', 'On the house, friend:'],
+    again: ['And another thing:', 'Oh, and:', 'Also:'],
+    tips: [
+      'A light touch is often more strategic than full power.',
+      'Knock an enemy into another enemy to hurt them both.',
+      'Knock an enemy into a wall so it bounces back into you, and you hit it twice.',
+      "Try to end your shots out of the enemies' sight.",
+      'Every kill earns you another shot.',
+      'Brutes hit twice as hard as other enemies.',
+      'Sticky Ickies crawl only a short way each turn, so knock them far away to buy time.',
+      'Barrels hold random loot, but about half are empty.',
+      'You can carry only one artifact at a time. Choose wisely!',
+      'A sword makes your attack 4 instead of 1. It breaks when the shot it first strikes with comes to rest.',
+      'A shield blocks one hit of any strength, explosions included, then breaks.',
+      'Hurting? Smash open barrels to look for potions, swords or shields.',
+      'Knock enemies into lava or pits to finish them off in one go.',
+      'Red barrels explode, hurting every ball nearby, you included.',
+      'A Golem splits in two when hit. Knock it into another Golem to break both.',
+      "A faded Ghost can't be hit, and can't hurt you either. It stays faded until the next round.",
+      'Leave sleeping Jekylls alone, unless you want a room full of angry ones.',
+      'Ice speeds up every ball that rolls over it, yours included.',
+      'Getting hit costs you gold as well as health.',
+      'Drag anywhere off your ball to look around the level.',
+      'The aim line shows one bounce. The ball keeps rolling after the second.',
+    ],
   },
 
   // The shop scene (render/shopView.js), in its own units (about tiles).

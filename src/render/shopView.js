@@ -227,8 +227,8 @@ function buildMerchant() {
 /**
  * `container`: where the shop goes (over the board). Returns { open(model,
  * actions) } -> { update(model), close() }. A model is { gold, hp, maxHp,
- * slots: [{ kind, name, price, text, sold, useless, poor, why }] }; actions
- * { buy(i), leave() }.
+ * sword, shield, say: { greeting, text } | null, slots: [{ kind, name, price,
+ * text, empty, poor }] }; actions { inspect(i), tip(), leave() }.
  */
 export function createShopView(container) {
   const el = document.createElement('div');
@@ -236,10 +236,12 @@ export function createShopView(container) {
   el.innerHTML = `<canvas></canvas>
     <div class="sh-top"><span class="sh-gold"><i class="coin"></i><b></b></span><span class="sh-hp"><i class="sh-heart"></i><b></b></span></div>
     <div class="sh-tags"></div>
+    <button type="button" class="sh-say"><small></small><span></span></button>
     <button type="button" class="card-skip sh-leave">Continue</button>`;
   container.appendChild(el);
   const canvas = el.querySelector('canvas');
   const tagsEl = el.querySelector('.sh-tags');
+  const sayEl = el.querySelector('.sh-say');
   let renderer = null;
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight(0xfff0dc, 0x2a2420, 1.25));
@@ -294,7 +296,7 @@ export function createShopView(container) {
   function buildGoods() {
     for (const g of slotMeshes) g && scene.remove(g);
     slotMeshes = model.slots.map((s, i) => {
-      if (s.sold) return null;
+      if (s.empty) return null; // bought, or not stocked: bare shelf
       const g = itemMesh({ kind: s.kind });
       const drop = [];
       g.traverse((o) => (o.userData.xray || o === g.userData.shadow) && drop.push(o));
@@ -319,12 +321,20 @@ export function createShopView(container) {
   function placeTags() {
     const w = el.clientWidth;
     const h = el.clientHeight;
-    [...tagsEl.children].forEach((tag, i) => {
-      const [x, shelf] = S.slotAt[i];
+    [...tagsEl.children].forEach((tag) => {
+      const [x, shelf] = S.slotAt[Number(tag.dataset.slot)];
       v.set(x, S.shelves[shelf] - 0.05, S.shelfDepth / 2 + 0.06).project(camera);
       tag.style.left = `${((v.x + 1) / 2) * w}px`;
       tag.style.top = `${((1 - v.y) / 2) * h}px`;
     });
+    // The merchant's bubble: just below his feet, its tail pointing up at him.
+    v.set(S.merchantAt[0], 0, S.merchantAt[1] + 0.25).project(camera);
+    const mx = ((v.x + 1) / 2) * w;
+    const bw = sayEl.offsetWidth || w * 0.9;
+    const left = Math.max(8, Math.min(w - bw - 8, mx - bw * 0.7));
+    sayEl.style.left = `${left}px`;
+    sayEl.style.top = `${((1 - v.y) / 2) * h + 6}px`;
+    sayEl.style.setProperty('--tail', `${Math.max(18, Math.min(bw - 18, mx - left))}px`);
   }
 
   function render(m) {
@@ -334,37 +344,25 @@ export function createShopView(container) {
     el.querySelector('.sh-hp b').textContent = `${m.hp}/${m.maxHp} HP`;
     tagsEl.innerHTML = '';
     m.slots.forEach((s, i) => {
+      if (s.empty) return; // bought, or not stocked: bare shelf, no sign
       const tag = document.createElement('button');
       tag.type = 'button';
-      if (s.sold) {
-        tag.className = 'sh-sold';
-        tag.textContent = 'SOLD';
-        tag.disabled = true;
-      } else if (s.held) {
-        // Gear you already carry: a little "Sold Out" label in place of the
-        // price tag and its caption (nothing to click).
-        tag.className = 'sh-out';
-        tag.textContent = 'Sold Out';
-        tag.disabled = true;
-        tag.title = `${s.name}: you already have one`;
-      } else {
-        tag.className = `sh-tag${s.useless || s.poor ? ' off' : ''}`;
-        tag.innerHTML = '<i class="coin"></i><b></b>';
-        tag.querySelector('b').textContent = s.price;
-        tag.title = `${s.name}: ${s.text}${s.why ? ` (${s.why})` : ''}`;
-        tag.setAttribute('aria-label', tag.title);
-        tag.classList.toggle('off', !!(s.useless || s.poor)); // (still clickable: it opens the closer look, which says why)
-        tag.addEventListener('click', () => actions.inspect(i)); // a closer look first, with BUY
-        // Can't buy it: say why, right under the tag (a tooltip alone never shows on a phone).
-        if (s.why) {
-          const note = document.createElement('small');
-          note.className = 'sh-why';
-          note.textContent = s.why;
-          tag.append(note);
-        }
-      }
+      tag.dataset.slot = i;
+      // Too dear: the tag stays, dimmed and crossed out with a circle-slash
+      // (still opens the closer look, which says why).
+      tag.className = `sh-tag${s.poor ? ' poor' : ''}`;
+      tag.innerHTML = '<i class="coin"></i><b></b>';
+      tag.querySelector('b').textContent = s.price;
+      tag.title = `${s.name}: ${s.text}${s.poor ? ' (Not enough gold)' : ''}`;
+      tag.setAttribute('aria-label', tag.title);
+      tag.addEventListener('click', () => actions.inspect(i)); // a closer look first, with BUY
       tagsEl.append(tag);
     });
+    sayEl.hidden = !m.say;
+    if (m.say) {
+      sayEl.querySelector('small').textContent = m.say.greeting;
+      sayEl.querySelector('span').textContent = m.say.text;
+    }
     if (renderer) {
       buildGoods();
       placeTags();
@@ -389,6 +387,7 @@ export function createShopView(container) {
   }
 
   el.querySelector('.sh-leave').addEventListener('click', () => actions?.leave());
+  sayEl.addEventListener('click', () => actions?.tip?.()); // another tip
   // Click a thing on the shelf for a closer look (with BUY): what's under the pointer.
   const ray = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
@@ -397,8 +396,11 @@ export function createShopView(container) {
     const r = canvas.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    const hits = ray.intersectObjects(slotMeshes.filter((g, i) => g && !model?.slots[i]?.held), true);
-    if (!hits.length) return;
+    const hits = ray.intersectObjects(slotMeshes.filter(Boolean), true);
+    if (!hits.length) {
+      if (ray.intersectObject(merchant.object, true).length) actions.tip?.(); // tapping him: another tip
+      return;
+    }
     let o = hits[0].object;
     while (o && !slotMeshes.includes(o)) o = o.parent;
     const i = slotMeshes.indexOf(o);
@@ -409,7 +411,7 @@ export function createShopView(container) {
     const r = canvas.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    canvas.style.cursor = ray.intersectObjects(slotMeshes.filter((g, i) => g && !model?.slots[i]?.held), true).length ? 'pointer' : '';
+    canvas.style.cursor = ray.intersectObjects([...slotMeshes.filter(Boolean), merchant.object], true).length ? 'pointer' : '';
   });
   const onResize = () => renderer && (size(), placeTags());
   window.addEventListener('resize', onResize);

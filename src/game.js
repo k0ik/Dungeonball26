@@ -689,7 +689,7 @@ export function createGame(container, levels, startIndex = 0) {
   function shotReport(shot, preview) {
     const n = (v) => (typeof v === 'number' ? Math.round(v * 1e5) / 1e5 : v);
     const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] != null).map((k) => [k, n(o[k])]));
-    const ballKeys = ['id', 'kind', 'type', 'x', 'z', 'vx', 'vz', 'radius', 'hp', 'maxHp', 'level', 'stage', 'fuse', 'phased', 'solidifying', 'friction', 'mass', 'lastHit', 'boostKey', 'boostRested', 'movingFor', 'enraged', 'poisoned'];
+    const ballKeys = ['id', 'kind', 'type', 'x', 'z', 'vx', 'vz', 'radius', 'hp', 'maxHp', 'level', 'stage', 'fuse', 'phased', 'friction', 'mass', 'lastHit', 'boostKey', 'boostRested', 'movingFor', 'enraged', 'poisoned'];
     return {
       v: 1,
       level: level.name,
@@ -1184,25 +1184,20 @@ export function createGame(container, levels, startIndex = 0) {
     }
     hero.passThrough = null; // Tap Shoes' dodges last one enemy move
     hero.passing = false;
-    for (const e of enemies()) {
-      if (e.type !== 'ghost') continue;
-      if (e.phased) e.solidifying = true; // turns solid once nothing overlaps it (settleGhosts)
-      else e.phased = true;
-    }
-    settleGhosts();
-  }
-
-  /**
-   * A Ghost due to turn solid while a ball (you included) is inside it stays
-   * faded until it's clear, so nothing is ever shoved out of a ghost.
-   */
-  function settleGhosts() {
+    // Ghosts blink here, at the round's start, and only here. One due to
+    // turn solid while a ball (you included) is inside it stays faded for
+    // the whole round, your turn and the enemy turn, and tries again next
+    // round, so nothing is ever shoved out of a ghost. (It used to turn
+    // solid the moment the overlap cleared, mid-shot: your report of a
+    // faded ghost going solid as you rolled out of it.)
     for (const g of enemies()) {
-      if (!g.solidifying) continue;
+      if (g.type !== 'ghost') continue;
+      if (!g.phased) {
+        g.phased = true;
+        continue;
+      }
       const blocked = world.balls.some((b) => b !== g && Math.hypot(b.x - g.x, b.z - g.z) < b.radius + g.radius);
-      if (blocked) continue;
-      g.solidifying = false;
-      g.phased = false;
+      if (!blocked) g.phased = false;
     }
   }
 
@@ -2784,7 +2779,6 @@ export function createGame(container, levels, startIndex = 0) {
       if (state.phase === 'enemyMove') triggerJekylls(step);
       looks.noteHits(world.events, hasFace);
       rollGold(step);
-      settleGhosts();
       dampStalls(step);
       if (['exiting', 'score', 'shop', 'won'].includes(state.phase)) {
         // Beaming out, and after (the scorecard, the peddler): the other

@@ -1081,8 +1081,8 @@ export function createEnemyView(ball) {
         if (deathStyle === 'vanish') {
           group.visible = false;
         } else if (deathStyle === 'deflate') {
-          // Air rushing out: a fast shudder that dies down as it goes thin
-          // and flat (onto the floor), then the last of it shrinks away.
+          // Air rushing out: a fast shudder that dies down as it sinks flat
+          // onto the floor and spreads out.
           const D = CONFIG.render.deflate;
           const k = Math.min(1, t / D.flatShare);
           const ease = 1 - (1 - k) * (1 - k);
@@ -1090,8 +1090,11 @@ export function createEnemyView(ball) {
           group.position.x += Math.sin(dying * D.shakeHz * 6.283) * amp;
           group.position.z += Math.cos(dying * D.shakeHz * 5.1) * amp;
           const wob = 1 + Math.sin(dying * D.shakeHz * 3.7) * 0.05 * (1 - k);
-          const gone = t <= D.flatShare ? 1 : Math.max(0, 1 - (t - D.flatShare) / (1 - D.flatShare));
-          group.scale.set((1 - (1 - D.thin) * ease) * wob * gone, (1 - (1 - D.flat) * ease) * gone, (1 - (1 - D.thin) * ease) / wob * gone);
+          // Flat and spread out like a pancake, it lies a moment, then shrinks away.
+          const after = D.flatShare + D.holdShare;
+          const gone = t <= after ? 1 : Math.max(0, 1 - (t - after) / (1 - after));
+          const w = 1 + (D.spread - 1) * ease;
+          group.scale.set(w * wob * gone, (1 - (1 - D.flat) * ease) * Math.max(gone, 0.001), (w / wob) * gone);
           if (t >= 1) group.visible = false;
         } else {
           // Pop: a quick swell, then shrink away.

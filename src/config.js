@@ -921,12 +921,14 @@ export const CONFIG = {
     enemyFists: false,
     // Basic enemies are goblins (green, colors.enemy): a floppy felt hat that
     // stays upright while the ball rolls under it, and a floating fist (see enemyFists).
-    // A Rubber's death (enemyView die 'deflate'): a balloon losing its air.
+    // A Rubber's death (enemyView die 'deflate'): a balloon losing its air,
+    // flattening into a pancake on the floor.
     deflate: {
-      seconds: 1.0, // the whole thing
-      flatShare: 0.75, // of which it shudders down to thin and flat, then shrinks away
-      thin: 0.62, // its width at the end of the shudder (share of the ball)...
-      flat: 0.22, // ...and its height (flattened onto the floor)
+      seconds: 1.2, // the whole thing
+      flatShare: 0.6, // of which it shudders down flat and spreads out...
+      holdShare: 0.2, // ...lies there as a pancake this share of it, then shrinks away
+      spread: 1.35, // its width as a pancake (share of the ball)...
+      flat: 0.07, // ...and its height (flattened onto the floor)
       shake: 0.13, // the shudder's reach, in ball radii, easing off as it goes
       shakeHz: 22,
     },

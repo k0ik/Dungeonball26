@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { toonMaterial, outlineHullMaterial, markOccluder, seeThrough } from './materials.js';
+import { disposeTree } from './dispose.js';
 
 const H = CONFIG.render.wallHeight * 0.92;
 
@@ -43,7 +44,10 @@ export function createDoorsView(scene) {
     /** Draw the level's doors (clearing any from the last level). */
     build(level) {
       const doors = level.doors;
-      for (const v of views.values()) root.remove(v.group);
+      for (const v of views.values()) {
+        root.remove(v.group);
+        disposeTree(v.group);
+      }
       views.clear();
       for (const door of doors) {
         const color = CONFIG.colors.keys[door.color];

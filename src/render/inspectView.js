@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { toonMaterial, outlineHullMaterial } from './materials.js';
+import { disposeTree } from './dispose.js';
 
 const I = CONFIG.inspect;
 
@@ -205,6 +206,7 @@ export function createInspector(container, hold) {
     if (!current) return;
     turntable.remove(current.model.object);
     current.model.dispose?.();
+    disposeTree(current.model.object); // (its GPU memory too)
     current = null;
     cancelAnimationFrame(raf);
     el.classList.remove('on');

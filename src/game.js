@@ -57,6 +57,7 @@ import { createEffects } from './render/effects.js';
 import { createDoorsView } from './render/doorsView.js';
 import { openDoors } from './doors.js';
 import { has, offerCards, takeCard, cardById } from './cards.js';
+import { disposeTree } from './render/dispose.js';
 
 /** levels: [{ id, name, text }]. */
 export function createGame(container, levels, startIndex = 0) {
@@ -397,7 +398,10 @@ export function createGame(container, levels, startIndex = 0) {
     deaths.length = 0;
     level = parseLevel(def.text, def.name);
     state.levelText = def.text; // (for a preview-mismatch report)
-    if (levelView) scene.remove(levelView);
+    if (levelView) {
+      scene.remove(levelView);
+      disposeTree(levelView); // (GPU memory: it leaked a level's worth every level)
+    }
     levelView = buildLevelView(level);
     bloom.setOccluders(levelView); // (its walls block the glow behind them)
     // The level's theme (render/themes.js): what lies past it, and how bright it is.
@@ -426,6 +430,7 @@ export function createGame(container, levels, startIndex = 0) {
     for (const view of enemyViews.values()) {
       scene.remove(view.object);
       view.dispose();
+      disposeTree(view.object);
     }
     enemyViews.clear();
     overlay.clearEnemies(hero);
@@ -3058,6 +3063,7 @@ export function createGame(container, levels, startIndex = 0) {
       if (view.gone) {
         scene.remove(view.object);
         view.dispose();
+        disposeTree(view.object);
         enemyViews.delete(enemy);
       }
     }
@@ -3211,7 +3217,11 @@ export function createGame(container, levels, startIndex = 0) {
     viewCam.update(chaseOn && state.phase === 'shot' && !hero.inert, hero, rig, realDt, !(state.phase === 'enemyWait' || state.phase === 'enemyMove'));
     if (viewCam.blend > 0 && !state.aiming) setSeeThrough(hero, [], viewCam.camera.getWorldDirection(viewDir), realDt); // walls between it and your ball fade
     const view = cutting ? cutCam : viewCam.camera;
-    bloom.render(view);
+    // The shop covers the whole board (opaque, once it has faded in): don't
+    // draw the board under it, so only the shop's scene (and the closer
+    // look's) uses the GPU meanwhile.
+    state.shopFor = state.phase === 'shop' ? (state.shopFor ?? 0) + realDtRaw : 0;
+    if (state.shopFor < 0.5) bloom.render(view);
     overlay.setCamera(view); // your sword and shield stay beside you in the cut
     overlay.update();
     trackPerf(Math.min(0.25, realDtRaw), performance.now() - frameStart);

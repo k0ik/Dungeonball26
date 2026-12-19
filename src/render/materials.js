@@ -35,6 +35,7 @@ export function toonMaterial(color, extra = {}) {
 }
 
 export const outlineLineMaterial = new THREE.LineBasicMaterial({ color: CONFIG.colors.outline });
+outlineLineMaterial.userData.keep = true; // shared: never disposed (dispose.js)
 
 // Occlusion mask for the pickup x-ray (itemsView): walls and doors set
 // stencil 1 where they're drawn, balls reset it to 0 over themselves, and the
@@ -144,6 +145,7 @@ export const outlineHullMaterial = new THREE.MeshBasicMaterial({
   color: CONFIG.colors.outline,
   side: THREE.BackSide,
 });
+outlineHullMaterial.userData.keep = true; // shared: never disposed (dispose.js)
 
 let silverMatcap = null;
 let ivoryMatcap = null;

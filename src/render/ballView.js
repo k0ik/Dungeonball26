@@ -17,6 +17,7 @@ const shadowMaterial = new THREE.MeshBasicMaterial({
   opacity: 0.3,
   depthWrite: false,
 });
+shadowMaterial.userData.keep = true; // shared: never disposed (dispose.js)
 
 function stripedSphere(radius, base, stripe) {
   const geo = new THREE.SphereGeometry(radius, 32, 20);

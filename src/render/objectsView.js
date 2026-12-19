@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { toonMaterial, outlineHullMaterial, outlineLineMaterial } from './materials.js';
 import { staveTexture, bombPlateTexture, chestTexture } from './textures.js';
+import { disposeTree } from './dispose.js';
 
 const C = CONFIG.colors;
 const O = CONFIG.objects;
@@ -201,7 +202,10 @@ export function createObjectsView(scene) {
   return {
     /** Build meshes for a level's statics (replacing any previous level's). */
     build(statics) {
-      for (const v of views.values()) root.remove(v.group);
+      for (const v of views.values()) {
+        root.remove(v.group);
+        disposeTree(v.group);
+      }
       views.clear();
       for (const s of statics) {
         let v;
@@ -301,6 +305,7 @@ export function createObjectsView(scene) {
           v.group.scale.setScalar(t < 0.3 ? 1 + t * 0.6 : Math.max(0, 1.18 * (1 - (t - 0.3) / 0.7)));
           if (t >= 1) {
             root.remove(v.group);
+            disposeTree(v.group);
             views.delete(s);
           }
         }

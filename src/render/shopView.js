@@ -16,6 +16,7 @@ import { createBallView } from './ballView.js';
 import { faceCap } from './faces.js';
 import { createBreather } from './breathe.js';
 import { createHeldGear } from './heldGear.js';
+import { disposeTree } from './dispose.js';
 
 const S = CONFIG.shop;
 const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
@@ -294,7 +295,11 @@ export function createShopView(container) {
 
   /** The goods on the shelves, one per slot (none once sold). */
   function buildGoods() {
-    for (const g of slotMeshes) g && scene.remove(g);
+    for (const g of slotMeshes) {
+      if (!g) continue;
+      scene.remove(g);
+      disposeTree(g);
+    }
     slotMeshes = model.slots.map((s, i) => {
       if (s.empty) return null; // bought, or not stocked: bare shelf
       const g = itemMesh({ kind: s.kind });

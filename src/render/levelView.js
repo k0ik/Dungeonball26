@@ -127,6 +127,7 @@ function stairsExit(col, row) {
 // colours fading down into the dark; lava has a glowing floor (and the
 // lighting adds a glow around it).
 const holeMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+holeMaterial.userData.keep = true; // shared: never disposed (dispose.js)
 // Lava: crust plates and molten seams (textures.js), churning: its texture
 // laid by world position, wobbled by slow waves that drift, and pulsing a
 // little brighter and dimmer (tickLevelView keeps its time).

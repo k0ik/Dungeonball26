@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { toonMaterial, outlineHullMaterial, onOccluder } from './materials.js';
+import { disposeTree } from './dispose.js';
 
 const C = CONFIG.colors;
 
@@ -30,7 +31,9 @@ function xrayMaterial(color) {
       ),
     );
   }
-  return xrayMaterials.get(color);
+  const m = xrayMaterials.get(color);
+  m.userData.keep = true; // cached and shared: never disposed (dispose.js)
+  return m;
 }
 
 // A fixed spin/bob offset per kind, so different kinds don't all move alike.
@@ -51,6 +54,7 @@ function outlined(geo, color, scale = 1.12) {
 const SHADOW_RADIUS = { potion: 0.2, superPotion: 0.24, shield: 0.18, sword: 0.12, key: 0.2, oneUp: 0.14 };
 const shadowGeo = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2);
 const shadowMaterial = new THREE.MeshBasicMaterial({ color: CONFIG.colors.shadow, transparent: true, opacity: 0.35, depthWrite: false });
+shadowMaterial.userData.keep = true; // shared: never disposed (dispose.js)
 
 export function itemMesh(item) {
   const { kind } = item;
@@ -218,6 +222,7 @@ export function createItemsView(scene) {
       for (const [item, g] of views) {
         if (!items.includes(item)) {
           root.remove(g);
+          disposeTree(g);
           views.delete(item);
         }
       }

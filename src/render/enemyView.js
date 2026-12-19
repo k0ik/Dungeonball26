@@ -18,6 +18,7 @@ const shadowMaterial = new THREE.MeshBasicMaterial({
   opacity: 0.3,
   depthWrite: false,
 });
+shadowMaterial.userData.keep = true; // shared: never disposed (dispose.js)
 
 /** A Brute's fur: short strands in light and dark, over a near-white base the body colour tints. */
 let furTex = null;

@@ -921,6 +921,15 @@ export const CONFIG = {
     enemyFists: false,
     // Basic enemies are goblins (green, colors.enemy): a floppy felt hat that
     // stays upright while the ball rolls under it, and a floating fist (see enemyFists).
+    // A Rubber's death (enemyView die 'deflate'): a balloon losing its air.
+    deflate: {
+      seconds: 1.0, // the whole thing
+      flatShare: 0.75, // of which it shudders down to thin and flat, then shrinks away
+      thin: 0.62, // its width at the end of the shudder (share of the ball)...
+      flat: 0.22, // ...and its height (flattened onto the floor)
+      shake: 0.13, // the shudder's reach, in ball radii, easing off as it goes
+      shakeHz: 22,
+    },
     // Breathing at rest (src/render/breathe.js), for you and every enemy.
     breath: {
       depth: 0.04, // the swell: this much taller (and half that narrower)
@@ -1317,7 +1326,13 @@ export const CONFIG = {
     boltSeconds: 0.35, // how long it takes to fade
     maxParticles: 600, // per layer (glowing and soft)
     particleScale: 1.7, // all particle sizes
-    maxDebris: 120, // barrel staves in flight or settling
+    maxDebris: 120, // 3D pieces (staves, shards, rocks, goop drops) in flight or settling, per shape
+    // Deaths by kind (game.js deathFx; design doc: Death sequences): an Ice
+    // ball shatters into faceted shards, a Golem crumbles into tiny rocks
+    // that bounce and roll, shrinking as they go, a Sticky Icky bursts into
+    // goop drops that stain the floor where they land, a Gold ball vanishes
+    // in gold dust, a Training Dummy bursts into wooden staves like a barrel.
+    deaths: { shards: 16, rocks: 9, drops: 18, dropStain: 0.35, goldDust: 45 },
     stavesPerBarrel: 7,
     minHitSpeed: 1.2, // tiles/s: softer contacts make no dust or sparks
     // Hits off walls, barrels and balls, turned up so they read from the

@@ -305,14 +305,31 @@ export function createEffects(scene) {
   const daggerGeo = new THREE.ConeGeometry(0.05, 0.42, 6).rotateX(Math.PI / 2);
   const daggerMat = toonMaterial(0xd8dde6);
 
-  // Debris: little wooden staves that fly, tumble, bounce and settle, then shrink away.
-  const STAVE = new THREE.BoxGeometry(0.2, 0.035, 0.07);
-  const debrisMesh = new THREE.InstancedMesh(STAVE, toonMaterial(0xffffff), E.maxDebris);
-  debrisMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  debrisMesh.count = 0;
-  debrisMesh.frustumCulled = false;
-  root.add(debrisMesh);
+  // Debris: 3D pieces that fly, tumble, bounce and settle (or roll), then
+  // shrink away: a barrel's (or a Training Dummy's) wooden staves, an Ice
+  // ball's faceted shards, a Golem's tiny rocks, a Sticky Icky's goop
+  // drops (each leaving a stain where it lands). One instanced mesh per shape.
+  const pieceMesh = (geo, mat) => {
+    const m = new THREE.InstancedMesh(geo, mat, E.maxDebris);
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    m.count = 0;
+    m.frustumCulled = false;
+    root.add(m);
+    return m;
+  };
+  const shapes = {
+    stave: pieceMesh(new THREE.BoxGeometry(0.2, 0.035, 0.07), toonMaterial(0xffffff)),
+    shard: pieceMesh(new THREE.OctahedronGeometry(0.11).scale(0.75, 1.6, 0.5), toonMaterial(0xffffff, { flatShading: true })),
+    rock: pieceMesh(new THREE.IcosahedronGeometry(0.12, 0), toonMaterial(0xffffff, { flatShading: true })),
+    drop: pieceMesh(new THREE.SphereGeometry(0.05, 10, 8), toonMaterial(0xffffff)),
+  };
+  const REST = { stave: 0.02, shard: 0.05, rock: 0.11, drop: 0.03 }; // each shape's height resting on the floor
   const debris = [];
+  /** Add a piece: { shape, x, y, z, vx, vy, vz, rx, ry, rz, wx, wz, life, color, size?, bounce?, roll?, shrink?, onLand? }. */
+  function addPiece(d) {
+    if (debris.length >= E.maxDebris * 3) debris.shift();
+    debris.push({ age: 0, size: 1, bounce: 0.35, ...d });
+  }
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const e3 = new THREE.Euler();
@@ -489,12 +506,58 @@ export function createEffects(scene) {
       for (let i = 0; i < E.stavesPerBarrel; i++) {
         const a = (i / E.stavesPerBarrel) * Math.PI * 2 + rand(-0.3, 0.3);
         const s = rand(1.2, 2.6);
-        const d = { x: x + Math.cos(a) * 0.15, y: rand(0.15, 0.45), z: z + Math.sin(a) * 0.15, vx: Math.cos(a) * s, vy: rand(1.5, 3), vz: Math.sin(a) * s, rx: rand(0, 6), ry: a, rz: rand(0, 6), wx: rand(-12, 12), wz: rand(-12, 12), age: 0, life: rand(1.6, 2.4), color: c.clone().multiplyScalar(rand(0.75, 1.1)) };
-        if (debris.length >= E.maxDebris) debris.shift();
-        debris.push(d);
+        addPiece({ shape: 'stave', x: x + Math.cos(a) * 0.15, y: rand(0.15, 0.45), z: z + Math.sin(a) * 0.15, vx: Math.cos(a) * s, vy: rand(1.5, 3), vz: Math.sin(a) * s, rx: rand(0, 6), ry: a, rz: rand(0, 6), wx: rand(-12, 12), wz: rand(-12, 12), life: rand(1.6, 2.4), color: c.clone().multiplyScalar(rand(0.75, 1.1)) });
       }
       burst(soft, x, 0.2, z, 10, { color: E.dustColor, speed: [0.4, 1.4], up: [0.2, 0.8], life: [0.5, 0.9], size: [0.14, 0.26], gravity: 0.5, drag: 3, alpha: 0.4, grow: 1 });
       burst(soft, x, 0.3, z, 10, { color, speed: [1, 3], up: [1, 2.5], life: [0.4, 0.7], size: [0.04, 0.07], gravity: 9 });
+    },
+    /** An Ice ball shattered at (x, z): faceted shards fly, tumble, skid and shrink away, with glints. */
+    shatter(x, z, color) {
+      const D = E.deaths;
+      const c = colorOf(color);
+      const white = new THREE.Color(0xffffff);
+      for (let i = 0; i < D.shards; i++) {
+        const a = (i / D.shards) * Math.PI * 2 + rand(-0.4, 0.4);
+        const s = rand(1.4, 3.4);
+        addPiece({ shape: 'shard', x: x + Math.cos(a) * 0.12, y: rand(0.15, 0.5), z: z + Math.sin(a) * 0.12, vx: Math.cos(a) * s, vy: rand(1.5, 3.4), vz: Math.sin(a) * s, rx: rand(0, 6), ry: rand(0, 6), rz: rand(0, 6), wx: rand(-16, 16), wz: rand(-16, 16), life: rand(0.9, 1.5), size: rand(0.8, 1.5), bounce: 0.25, roll: 'skid', color: c.clone().lerp(white, rand(0.1, 0.6)) });
+      }
+      burst(glow, x, 0.3, z, 14, { color: 0xffffff, speed: [1.5, 4], up: [0.6, 2.2], life: [0.2, 0.45], size: [0.03, 0.06] });
+      burst(soft, x, 0.2, z, 8, { color: 0xdff4ff, speed: [0.3, 1.2], up: [0.2, 0.7], life: [0.4, 0.8], size: [0.12, 0.22], gravity: 0.4, drag: 3, alpha: 0.35, grow: 1 });
+    },
+    /** A Golem crumbled at (x, z): a puff of tiny rocks (`colors`) that bounce and roll, shrinking as they go. */
+    rubble(x, z, colors) {
+      const D = E.deaths;
+      for (let i = 0; i < D.rocks; i++) {
+        const a = (i / D.rocks) * Math.PI * 2 + rand(-0.3, 0.3);
+        const s = rand(1, 2.6);
+        addPiece({ shape: 'rock', x: x + Math.cos(a) * 0.1, y: rand(0.2, 0.45), z: z + Math.sin(a) * 0.1, vx: Math.cos(a) * s, vy: rand(1.6, 3.2), vz: Math.sin(a) * s, rx: rand(0, 6), ry: rand(0, 6), rz: rand(0, 6), wx: rand(-8, 8), wz: rand(-8, 8), life: rand(1.3, 1.9), size: rand(0.85, 1.5), bounce: 0.45, roll: 'roll', shrink: 'along', color: colorOf(colors[i % colors.length]).clone().multiplyScalar(rand(0.85, 1.1)) });
+      }
+      burst(soft, x, 0.15, z, 12, { color: E.dustColor, speed: [0.4, 1.4], up: [0.2, 0.8], life: [0.5, 1], size: [0.15, 0.28], gravity: 0.4, drag: 3, alpha: 0.45, grow: 1.2 });
+    },
+    /** A Sticky Icky burst at (x, z): goop drops fly out, each leaving a stain where it lands (if `onFloor` there). */
+    goop(x, z, color, onFloor = () => true) {
+      const D = E.deaths;
+      const c = colorOf(color).clone();
+      for (let i = 0; i < D.drops; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const s = rand(0.8, 3);
+        addPiece({ shape: 'drop', x, y: rand(0.2, 0.45), z, vx: Math.cos(a) * s, vy: rand(1.2, 3), vz: Math.sin(a) * s, rx: 0, ry: 0, rz: 0, wx: 0, wz: 0, life: 3, size: rand(0.6, 1.5), color: c.clone().multiplyScalar(rand(0.85, 1.1)),
+          onLand: (p) => {
+            if (onFloor(p.x, p.z)) addSplat(Math.floor(Math.random() * 3), p.x, p.z, D.dropStain * p.size, Math.random() * Math.PI * 2, color);
+          } });
+      }
+      burst(soft, x, 0.25, z, 10, { color, speed: [0.8, 2.4], up: [0.6, 1.8], life: [0.3, 0.6], size: [0.05, 0.09], gravity: 8 });
+    },
+    /** A Gold ball vanished at (x, z): a puff of glittering gold dust. */
+    goldDust(x, z) {
+      const D = E.deaths;
+      burst(glow, x, 0.3, z, D.goldDust, { color: 0xffd34a, speed: [0.4, 2.2], up: [0.4, 1.6], life: [0.6, 1.3], size: [0.025, 0.06], gravity: -0.4, drag: 2.2, alpha: 0.95 });
+      burst(glow, x, 0.3, z, 12, { color: 0xfff3b0, speed: [1, 3], up: [0.5, 2], life: [0.2, 0.5], size: [0.03, 0.05] });
+      burst(soft, x, 0.2, z, 10, { color: 0xe8b84a, speed: [0.3, 1], up: [0.2, 0.6], life: [0.6, 1.1], size: [0.15, 0.3], gravity: -0.2, drag: 3, alpha: 0.4, grow: 1.4 });
+    },
+    /** A Rubber's last breath at (x, z): a soft puff of air as it deflates. */
+    deflate(x, z) {
+      burst(soft, x, 0.2, z, 10, { color: 0xffffff, speed: [0.5, 1.6], up: [0.1, 0.6], life: [0.4, 0.9], size: [0.12, 0.22], gravity: 0, drag: 3, alpha: 0.25, grow: 1.5, spread: 0.2 });
     },
     /** Something blew up at (x, z): sparks, embers, smoke, a shockwave ring and a scorch mark. */
     explosion(x, z, size = 1) {
@@ -644,7 +707,6 @@ export function createEffects(scene) {
         }
       }
 
-      let n = 0;
       for (let i = debris.length - 1; i >= 0; i--) {
         const d = debris[i];
         d.age += dt;
@@ -652,36 +714,66 @@ export function createEffects(scene) {
           debris.splice(i, 1);
           continue;
         }
-        if (d.y > 0.02 || Math.abs(d.vy) > 0.05) {
+        const floorY = REST[d.shape] * d.size; // where it sits on the floor
+        if (d.y > floorY || Math.abs(d.vy) > 0.05) {
           d.vy -= 12 * dt;
           d.x += d.vx * dt;
           d.y += d.vy * dt;
           d.z += d.vz * dt;
           d.rx += d.wx * dt;
           d.rz += d.wz * dt;
-          if (d.y < 0.02) {
-            d.y = 0.02;
-            d.vy = Math.abs(d.vy) < 1 ? 0 : -d.vy * 0.35;
-            d.vx *= 0.5;
-            d.vz *= 0.5;
+          if (d.y < floorY) {
+            d.y = floorY;
+            if (d.onLand) {
+              // A goop drop: it lands, leaves its stain and is gone.
+              d.onLand(d);
+              debris.splice(i, 1);
+              continue;
+            }
+            d.vy = Math.abs(d.vy) < 1 ? 0 : -d.vy * d.bounce;
+            const keep = d.roll ? 0.8 : 0.5;
+            d.vx *= keep;
+            d.vz *= keep;
             d.wx *= 0.4;
             d.wz *= 0.4;
-            // Settle flat.
-            if (d.vy === 0) d.rx = d.rz = 0;
+            // Settle flat (staves), or keep going on the floor (shards skid, rocks roll).
+            if (d.vy === 0 && !d.roll) d.rx = d.rz = 0;
+          }
+        } else if (d.roll) {
+          // On the floor: sliding to a stop; a rock rolls as it goes.
+          const f = Math.exp(-(d.roll === 'roll' ? 1.6 : 3.5) * dt);
+          d.vx *= f;
+          d.vz *= f;
+          d.x += d.vx * dt;
+          d.z += d.vz * dt;
+          if (d.roll === 'roll') {
+            const r = 0.12 * d.size;
+            d.rx += (d.vz / r) * dt;
+            d.rz -= (d.vx / r) * dt;
           }
         }
       }
+      const counts = {};
+      for (const k in shapes) counts[k] = 0;
       for (const d of debris) {
-        const fade = Math.min(1, (d.life - d.age) / 0.4);
+        const m = shapes[d.shape];
+        const n = counts[d.shape];
+        if (n >= E.maxDebris) continue;
+        counts[d.shape]++;
+        // Shrinking away: at the end of its life, or (a Golem's rocks) all along it.
+        const left = d.life - d.age;
+        const fade = d.shrink === 'along' ? Math.max(0, 1 - (d.age / d.life) ** 1.5) : Math.min(1, left / 0.4);
         q.setFromEuler(e3.set(d.rx, d.ry, d.rz));
-        m4.compose(v3.set(d.x, d.y, d.z), q, s3.setScalar(fade));
-        debrisMesh.setMatrixAt(n, m4);
-        debrisMesh.setColorAt(n, d.color);
-        n++;
+        m4.compose(v3.set(d.x, d.y, d.z), q, s3.setScalar(fade * d.size));
+        m.setMatrixAt(n, m4);
+        m.setColorAt(n, d.color);
       }
-      debrisMesh.count = n;
-      debrisMesh.instanceMatrix.needsUpdate = true;
-      if (debrisMesh.instanceColor) debrisMesh.instanceColor.needsUpdate = true;
+      for (const k in shapes) {
+        const m = shapes[k];
+        m.count = counts[k];
+        m.instanceMatrix.needsUpdate = true;
+        if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      }
 
       for (let i = rings.length - 1; i >= 0; i--) {
         const r = rings[i];

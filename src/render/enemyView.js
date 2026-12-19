@@ -726,6 +726,12 @@ export function createEnemyView(ball) {
   let shownOpacity = 1;
 
   let dying = -1;
+  // How it dies (die(style)): 'pop' (a quick swell, then shrink away),
+  // 'vanish' (gone at once: the effects carry the death, shards, rubble,
+  // goop or dust) or 'deflate' (a Rubber: it shudders as it goes thin and
+  // flat like a balloon losing its air, then shrinks away).
+  let deathStyle = 'pop';
+  let deathDur = 0.25;
   let hopT = -1; // seconds into a hop (spotting you), or -1
   let rageT = 0; // an enraged Jekyll's shaking clock
   let glowT = 0;
@@ -1067,12 +1073,29 @@ export function createEnemyView(ball) {
         }
       }
       if (dying >= 0 && !falling) {
-        // Pop: a quick swell, then shrink away.
         dying += dt;
-        const t = dying / 0.25;
-        const s = t < 0.3 ? 1 + t : Math.max(0, 1.3 * (1 - (t - 0.3) / 0.7));
-        group.scale.setScalar(s);
-        if (t >= 1) group.visible = false;
+        const t = Math.min(1, dying / deathDur);
+        if (deathStyle === 'vanish') {
+          group.visible = false;
+        } else if (deathStyle === 'deflate') {
+          // Air rushing out: a fast shudder that dies down as it goes thin
+          // and flat (onto the floor), then the last of it shrinks away.
+          const D = CONFIG.render.deflate;
+          const k = Math.min(1, t / D.flatShare);
+          const ease = 1 - (1 - k) * (1 - k);
+          const amp = D.shake * r * (1 - 0.6 * k);
+          group.position.x += Math.sin(dying * D.shakeHz * 6.283) * amp;
+          group.position.z += Math.cos(dying * D.shakeHz * 5.1) * amp;
+          const wob = 1 + Math.sin(dying * D.shakeHz * 3.7) * 0.05 * (1 - k);
+          const gone = t <= D.flatShare ? 1 : Math.max(0, 1 - (t - D.flatShare) / (1 - D.flatShare));
+          group.scale.set((1 - (1 - D.thin) * ease) * wob * gone, (1 - (1 - D.flat) * ease) * gone, (1 - (1 - D.thin) * ease) / wob * gone);
+          if (t >= 1) group.visible = false;
+        } else {
+          // Pop: a quick swell, then shrink away.
+          const s = t < 0.3 ? 1 + t : Math.max(0, 1.3 * (1 - (t - 0.3) / 0.7));
+          group.scale.setScalar(s);
+          if (t >= 1) group.visible = false;
+        }
       }
     },
     /** An impact along the line (nx, nz) at `speed`: it squashes and springs back. */
@@ -1104,9 +1127,13 @@ export function createEnemyView(ball) {
     hop() {
       if (dying < 0 && hopT < 0) hopT = 0;
     },
-    die() {
+    die(style = null) {
       hopT = -1;
-      if (dying < 0) dying = 0;
+      if (dying < 0) {
+        dying = 0;
+        deathStyle = style ?? (['ice', 'golem', 'lavaGolem', 'sticky', 'gold', 'dummy'].includes(ball.type) ? 'vanish' : beach ? 'deflate' : 'pop');
+        deathDur = deathStyle === 'deflate' ? CONFIG.render.deflate.seconds : 0.25;
+      }
       // Killed: it wears your death face (XX eyes) as it pops, which the kill cam's slow motion shows.
       if (face && !falling) {
         ouchLeft = Infinity;
@@ -1120,7 +1147,7 @@ export function createEnemyView(ball) {
       if (dying < 0) dying = 0;
     },
     get gone() {
-      return dying >= 0.25 && !helmetFly; // (its knocked-off helmet still flying: not yet)
+      return dying >= (falling ? 0.25 : deathDur) && !helmetFly; // (its knocked-off helmet still flying: not yet)
     },
     dispose() {
       body.geometry.dispose();

@@ -326,6 +326,7 @@ export function createGame(container, levels, startIndex = 0) {
       }
       world.balls = world.balls.filter((b) => b !== g);
       enemyViews.get(g)?.die();
+      effects.goldDust(g.x, g.z); // gone in a puff of gold dust
       overlay.removeBar(g);
       sfx.play('break', 0.9, { pitch: 1.3 });
       world.items.push({ kind: 'coin', value: CONFIG.loot.stripCoinValue, x: g.x, z: g.z }); // one last coin where it popped
@@ -2014,6 +2015,22 @@ export function createGame(container, levels, startIndex = 0) {
     }
   }
 
+  /**
+   * An enemy's death, by kind (design doc: Death sequences): an Ice ball
+   * shatters, a Golem crumbles into tiny rocks, a Sticky Icky bursts into
+   * goop, a Rubber deflates (its view does the shudder), the rest burst in
+   * their colour. Its view's die() picks the matching way to go.
+   */
+  function deathFx(t) {
+    const color = enemyColor(t);
+    if (t.type === 'ice') effects.shatter(t.x, t.z, color);
+    else if (t.type === 'golem') effects.rubble(t.x, t.z, [color, new THREE.Color(color).multiplyScalar(0.7).getHex()]);
+    else if (t.type === 'lavaGolem') effects.rubble(t.x, t.z, [CONFIG.render.lavaGolem.color, CONFIG.render.lavaGolem.coreColor]);
+    else if (t.type === 'sticky') effects.goop(t.x, t.z, color, onFloor);
+    else if (t.type === 'rubber') effects.deflate(t.x, t.z);
+    else effects.kill(t.x, t.z, color);
+  }
+
   /** Barrels, chests and red barrels. */
   function handleObjects(outcomes) {
     for (const o of outcomes) {
@@ -2201,7 +2218,7 @@ export function createGame(container, levels, startIndex = 0) {
       } else if (o.type === 'split') {
         // A golem breaks into two smaller ones (they're already on the board).
         sfx.play('crack', 1, { pitch: 0.7 });
-        enemyViews.get(o.target)?.die();
+        enemyViews.get(o.target)?.die('pop'); // (its pieces take its place: no crumbling)
         overlay.removeBar(o.target);
         for (const piece of o.pieces) if (piece.hp > 0 && world.balls.includes(piece)) addEnemyView(piece); // (not one already gone)
       } else if (o.type === 'lit') {
@@ -2240,7 +2257,7 @@ export function createGame(container, levels, startIndex = 0) {
         sfx.play('barrelBreak', 0.7, { pitch: 0.75 + Math.random() * 0.1 });
         if (!o.fell) {
           enemyViews.get(o.target)?.die();
-          effects.kill(o.target.x, o.target.z, D.color);
+          effects.barrelBreak(o.target.x, o.target.z, CONFIG.colors.barrel); // wooden staves, like a barrel
           effects.splat(o.target.x, o.target.z, o.target.vx, o.target.vz, D.juiceColor, true, onFloor, wallHit);
         }
         overlay.removeBar(o.target);
@@ -2275,7 +2292,7 @@ export function createGame(container, levels, startIndex = 0) {
         }
         if (!o.fell) {
           enemyViews.get(o.target)?.die();
-          effects.kill(o.target.x, o.target.z, enemyColor(o.target));
+          deathFx(o.target);
           effects.splat(o.target.x, o.target.z, o.target.vx, o.target.vz, enemyColor(o.target), true, onFloor, wallHit);
         }
         hitStop(CONFIG.effects.hitStopKill);

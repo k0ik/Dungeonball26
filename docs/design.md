@@ -338,6 +338,7 @@ Each level is a plain text file with one character per tile. The screen shows ab
 | `C` | Chest |
 | `1` to `5` | Enemy of that level |
 | `r` `b` `y` | Key: red, blue, yellow |
+| `+` `/` `]` | A pickup lying on the floor: health potion, sword, shield (as barrels drop them; for set pieces like a weapon room, or "grab the sword first" puzzles) |
 | `R` `B` `Y` | Door matching that key |
 | `E` | Explosive barrel (red) |
 | `*` | Coin (touching coins form a strip) |

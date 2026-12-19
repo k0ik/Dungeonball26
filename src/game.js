@@ -420,6 +420,7 @@ export function createGame(container, levels, startIndex = 0) {
     // With Locksmith, doors open without keys, so the keys don't appear.
     world.items = has(state.cards, 'locksmith') ? [] : level.keys.map((k) => ({ kind: 'key', color: k.color, ...tileCenter(k) }));
     for (const c of level.coins) world.items.push({ kind: 'coin', value: CONFIG.loot.stripCoinValue, ...tileCenter(c) });
+    for (const p of level.pickups ?? []) world.items.push({ kind: p.kind, ...tileCenter(p) }); // placed potions, swords and shields
     state.shotCoins = 0;
     state.keys = []; // unused keys don't carry over (and a game over takes them back)
     objectsView.build(world.statics);

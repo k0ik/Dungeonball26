@@ -25,6 +25,9 @@ const TOOLS = [
   { ch: 'O', name: 'Barrel' },
   { ch: 'E', name: 'Red barrel' },
   { ch: 'C', name: 'Chest' },
+  { ch: '+', name: 'Potion' },
+  { ch: '/', name: 'Sword' },
+  { ch: ']', name: 'Shield' },
   // Enemies, one tool per species: click a placed one with its own tool to
   // raise its level (5 wraps round to 1).
   { ch: '1', name: 'Enemy' },
@@ -505,6 +508,48 @@ export function createEditor({ getLevel, onPlay }) {
         g.textBaseline = 'middle';
         g.fillText('$', cx, cy + 1);
         break;
+      case '+': {
+        // A potion: a red flask with a pale neck.
+        g.fillStyle = '#e8e8ee';
+        g.fillRect(cx - s * 0.06, cy - s * 0.38, s * 0.12, s * 0.18);
+        circle(s * 0.24, '#e0304a', '#6a1020');
+        break;
+      }
+      case '/': {
+        // A sword: a steel blade on the diagonal, a gold crossguard.
+        g.lineCap = 'round';
+        g.strokeStyle = '#d8dde6';
+        g.lineWidth = Math.max(2, s * 0.11);
+        g.beginPath();
+        g.moveTo(x + s * 0.3, y + s * 0.7);
+        g.lineTo(x + s * 0.8, y + s * 0.2);
+        g.stroke();
+        g.strokeStyle = '#e0b040';
+        g.beginPath();
+        g.moveTo(x + s * 0.2, y + s * 0.6);
+        g.lineTo(x + s * 0.4, y + s * 0.8);
+        g.stroke();
+        g.lineCap = 'butt';
+        break;
+      }
+      case ']': {
+        // A shield: a blue heater shape with a pale stripe.
+        g.fillStyle = '#2f6fd0';
+        g.strokeStyle = '#1e1f21';
+        g.lineWidth = Math.max(1, s * 0.05);
+        g.beginPath();
+        g.moveTo(x + s * 0.22, y + s * 0.2);
+        g.lineTo(x + s * 0.78, y + s * 0.2);
+        g.lineTo(x + s * 0.78, y + s * 0.5);
+        g.quadraticCurveTo(x + s * 0.78, y + s * 0.78, cx, y + s * 0.86);
+        g.quadraticCurveTo(x + s * 0.22, y + s * 0.78, x + s * 0.22, y + s * 0.5);
+        g.closePath();
+        g.fill();
+        g.stroke();
+        g.fillStyle = '#cfe0f8';
+        g.fillRect(cx - s * 0.04, y + s * 0.26, s * 0.08, s * 0.5);
+        break;
+      }
       case 'r':
       case 'b':
       case 'y': {

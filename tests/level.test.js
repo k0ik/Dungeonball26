@@ -164,3 +164,9 @@ levels: 2`);
   assert.equal(level.enemies[0].type, 'eye');
   assert.equal(level.enemies[0].level, 2);
 });
+
+test('placed pickups: + is a potion, / a sword, ] a shield, on floor', () => {
+  const lvl = parseLevel('#####\n#+/]#\n#.X.#\n#.S.#\n#####');
+  assert.deepEqual(lvl.pickups.map((p) => [p.kind, p.col, p.row]), [['potion', 1, 1], ['sword', 2, 1], ['shield', 3, 1]]);
+  assert.equal(tileAt(lvl, 2, 1), 'floor');
+});

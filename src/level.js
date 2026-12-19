@@ -25,6 +25,9 @@ export const LEGEND = {
   3: 'enemy',
   4: 'enemy',
   5: 'enemy',
+  '+': 'pickup', // a health potion, lying on the floor (as barrels drop them)
+  '/': 'pickup', // a sword
+  ']': 'pickup', // a shield
   r: 'key',
   b: 'key',
   y: 'key',
@@ -59,6 +62,7 @@ import { CONFIG } from './config.js';
 import { buildWallGeometry } from './wallGeometry.js';
 import { roundHoles } from './hazardShape.js';
 
+const PICKUPS = { '+': 'potion', '/': 'sword', ']': 'shield' };
 const KEY_COLORS = { r: 'red', b: 'blue', y: 'yellow', R: 'red', B: 'blue', Y: 'yellow' };
 
 /**
@@ -118,6 +122,7 @@ export function parseLevel(text, name = 'level', { requireStart = true } = {}) {
     chests: [],
     golds: [], // Gold balls
     keys: [],
+    pickups: [], // { col, row, kind }: potions, swords and shields placed on the floor
     doors: [],
     coins: [], // single coins; touching ones form strips (coinStrips)
   };
@@ -157,6 +162,9 @@ export function parseLevel(text, name = 'level', { requireStart = true } = {}) {
           break;
         case 'key':
           level.keys.push({ ...at, color: KEY_COLORS[ch] });
+          break;
+        case 'pickup':
+          level.pickups.push({ ...at, kind: PICKUPS[ch] });
           break;
         case 'barrel':
           level.barrels.push(at);
@@ -239,7 +247,7 @@ export function placedSpots(level) {
     ...at([level.start, ...level.enemies].filter(Boolean), ball),
     ...at([...level.barrels, ...level.explosives], O.barrelRadius),
     ...at(level.chests, Math.hypot(O.chestHalfX, O.chestHalfZ)),
-    ...at([...level.keys, ...level.coins], O.itemRadius),
+    ...at([...level.keys, ...level.coins, ...level.pickups], O.itemRadius),
     ...at(level.exits, ball),
   ];
 }

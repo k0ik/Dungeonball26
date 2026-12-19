@@ -3019,6 +3019,7 @@ export function createGame(container, levels, startIndex = 0) {
     for (const [enemy, ring] of actorRings) {
       if (ringed.has(enemy) && enemy.hp > 0) continue;
       scene.remove(ring.object);
+      disposeTree(ring.object);
       actorRings.delete(enemy);
     }
 

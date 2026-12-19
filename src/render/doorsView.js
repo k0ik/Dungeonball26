@@ -84,6 +84,7 @@ export function createDoorsView(scene) {
         v.group.position.y = (H / 2) * (1 - k);
         if (k >= 1) {
           root.remove(v.group);
+          disposeTree(v.group);
           views.delete(door);
         }
       }

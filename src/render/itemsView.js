@@ -259,7 +259,7 @@ export function createItemsView(scene) {
         s.g.scale.setScalar(1 + 0.5 * flash);
         if (u >= 1) {
           root.remove(s.g);
-          s.body.material.dispose();
+          disposeTree(s.g); // (its own coin: geometry and all)
           sparks.splice(i, 1);
         }
       }

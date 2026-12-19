@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { markGlow } from './bloom.js';
 import { toonMaterial } from './materials.js';
+import { disposeTree } from './dispose.js';
 
 const E = CONFIG.effects;
 
@@ -643,7 +644,10 @@ export function createEffects(scene) {
     },
     /** Remove everything (a new level). */
     clear() {
-      for (const b of bolts) root.remove(b.line);
+      for (const b of bolts) {
+        root.remove(b.line);
+        disposeTree(b.line);
+      }
       bolts.length = 0;
       for (const d of daggers) root.remove(d.mesh);
       daggers.length = 0;

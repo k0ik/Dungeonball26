@@ -11,6 +11,7 @@ import { toonMaterial, outlineHullMaterial, clearOccluder, matteGradient } from 
 import { createBreather } from './breathe.js';
 import { createBlinker } from './blink.js';
 import { calmFace, angryFace, goblinCalmFace, goblinAngryFace, bruteCalmFace, bruteAngryFace, tarantulaCalmFace, tarantulaAngryFace, beachCoolFace, beachExcitedFace, beachHurtFace, ghostIdleFace, ghostAwareFace, ghostAttackFace, ghostHurtFace, golemIdleFace, golemAwareFace, golemAttackFace, golemHurtFace, lavaIdleFace, lavaSurprisedFace, lavaMeanFace, lavaOuchFace, jekyllSleepFace, jekyllWokenFace, jekyllAttackFace, ouchFace, deadFace, faceCap, faceRoller, blinkOf } from './faces.js';
+import { disposeTree } from './dispose.js';
 
 const shadowMaterial = new THREE.MeshBasicMaterial({
   color: CONFIG.colors.shadow,
@@ -1069,6 +1070,7 @@ export function createEnemyView(ball) {
         helmet.scale.setScalar(fade);
         if (fade <= 0) {
           helmet.parent?.remove(helmet);
+          disposeTree(helmet);
           helmetFly = null;
           helmet = null; // gone for good
         }
@@ -1156,6 +1158,7 @@ export function createEnemyView(ball) {
       outline.geometry.dispose();
       face?.material.dispose();
       helmet?.parent?.remove(helmet);
+      disposeTree(helmet); // (detached first, so the view's own disposal would miss it)
     },
   };
 }

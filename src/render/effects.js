@@ -549,6 +549,32 @@ export function createEffects(scene) {
       }
       burst(soft, x, 0.25, z, 10, { color, speed: [0.8, 2.4], up: [0.6, 1.8], life: [0.3, 0.6], size: [0.05, 0.09], gravity: 8 });
     },
+    /**
+     * Blood or goop thrown by a hit, driven by it: drops leave the far side
+     * of the struck ball (x, z, `radius`) along the hitter's direction (dirX,
+     * dirZ) at a share of the impact `speed`, fanned a little, and each leaves
+     * a stain where it lands (if `onFloor` there). Harder hits throw more
+     * drops, and further (`n`, the count, is the caller's to scale).
+     */
+    spray(x, z, { dirX, dirZ, speed, n, color, radius = 0.3, onFloor = () => true, stain = 1 }) {
+      const D = E.deaths;
+      const len = Math.hypot(dirX, dirZ);
+      const ux = len > 1e-6 ? dirX / len : 0;
+      const uz = len > 1e-6 ? dirZ / len : 1;
+      const c = colorOf(color).clone();
+      const base = Math.atan2(uz, ux);
+      const S = E.spray;
+      for (let i = 0; i < n; i++) {
+        const a = base + rand(-S.cone, S.cone) * (Math.random() < 0.8 ? 1 : 1.8);
+        const v = speed * rand(S.carry[0], S.carry[1]) + rand(0.2, 0.6);
+        const ox = Math.cos(a);
+        const oz = Math.sin(a);
+        addPiece({ shape: 'drop', x: x + ox * radius * 0.8, y: rand(0.15, 0.4), z: z + oz * radius * 0.8, vx: ox * v, vy: rand(S.up[0], S.up[1]), vz: oz * v, rx: 0, ry: 0, rz: 0, wx: 0, wz: 0, life: 3, size: rand(0.5, 1.3), color: c.clone().multiplyScalar(rand(0.85, 1.1)),
+          onLand: (p) => {
+            if (onFloor(p.x, p.z)) addSplat(Math.floor(Math.random() * 3), p.x, p.z, D.dropStain * p.size * stain, Math.random() * Math.PI * 2, color);
+          } });
+      }
+    },
     /** A Gold ball vanished at (x, z): a puff of glittering gold dust. */
     goldDust(x, z) {
       const D = E.deaths;

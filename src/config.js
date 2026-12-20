@@ -1338,6 +1338,23 @@ export const CONFIG = {
     // goop drops that stain the floor where they land, a Gold ball vanishes
     // in gold dust, a Training Dummy bursts into wooden staves like a barrel.
     deaths: { shards: 16, rocks: 9, drops: 18, dropStain: 0.35, goldDust: 45 },
+    // Blood and goop thrown by hits (effects.spray; game.js bleed), for the
+    // kinds listed in `bleeders`: drops leave the struck ball's far side along
+    // the hitter's direction and stain the floor where they land, in place of
+    // the painted splat. More drops for harder hits, more still for a sword.
+    spray: {
+      cone: 0.55, // radians either side of the hit's line (a few go wider)
+      carry: [0.25, 0.7], // share of the impact speed the drops leave with
+      up: [0.8, 2.2], // tiles/s upward
+      hitDrops: [3, 1.1], // a hit: this many, plus this many per tile/s of impact
+      killDrops: [8, 2], // a kill: the same
+      maxDrops: 32,
+      swordDrops: 1.7, // a sword hit throws this many times as many
+      killStain: 1.25, // a kill's stains a little bigger
+    },
+    // Who bleeds by spray, and in what: goblins green blood, Sticky Ickies
+    // their bright lime goop (render.stickyHelm.goopColor). Others keep the splat.
+    bleeders: { goblin: 0x4cb82c, sticky: 0xb6ff2e },
     stavesPerBarrel: 7,
     minHitSpeed: 1.2, // tiles/s: softer contacts make no dust or sparks
     // Hits off walls, barrels and balls, turned up so they read from the

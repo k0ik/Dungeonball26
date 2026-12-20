@@ -2032,7 +2032,7 @@ export function createGame(container, levels, startIndex = 0) {
     if (t.type === 'ice') effects.shatter(t.x, t.z, color);
     else if (t.type === 'golem') effects.rubble(t.x, t.z, [color, new THREE.Color(color).multiplyScalar(0.7).getHex()]);
     else if (t.type === 'lavaGolem') effects.rubble(t.x, t.z, [CONFIG.render.lavaGolem.color, CONFIG.render.lavaGolem.coreColor]);
-    else if (t.type === 'sticky') effects.goop(t.x, t.z, color, onFloor);
+    else if (t.type === 'sticky') effects.goop(t.x, t.z, CONFIG.effects.bleeders.sticky, onFloor); // its bright lime goop
     else if (t.type === 'rubber') effects.deflate(t.x, t.z);
     else effects.kill(t.x, t.z, color);
   }
@@ -2168,11 +2168,47 @@ export function createGame(container, levels, startIndex = 0) {
   /** The ball that dealt a hit outcome (the other ball in its collision), or null. */
   const attackerOf = (o) => (o.event?.type === 'ball' ? (o.event.a === o.target ? o.event.b : o.event.a) : null);
 
+  /**
+   * Blood or goop from a hit on `t`, thrown by the hit itself (effects.spray;
+   * config effects.spray, effects.bleeders): drops leave its far side along
+   * the hitter's line, as fast as a share of the impact, more of them for a
+   * harder hit (and a sword's), each staining the floor where it lands.
+   * `ev` is the collision (null: thrown the way it's moving). Returns false
+   * for a kind that doesn't bleed this way (it keeps the painted splat).
+   */
+  function bleed(t, ev, kill, sword) {
+    const color = isTool(t) ? null : !t.type ? CONFIG.effects.bleeders.goblin : CONFIG.effects.bleeders[t.type];
+    if (!color) return false;
+    const S = CONFIG.effects.spray;
+    let dx = t.vx;
+    let dz = t.vz;
+    let speed = Math.hypot(dx, dz) || 2;
+    if (ev?.type === 'ball') {
+      const atkIsA = ev.b === t;
+      const vx = ev.before ? (atkIsA ? ev.before.avx : ev.before.bvx) : (atkIsA ? ev.a : ev.b).vx;
+      const vz = ev.before ? (atkIsA ? ev.before.avz : ev.before.bvz) : (atkIsA ? ev.a : ev.b).vz;
+      // The hitter's own motion; for a hitter barely moving, the line from it through the struck ball.
+      if (Math.hypot(vx, vz) > 0.3) {
+        dx = vx;
+        dz = vz;
+      } else {
+        dx = atkIsA ? ev.nx : -ev.nx;
+        dz = atkIsA ? ev.nz : -ev.nz;
+      }
+      speed = ev.speed;
+    }
+    const [base, per] = kill ? S.killDrops : S.hitDrops;
+    const n = Math.min(S.maxDrops, Math.round((base + per * speed) * (sword ? S.swordDrops : 1)));
+    effects.spray(t.x, t.z, { dirX: dx, dirZ: dz, speed, n, color, radius: t.radius, onFloor, stain: kill ? S.killStain : 1 });
+    return true;
+  }
+
   function handleOutcomes(outcomes) {
     // Labels about you ride along above your ball; labels over enemies stay put.
     const floatAt = (ball, text, cls, lift = 0) =>
       overlay.float(text, ball.x, ball.z, ball.radius * 2 + 0.2 + lift, cls, ball === hero ? heroFollow() : null);
     const zaps = [];
+    const lastHit = new Map(); // enemy -> the blow that hurt it this batch: { event, sword }
     const swordHits = new Set(); // enemies your sword hit in these outcomes: their kill is the sword's
     for (const o of outcomes) {
       if (o.type === 'hit' || o.type === 'combo') {
@@ -2191,7 +2227,8 @@ export function createGame(container, levels, startIndex = 0) {
           if (wound) sfx.play(wound[0], wound[1], { pitch: 0.95 + Math.random() * 0.1 });
         }
         if (o.amount) hitStop(CONFIG.effects.hitStopHit); // a beat on the impact (hitStop keeps the longest)
-        if (o.amount && o.target.hp > 0) effects.splat(o.target.x, o.target.z, o.target.vx, o.target.vz, enemyColor(o.target), false, onFloor, wallHit);
+        if (o.amount) lastHit.set(o.target, { event: o.event, sword: o.type === 'hit' && swordHits.has(o.target) }); // (for its kill's spray)
+        if (o.amount && o.target.hp > 0 && !bleed(o.target, o.event, false, o.type === 'hit' && swordHits.has(o.target))) effects.splat(o.target.x, o.target.z, o.target.vx, o.target.vz, enemyColor(o.target), false, onFloor, wallHit);
         if (o.type === 'hit' && state.phase === 'shot' && state.shotRec) {
           // Trick shots: Double Tap (two quick hits, the second kills) and
           // Boomerang (it bounced off another enemy since your last hit).
@@ -2299,7 +2336,9 @@ export function createGame(container, levels, startIndex = 0) {
         if (!o.fell) {
           enemyViews.get(o.target)?.die();
           deathFx(o.target);
-          effects.splat(o.target.x, o.target.z, o.target.vx, o.target.vz, enemyColor(o.target), true, onFloor, wallHit);
+          // Goblins and Sticky Ickies bleed by spray, driven by the blow; the rest splat.
+          const blow = lastHit.get(o.target);
+          if (!bleed(o.target, blow?.event ?? null, true, blow?.sword)) effects.splat(o.target.x, o.target.z, o.target.vx, o.target.vz, enemyColor(o.target), true, onFloor, wallHit);
         }
         hitStop(CONFIG.effects.hitStopKill);
         deaths.push({ x: o.target.x, z: o.target.z, left: K.deathHold }); // the camera holds on it as it dies

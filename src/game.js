@@ -2027,15 +2027,17 @@ export function createGame(container, levels, startIndex = 0) {
    * goop, a Rubber deflates (its view does the shudder), the rest burst in
    * their colour. Its view's die() picks the matching way to go.
    */
-  function deathFx(t) {
+  function deathFx(t, blow = null) {
     const color = enemyColor(t);
-    if (t.type === 'ice') effects.shatter(t.x, t.z, color);
-    else if (t.type === 'golem') effects.rubble(t.x, t.z, [color, new THREE.Color(color).multiplyScalar(0.7).getHex()]);
-    else if (t.type === 'lavaGolem') effects.rubble(t.x, t.z, [CONFIG.render.lavaGolem.color, CONFIG.render.lavaGolem.coreColor]);
+    if (t.type === 'ice') effects.shatter(t.x, t.z, color, blow, onFloor); // shards carried on by the blow, staining icy where they land
+    else if (t.type === 'golem') effects.rubble(t.x, t.z, [color, new THREE.Color(color).multiplyScalar(0.7).getHex()], blow);
+    else if (t.type === 'lavaGolem') effects.rubble(t.x, t.z, [CONFIG.render.lavaGolem.color, CONFIG.render.lavaGolem.coreColor], blow);
     else if (t.type === 'sticky') effects.goop(t.x, t.z, CONFIG.effects.bleeders.sticky, onFloor); // its bright lime goop
-    else if (t.type === 'rubber') effects.deflate(t.x, t.z);
+    else if (t.type === 'ghost') effects.clouds(t.x, t.z, { ...(blow ?? { dirX: 0, dirZ: 1, speed: 1 }), n: CONFIG.effects.ghostPuff.deathClouds, big: true }); // a big puff of smoke
+    else if (t.type === 'rubber' || t.type === 'jekyll') return; // a Rubber's deflating says it all; a Jekyll leaves no trace
     else effects.kill(t.x, t.z, color);
   }
+
 
   /** Barrels, chests and red barrels. */
   function handleObjects(outcomes) {
@@ -2145,7 +2147,9 @@ export function createGame(container, levels, startIndex = 0) {
     } else if (ev.type === 'ball') {
       const { a, b, nx, nz } = ev;
       const other = a === hero ? b : b === hero ? a : null;
-      const tint = damaging ? enemyColor(other ?? b) : null;
+      // A burst in the enemy's colour on a damaging hit; not for the kinds with their own hit effects (or none).
+      const struck = other ?? b;
+      const tint = damaging && !['rubber', 'jekyll', 'ghost', 'ice'].includes(struck.type) ? enemyColor(struck) : null;
       effects.ballHit(a.x + nx * a.radius, a.z + nz * a.radius, nx, nz, ev.speed, tint);
     }
   }
@@ -2169,38 +2173,50 @@ export function createGame(container, levels, startIndex = 0) {
   const attackerOf = (o) => (o.event?.type === 'ball' ? (o.event.a === o.target ? o.event.b : o.event.a) : null);
 
   /**
-   * Blood or goop from a hit on `t`, thrown by the hit itself (effects.spray;
-   * config effects.spray, effects.bleeders): drops leave its far side along
-   * the hitter's line, as fast as a share of the impact, more of them for a
-   * harder hit (and a sword's), each staining the floor where it lands.
-   * `ev` is the collision (null: thrown the way it's moving). Returns false
-   * for a kind that doesn't bleed this way (it keeps the painted splat).
+   * The blow that struck `t`: { dirX, dirZ, speed }. Along the hitter's own
+   * motion (or, for a hitter barely moving, the line from it through `t`), at
+   * the impact speed; with no collision (`ev` null), the way `t` is moving.
    */
-  function bleed(t, ev, kill, sword) {
-    const color = isTool(t) ? null : !t.type ? CONFIG.effects.bleeders.goblin : CONFIG.effects.bleeders[t.type];
-    if (!color) return false;
-    const S = CONFIG.effects.spray;
-    let dx = t.vx;
-    let dz = t.vz;
-    let speed = Math.hypot(dx, dz) || 2;
+  function blowOf(t, ev) {
     if (ev?.type === 'ball') {
       const atkIsA = ev.b === t;
       const vx = ev.before ? (atkIsA ? ev.before.avx : ev.before.bvx) : (atkIsA ? ev.a : ev.b).vx;
       const vz = ev.before ? (atkIsA ? ev.before.avz : ev.before.bvz) : (atkIsA ? ev.a : ev.b).vz;
-      // The hitter's own motion; for a hitter barely moving, the line from it through the struck ball.
-      if (Math.hypot(vx, vz) > 0.3) {
-        dx = vx;
-        dz = vz;
-      } else {
-        dx = atkIsA ? ev.nx : -ev.nx;
-        dz = atkIsA ? ev.nz : -ev.nz;
-      }
-      speed = ev.speed;
+      if (Math.hypot(vx, vz) > 0.3) return { dirX: vx, dirZ: vz, speed: ev.speed };
+      return { dirX: atkIsA ? ev.nx : -ev.nx, dirZ: atkIsA ? ev.nz : -ev.nz, speed: ev.speed };
     }
-    const [base, per] = kill ? S.killDrops : S.hitDrops;
-    const n = Math.min(S.maxDrops, Math.round((base + per * speed) * (sword ? S.swordDrops : 1)));
-    effects.spray(t.x, t.z, { dirX: dx, dirZ: dz, speed, n, color, radius: t.radius, onFloor, stain: kill ? S.killStain : 1 });
-    return true;
+    return { dirX: t.vx, dirZ: t.vz, speed: Math.hypot(t.vx, t.vz) || 2 };
+  }
+
+  /**
+   * What a hit (or a kill, `kill`) throws off `t`, driven by the blow (design
+   * doc: Blood by spray, Hits and deaths by kind): goblins and Sticky Ickies
+   * bleed drops that stain where they land, an Ice ball sheds icy chips, a
+   * Ghost puffs little clouds; a Rubber and a Jekyll throw nothing. Returns
+   * false for the kinds that keep the painted splat.
+   */
+  function hitFx(t, ev, kill, sword) {
+    if (isTool(t)) return false;
+    const blow = blowOf(t, ev);
+    const S = CONFIG.effects.spray;
+    const color = !t.type ? CONFIG.effects.bleeders.goblin : CONFIG.effects.bleeders[t.type];
+    if (color) {
+      const [base, per] = kill ? S.killDrops : S.hitDrops;
+      const n = Math.min(S.maxDrops, Math.round((base + per * blow.speed) * (sword ? S.swordDrops : 1)));
+      effects.spray(t.x, t.z, { ...blow, n, color, radius: t.radius, onFloor, stain: kill ? S.killStain : 1 });
+      return true;
+    }
+    if (t.type === 'rubber' || t.type === 'jekyll') return true; // nothing: a Rubber's death is its deflating; a Jekyll leaves no trace
+    if (t.type === 'ice') {
+      if (!kill) effects.chips(t.x, t.z, { ...blow, n: Math.min(10, Math.round((2 + 0.6 * blow.speed) * (sword ? S.swordDrops : 1))), color: enemyColor(t), radius: t.radius, onFloor });
+      return true; // (its kill shatters: deathFx)
+    }
+    if (t.type === 'ghost') {
+      const G = CONFIG.effects.ghostPuff;
+      if (!kill) effects.clouds(t.x, t.z, { ...blow, n: Math.min(6, Math.round(G.hitClouds[0] + G.hitClouds[1] * blow.speed)) });
+      return true; // (its death is a smoke puff: deathFx)
+    }
+    return false;
   }
 
   function handleOutcomes(outcomes) {
@@ -2228,7 +2244,7 @@ export function createGame(container, levels, startIndex = 0) {
         }
         if (o.amount) hitStop(CONFIG.effects.hitStopHit); // a beat on the impact (hitStop keeps the longest)
         if (o.amount) lastHit.set(o.target, { event: o.event, sword: o.type === 'hit' && swordHits.has(o.target) }); // (for its kill's spray)
-        if (o.amount && o.target.hp > 0 && !bleed(o.target, o.event, false, o.type === 'hit' && swordHits.has(o.target))) effects.splat(o.target.x, o.target.z, o.target.vx, o.target.vz, enemyColor(o.target), false, onFloor, wallHit);
+        if (o.amount && o.target.hp > 0 && !hitFx(o.target, o.event, false, o.type === 'hit' && swordHits.has(o.target))) effects.splat(o.target.x, o.target.z, o.target.vx, o.target.vz, enemyColor(o.target), false, onFloor, wallHit);
         if (o.type === 'hit' && state.phase === 'shot' && state.shotRec) {
           // Trick shots: Double Tap (two quick hits, the second kills) and
           // Boomerang (it bounced off another enemy since your last hit).
@@ -2335,10 +2351,10 @@ export function createGame(container, levels, startIndex = 0) {
         }
         if (!o.fell) {
           enemyViews.get(o.target)?.die();
-          deathFx(o.target);
-          // Goblins and Sticky Ickies bleed by spray, driven by the blow; the rest splat.
+          // Its death, and what the killing blow throws off it (by kind); the rest splat.
           const blow = lastHit.get(o.target);
-          if (!bleed(o.target, blow?.event ?? null, true, blow?.sword)) effects.splat(o.target.x, o.target.z, o.target.vx, o.target.vz, enemyColor(o.target), true, onFloor, wallHit);
+          deathFx(o.target, blowOf(o.target, blow?.event ?? null));
+          if (!hitFx(o.target, blow?.event ?? null, true, blow?.sword)) effects.splat(o.target.x, o.target.z, o.target.vx, o.target.vz, enemyColor(o.target), true, onFloor, wallHit);
         }
         hitStop(CONFIG.effects.hitStopKill);
         deaths.push({ x: o.target.x, z: o.target.z, left: K.deathHold }); // the camera holds on it as it dies

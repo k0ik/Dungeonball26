@@ -1355,6 +1355,23 @@ export const CONFIG = {
     // Who bleeds by spray, and in what: goblins green blood, Sticky Ickies
     // their bright lime goop (render.stickyHelm.goopColor). Others keep the splat.
     bleeders: { goblin: 0x4cb82c, sticky: 0xb6ff2e },
+    iceStain: 0xbfe9ff, // where an Ice ball's shards land: a pale icy melt
+    // A Ghost's hits puff little clouds (clusters of soft circles) along the
+    // blow that float up, swell and fade; its death is one big smoke puff.
+    ghostPuff: {
+      color: 0xeef2ff,
+      circles: 4, // circles per cloud
+      bunch: 0.07, // tiles: how tightly they're bunched
+      size: [0.14, 0.24],
+      rise: [0.25, 0.6], // tiles/s upward at first...
+      lift: 0.5, // ...and they keep rising (negative gravity)
+      drag: 1.6,
+      grow: 1.1,
+      alpha: 0.5,
+      life: [0.8, 1.3],
+      hitClouds: [2, 0.4], // a hit: this many clouds, plus this many per tile/s of impact
+      deathClouds: 10,
+    },
     stavesPerBarrel: 7,
     minHitSpeed: 1.2, // tiles/s: softer contacts make no dust or sparks
     // Hits off walls, barrels and balls, turned up so they read from the

@@ -359,6 +359,20 @@ export function createEffects(scene) {
 
   const rand = (a, b) => a + Math.random() * (b - a);
   const colorOf = (hex) => tmp.set(hex);
+  const unit = (x, z) => {
+    const l = Math.hypot(x, z);
+    return l > 1e-6 ? [x / l, z / l] : [0, 1];
+  };
+  /** The share of a blow ({ dirX, dirZ, speed }) that debris carries on with, as (vx, vz). */
+  const blowCarry = (blow, share) => {
+    if (!blow) return [0, 0];
+    const [ux, uz] = unit(blow.dirX, blow.dirZ);
+    return [ux * blow.speed * share, uz * blow.speed * share];
+  };
+  /** A piece's first touch of the floor leaves an icy stain (melt), `k` of the drop stain's size. */
+  const icyStain = (onFloor, k) => (p) => {
+    if (onFloor(p.x, p.z)) addSplat(Math.floor(Math.random() * 3), p.x, p.z, E.deaths.dropStain * k * p.size, Math.random() * Math.PI * 2, E.iceStain);
+  };
 
   function burst(layer, x, y, z, n, { color, speed = [1, 3], up = [0.5, 2], life = [0.3, 0.6], size = [0.06, 0.12], gravity = 6, drag = 2, alpha = 1, grow = 0, spread = 0 }) {
     const c = colorOf(color);
@@ -513,25 +527,27 @@ export function createEffects(scene) {
       burst(soft, x, 0.3, z, 10, { color, speed: [1, 3], up: [1, 2.5], life: [0.4, 0.7], size: [0.04, 0.07], gravity: 9 });
     },
     /** An Ice ball shattered at (x, z): faceted shards fly, tumble, skid and shrink away, with glints. */
-    shatter(x, z, color) {
+    shatter(x, z, color, blow = null, onFloor = () => true) {
       const D = E.deaths;
-      const c = colorOf(color);
+      const c = colorOf(color).clone();
       const white = new THREE.Color(0xffffff);
+      const [bx, bz] = blowCarry(blow, 0.45);
       for (let i = 0; i < D.shards; i++) {
         const a = (i / D.shards) * Math.PI * 2 + rand(-0.4, 0.4);
         const s = rand(1.4, 3.4);
-        addPiece({ shape: 'shard', x: x + Math.cos(a) * 0.12, y: rand(0.15, 0.5), z: z + Math.sin(a) * 0.12, vx: Math.cos(a) * s, vy: rand(1.5, 3.4), vz: Math.sin(a) * s, rx: rand(0, 6), ry: rand(0, 6), rz: rand(0, 6), wx: rand(-16, 16), wz: rand(-16, 16), life: rand(0.9, 1.5), size: rand(0.8, 1.5), bounce: 0.25, roll: 'skid', color: c.clone().lerp(white, rand(0.1, 0.6)) });
+        addPiece({ shape: 'shard', x: x + Math.cos(a) * 0.12, y: rand(0.15, 0.5), z: z + Math.sin(a) * 0.12, vx: Math.cos(a) * s + bx * rand(0.6, 1.2), vy: rand(1.5, 3.4), vz: Math.sin(a) * s + bz * rand(0.6, 1.2), rx: rand(0, 6), ry: rand(0, 6), rz: rand(0, 6), wx: rand(-16, 16), wz: rand(-16, 16), life: rand(0.9, 1.5), size: rand(0.8, 1.5), bounce: 0.25, roll: 'skid', color: c.clone().lerp(white, rand(0.1, 0.6)), onTouch: icyStain(onFloor, 1) });
       }
       burst(glow, x, 0.3, z, 14, { color: 0xffffff, speed: [1.5, 4], up: [0.6, 2.2], life: [0.2, 0.45], size: [0.03, 0.06] });
       burst(soft, x, 0.2, z, 8, { color: 0xdff4ff, speed: [0.3, 1.2], up: [0.2, 0.7], life: [0.4, 0.8], size: [0.12, 0.22], gravity: 0.4, drag: 3, alpha: 0.35, grow: 1 });
     },
     /** A Golem crumbled at (x, z): a puff of tiny rocks (`colors`) that bounce and roll, shrinking as they go. */
-    rubble(x, z, colors) {
+    rubble(x, z, colors, blow = null) {
       const D = E.deaths;
+      const [bx, bz] = blowCarry(blow, 0.4); // they take on the hitter's momentum
       for (let i = 0; i < D.rocks; i++) {
         const a = (i / D.rocks) * Math.PI * 2 + rand(-0.3, 0.3);
         const s = rand(1, 2.6);
-        addPiece({ shape: 'rock', x: x + Math.cos(a) * 0.1, y: rand(0.2, 0.45), z: z + Math.sin(a) * 0.1, vx: Math.cos(a) * s, vy: rand(1.6, 3.2), vz: Math.sin(a) * s, rx: rand(0, 6), ry: rand(0, 6), rz: rand(0, 6), wx: rand(-8, 8), wz: rand(-8, 8), life: rand(1.3, 1.9), size: rand(0.85, 1.5), bounce: 0.45, roll: 'roll', shrink: 'along', color: colorOf(colors[i % colors.length]).clone().multiplyScalar(rand(0.85, 1.1)) });
+        addPiece({ shape: 'rock', x: x + Math.cos(a) * 0.1, y: rand(0.2, 0.45), z: z + Math.sin(a) * 0.1, vx: Math.cos(a) * s + bx * rand(0.6, 1.2), vy: rand(1.6, 3.2), vz: Math.sin(a) * s + bz * rand(0.6, 1.2), rx: rand(0, 6), ry: rand(0, 6), rz: rand(0, 6), wx: rand(-8, 8), wz: rand(-8, 8), life: rand(1.3, 1.9), size: rand(0.85, 1.5), bounce: 0.45, roll: 'roll', shrink: 'along', color: colorOf(colors[i % colors.length]).clone().multiplyScalar(rand(0.85, 1.1)) });
       }
       burst(soft, x, 0.15, z, 12, { color: E.dustColor, speed: [0.4, 1.4], up: [0.2, 0.8], life: [0.5, 1], size: [0.15, 0.28], gravity: 0.4, drag: 3, alpha: 0.45, grow: 1.2 });
     },
@@ -573,6 +589,44 @@ export function createEffects(scene) {
           onLand: (p) => {
             if (onFloor(p.x, p.z)) addSplat(Math.floor(Math.random() * 3), p.x, p.z, D.dropStain * p.size * stain, Math.random() * Math.PI * 2, color);
           } });
+      }
+    },
+    /** An Ice ball hit at (x, z): a few faceted chips flung along the blow, each leaving an icy stain where it lands. */
+    chips(x, z, { dirX, dirZ, speed, n, color, radius = 0.3, onFloor = () => true }) {
+      const [ux, uz] = unit(dirX, dirZ);
+      const base = Math.atan2(uz, ux);
+      const c = colorOf(color).clone();
+      const white = new THREE.Color(0xffffff);
+      for (let i = 0; i < n; i++) {
+        const a = base + rand(-0.6, 0.6);
+        const v = speed * rand(0.25, 0.65) + rand(0.3, 0.8);
+        addPiece({ shape: 'shard', x: x + Math.cos(a) * radius * 0.8, y: rand(0.2, 0.45), z: z + Math.sin(a) * radius * 0.8, vx: Math.cos(a) * v, vy: rand(1, 2.4), vz: Math.sin(a) * v, rx: rand(0, 6), ry: rand(0, 6), rz: rand(0, 6), wx: rand(-14, 14), wz: rand(-14, 14), life: rand(0.8, 1.3), size: rand(0.45, 0.85), bounce: 0.25, roll: 'skid', color: c.clone().lerp(white, rand(0.2, 0.6)), onTouch: icyStain(onFloor, 0.7) });
+      }
+      burst(glow, x, 0.3, z, 6, { color: 0xffffff, speed: [1, 3], up: [0.4, 1.6], life: [0.15, 0.35], size: [0.025, 0.05] });
+    },
+    /**
+     * A Ghost hit at (x, z): little clouds (each a cluster of soft circles)
+     * puffed out along the blow, drifting on with its momentum while they
+     * float up, swell and fade.
+     */
+    clouds(x, z, { dirX, dirZ, speed, n, big = false }) {
+      const G = E.ghostPuff;
+      const [ux, uz] = unit(dirX, dirZ);
+      const base = Math.atan2(uz, ux);
+      const c = colorOf(G.color).clone();
+      for (let i = 0; i < n; i++) {
+        const a = big ? (i / n) * Math.PI * 2 + rand(-0.3, 0.3) : base + rand(-0.8, 0.8);
+        const v = big ? rand(0.6, 1.6) + speed * 0.2 * Math.max(0, Math.cos(a - base)) : speed * rand(0.15, 0.4) + rand(0.2, 0.5);
+        const vx = Math.cos(a) * v;
+        const vz = Math.sin(a) * v;
+        const vy = rand(G.rise[0], G.rise[1]);
+        const life = rand(G.life[0], G.life[1]) * (big ? 1.4 : 1);
+        const cx = x + Math.cos(a) * 0.2;
+        const cz = z + Math.sin(a) * 0.2;
+        // One cloud: a few circles bunched together, moving as one.
+        for (let k = 0; k < G.circles; k++) {
+          soft.spawn({ x: cx + rand(-1, 1) * G.bunch, y: 0.35 + rand(-0.5, 1) * G.bunch, z: cz + rand(-1, 1) * G.bunch, vx, vy, vz, life, size: rand(G.size[0], G.size[1]) * (big ? 1.6 : 1), r: c.r, g: c.g, b: c.b, gravity: -G.lift, drag: G.drag, alpha: G.alpha, grow: G.grow });
+        }
       }
     },
     /** A Gold ball vanished at (x, z): a puff of glittering gold dust. */
@@ -754,6 +808,10 @@ export function createEffects(scene) {
           d.rz += d.wz * dt;
           if (d.y < floorY) {
             d.y = floorY;
+            if (d.onTouch && !d.touched) {
+              d.touched = true;
+              d.onTouch(d);
+            }
             if (d.onLand) {
               // A goop drop: it lands, leaves its stain and is gone.
               d.onLand(d);

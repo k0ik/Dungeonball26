@@ -16,10 +16,10 @@ export const CONFIG = {
     bumpPush: 6,
     // Arrow tiles (boosters): a ball whose centre rolls onto one gets this
     // share of the max launch speed added along the arrows, once per tile
-    // entered. With the grain at full power that's 1.25x; straight against
-    // it, a full-power shot drops by a quarter of full speed per tile and
-    // turns round on the fourth; across them, a sideways nudge.
-    boostShare: 0.25,
+    // entered: a third of what it was (0.25), at your request. With the grain
+    // that's about a twelfth of full speed a tile; straight against it, a
+    // full-power shot loses that much a tile; across them, a gentle nudge.
+    boostShare: 0.25 / 3,
     boostMaxSpeed: 20, // tiles/s: no ball goes faster than this from arrows (about twice full power)
     wallRestitution: 0.9, // fraction of speed kept after a wall bounce
     bumperRestitution: 0.7, // barrels and chests (M5)
@@ -1075,13 +1075,13 @@ export const CONFIG = {
       sway: 0.3, // radians they rock either way at speed...
       swaySpeed: 4, // ...reached at this speed (tiles/s)
     },
-    // Arrow tiles (boosters): a dark inset plate with glowing chevrons that
-    // scroll slowly the way they point, so a field of them reads as a current.
+    // Arrow tiles (boosters): a dark inset plate with glowing chevrons
+    // pointing the way they push (still: their drift is off, at your request).
     boost: {
       color: 0x5fe0ff, // the chevrons' glow
       opacity: 0.6, // ...how strongly they glow (drawn additively over the floor)
       plate: 0.32, // how dark the plate under them is (0 none, 1 black)
-      scroll: 0.6, // tiles per second the chevrons drift along their arrows
+      scroll: 0, // tiles per second the chevrons drift along their arrows (0: still; it was 0.6)
     },
     // A training dummy (your mockup), drawn for how it reads at play size.
     dummy: {

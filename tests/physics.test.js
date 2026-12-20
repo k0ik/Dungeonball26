@@ -425,7 +425,7 @@ function arrowHall(cells, vx, x = 2.5) {
   return { world, b, startCol: 5 };
 }
 
-test('an arrow with the grain adds a quarter of full power at once', () => {
+test('an arrow with the grain adds boostShare of full power at once', () => {
   const { world, b } = arrowHall('>', CONFIG.aim.maxLaunchSpeed);
   let before = 0;
   while (b.x < 5) stepWorld(world);
@@ -434,15 +434,15 @@ test('an arrow with the grain adds a quarter of full power at once', () => {
   assert.ok(Math.abs(b.vx - (before + kickSize)) < 0.05, `${before.toFixed(2)} -> ${b.vx.toFixed(2)}`);
 });
 
-test('a run of arrows against the grain turns a full-power shot round', () => {
-  const { world, b } = arrowHall('<<<<<<', CONFIG.aim.maxLaunchSpeed);
-  let turned = false;
-  for (let t = 0; t < 4 && !turned; t += CONFIG.physics.step) {
-    stepWorld(world);
-    if (b.vx < 0) turned = true;
-  }
-  assert.ok(turned, 'it comes back');
-  assert.ok(b.x < 10, `turned round within the arrows (x ${b.x.toFixed(2)})`);
+test('a run of arrows against the grain stops a full-power shot sooner than bare floor', () => {
+  const stopX = (cells) => {
+    const { world, b } = arrowHall(cells, CONFIG.aim.maxLaunchSpeed);
+    for (let t = 0; t < 15 && (b.vx > 0 || b.vz !== 0); t += CONFIG.physics.step) stepWorld(world);
+    return b.x;
+  };
+  const bare = stopX('');
+  const against = stopX('<'.repeat(30));
+  assert.ok(against < bare - 1, `stopped at ${against.toFixed(2)} against the arrows, ${bare.toFixed(2)} on bare floor`);
 });
 
 test('an arrow across the path nudges the ball sideways', () => {

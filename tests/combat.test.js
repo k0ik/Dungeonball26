@@ -395,3 +395,17 @@ test('Lava Golem: your hit splits it but burns you (once a shot); an enemy knock
   assert.ok(out.some((o) => o.type === 'hurt' && o.target === hero));
   assert.equal(hero.hp, 2);
 });
+
+test('Jekyll: on your shot, even a touch too soft to hurt wakes a sleeping one (a slow Brute rolling into it)', () => {
+  const ctx = setup([]);
+  const { world, hero, combat } = ctx;
+  const j = createEnemy({ x: 6, z: 4.5, level: 2, id: 'j', type: 'jekyll' });
+  const brute = createEnemy({ x: 5, z: 4.5, level: 2, id: 'm', type: 'brute' });
+  world.balls.push(j, brute);
+  world.time = 1;
+  const soft = CONFIG.enemy.hitMinSpeed * 0.5;
+  world.events.push({ type: 'ball', a: brute, b: j, speed: soft, nx: 1, nz: 0 });
+  combat.resolve(world, hero);
+  assert.equal(j.hp, j.maxHp, 'too soft to hurt it');
+  assert.ok(j.enraged, 'but it woke');
+});

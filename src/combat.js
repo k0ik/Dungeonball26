@@ -303,7 +303,7 @@ export function createCombat() {
         // as if hit: enraged, it strikes at once, in this same move (whether or
         // not the blow hurt it: an attacker already spent still wakes it).
         for (const ev of world.events) {
-          if (ev.type !== 'ball' || ev.speed < E.hitMinSpeed) continue;
+          if (ev.type !== 'ball' || ev.speed < E.types.jekyll.wakeMinSpeed) continue; // (any real touch: see below)
           for (const [j, other] of [[ev.a, ev.b], [ev.b, ev.a]]) {
             if (j.type === 'jekyll' && !j.enraged && j.hp > 0 && !actors.has(j) && other.kind === 'enemy') j.enraged = true;
           }
@@ -333,6 +333,16 @@ export function createCombat() {
         }
         if (out.some((o) => o.type === 'kill')) world.balls = world.balls.filter((ball) => ball.kind !== 'enemy' || ball.hp > 0);
         return out;
+      }
+      // Your shot: a sleeping Jekyll wakes at any real touch, from you or
+      // from an enemy you knocked, even one too soft to hurt it (below
+      // hitMinSpeed): your report of a slow Brute rolling into a Jekyll
+      // that slept on through it. Awake, it strikes on the next enemy move.
+      for (const ev of world.events) {
+        if (ev.type !== 'ball' || ev.speed < E.types.jekyll.wakeMinSpeed) continue;
+        for (const [j, other] of [[ev.a, ev.b], [ev.b, ev.a]]) {
+          if (j.type === 'jekyll' && !j.enraged && j.hp > 0 && (other === hero || other.kind === 'enemy')) j.enraged = true;
+        }
       }
       for (const ev of world.events) {
         if (ev.type !== 'ball' || ev.speed < E.hitMinSpeed) continue;

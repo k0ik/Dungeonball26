@@ -256,6 +256,9 @@ export const CONFIG = {
         attackPool: 4.5, // the red light under it while it attacks (lighting)
         attackPoolRadius: 3.2,
         enragedScale: 1.12, // ...and visibly swollen (a shape cue as well as colour)
+        // Any touch at this impact speed or more wakes a sleeping Jekyll, even
+        // one too soft to hurt it (below enemy.hitMinSpeed, 0.4).
+        wakeMinSpeed: 0.05,
         wakeSpeed: 0.6, // tiles/s: a Jekyll woken mid-move strikes once it's rolling slower than this...
         wakeBeat: 0.15, // ...and this many seconds have passed
       },

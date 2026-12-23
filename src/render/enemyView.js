@@ -13,6 +13,8 @@ import { createBlinker } from './blink.js';
 import { calmFace, angryFace, goblinCalmFace, goblinAngryFace, bruteCalmFace, bruteAngryFace, tarantulaCalmFace, tarantulaAngryFace, beachCoolFace, beachExcitedFace, beachHurtFace, ghostIdleFace, ghostAwareFace, ghostAttackFace, ghostHurtFace, golemIdleFace, golemAwareFace, golemAttackFace, golemHurtFace, lavaIdleFace, lavaSurprisedFace, lavaMeanFace, lavaOuchFace, jekyllSleepFace, jekyllWokenFace, jekyllAttackFace, ouchFace, deadFace, faceCap, faceRoller, blinkOf } from './faces.js';
 import { disposeTree } from './dispose.js';
 
+// A faded (see-through) enemy draws after the walls (levelView's WALL_ORDER, 5).
+const SEE_THROUGH_ORDER = 6;
 const shadowMaterial = new THREE.MeshBasicMaterial({
   color: CONFIG.colors.shadow,
   transparent: true,
@@ -950,6 +952,13 @@ export function createEnemyView(ball) {
             m.transparent = see;
             m.depthWrite = !see;
             m.needsUpdate = true; // switching to see-through needs a recompile
+            // See-through, it draws in the transparent pass, where the walls
+            // also draw (renderOrder 5) and would paint over it, your report
+            // of walls clipping a faded Ghost: draw it after them, so only a
+            // wall truly in front of it (by depth) hides it.
+            group.traverse((o) => {
+              if (o.material === m) o.renderOrder = see ? SEE_THROUGH_ORDER : 0;
+            });
           }
           m.opacity = opacity;
         }

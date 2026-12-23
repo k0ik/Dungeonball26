@@ -66,6 +66,10 @@ export function createGame(container, levels, startIndex = 0) {
   // Adaptive resolution (render.adaptive*): start sharp, step the pixel ratio
   // down while the frame rate stays low, so slower phones stay smooth.
   const perf = { ratio: Math.min(window.devicePixelRatio, CONFIG.render.maxPixelRatio), frames: 0, time: 0, js: 0, worst: 0, settle: 1, shown: '' };
+  perf.best = perf.ratio; // where it starts: the most it steps back up to (lowered if stepping up made it stutter)
+  perf.clock = 0; // seconds of play counted here, for the step-up back-off
+  perf.lastDown = -Infinity;
+  perf.lastUp = -Infinity;
   renderer.setPixelRatio(perf.ratio);
   renderer.setClearColor(CONFIG.colors.background);
   container.appendChild(renderer.domElement);
@@ -2742,13 +2746,23 @@ export function createGame(container, levels, startIndex = 0) {
     const R = CONFIG.render;
     perf.frames++;
     perf.time += realDt;
+    perf.clock += realDt;
     perf.js += jsMs;
     perf.worst = Math.max(perf.worst, realDt);
     if (perf.time < R.adaptiveSeconds) return;
     const rate = perf.frames / perf.time;
     if (perf.settle > 0) perf.settle--;
     else if (R.adaptive && rate < R.adaptiveMinFps && perf.ratio > R.minPixelRatio && !document.hidden) {
+      // (Stepped up a moment ago and too slow already: that was too sharp for this device, so stay below it.)
+      if (perf.clock - perf.lastUp < R.adaptiveUpRetreat) perf.best = Math.max(R.minPixelRatio, perf.ratio - R.adaptiveStep);
       perf.ratio = Math.max(R.minPixelRatio, perf.ratio - R.adaptiveStep);
+      perf.lastDown = perf.clock;
+      renderer.setPixelRatio(perf.ratio);
+      resize();
+    } else if (R.adaptive && rate >= R.adaptiveUpFps && perf.ratio < perf.best && perf.clock - perf.lastDown >= R.adaptiveUpWait && !document.hidden) {
+      // Smooth again: sharpen back up a step.
+      perf.ratio = Math.min(perf.best, perf.ratio + R.adaptiveStep);
+      perf.lastUp = perf.clock;
       renderer.setPixelRatio(perf.ratio);
       resize();
     }

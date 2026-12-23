@@ -903,10 +903,17 @@ export const CONFIG = {
     maxPixelRatio: 2,
     // Adaptive resolution: every adaptiveSeconds, if the frame rate was under
     // adaptiveMinFps, the pixel ratio steps down by adaptiveStep (to no less
-    // than minPixelRatio), trading sharpness for smoothness on slower phones.
+    // than minPixelRatio), trading sharpness for smoothness on slower phones;
+    // if it was at adaptiveUpFps or better, it steps back up (to no more than
+    // where it started). It used to only step down, so one slow moment (a big
+    // burst of effects) left the whole game soft and blocky for the rest of the
+    // session: your faces "too thick" report.
     adaptive: true,
     adaptiveSeconds: 1.5,
     adaptiveMinFps: 50,
+    adaptiveUpFps: 58,
+    adaptiveUpWait: 8, // seconds after a step down before it tries sharper again
+    adaptiveUpRetreat: 6, // a step down this soon after a step up caps it below that sharper level for good
     adaptiveStep: 0.25,
     minPixelRatio: 1,
     // The mockup's walls stand a bit taller than the ball; kept lower here so a

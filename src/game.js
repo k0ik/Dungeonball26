@@ -2103,11 +2103,25 @@ export function createGame(container, levels, startIndex = 0) {
     }
   }
 
+  /** A ball went through a portal: a swirl of sparkles at both ends, a whoosh, its trail broken; yours, the camera swoops after it. */
+  function throughPortal(ev) {
+    const color = CONFIG.colors.portals[ev.color];
+    effects.portalPuff(ev.from.x, ev.from.z, color);
+    effects.portalPuff(ev.to.x, ev.to.z, color);
+    trails.cut(ev.ball);
+    sfx.play('dodge', ev.ball === hero ? 0.8 : 0.45, { pitch: 1.2 + Math.random() * 0.1, minInterval: 0.05 });
+    if (ev.ball === hero && !state.aiming) rig.startTrip(CONFIG.camera.portalTripSeconds);
+  }
+
   function handleEvents(outcomes, objectOutcomes = []) {
     const A = CONFIG.audio;
     const damaging = new Set(outcomes.map((o) => o.event).filter(Boolean));
     const objectHits = new Set(objectOutcomes.map((o) => o.obj));
     for (const ev of world.events) {
+      if (ev.type === 'portal') {
+        throughPortal(ev);
+        continue;
+      }
       // Bank Shot: a combo-knocked enemy (one an enemy you hit ran into) hits a barrel.
       if (ev.type === 'static' && state.phase === 'shot' && state.shotRec?.comboKnocked.has(ev.ball) && (ev.obj.kind === 'barrel' || ev.obj.kind === 'explosive')) trick('Bank Shot');
       const loud = Math.min(1, ev.speed / CONFIG.aim.maxLaunchSpeed);
@@ -2938,7 +2952,12 @@ export function createGame(container, levels, startIndex = 0) {
       // Barrels kick every ball on like pinball bumpers; with Elasticity,
       // barrels, chests and enemies kick your ball, harder.
       if (applyBumperKicks(world, state.kicked, CONFIG.aim.maxLaunchSpeed, card('elasticity') ? { ball: hero, kick: CONFIG.cards.elasticityKick, perBumper: CONFIG.cards.elasticityKicksPerBumper } : null)) artifactActs('elasticity');
-      if (state.phase === 'shot' && world.events.some((ev) => ev.ball === hero || ev.a === hero || ev.b === hero)) state.contacts?.push({ x: hero.x, z: hero.z });
+      if (state.phase === 'shot' && world.events.some((ev) => ev.ball === hero || ev.a === hero || ev.b === hero)) {
+        // (Through a portal: where it went in and where it came out, as the preview has it.)
+        const jump = world.events.find((ev) => ev.type === 'portal' && ev.ball === hero);
+        if (jump) state.contacts?.push({ x: jump.from.x, z: jump.from.z }, { x: jump.to.x, z: jump.to.z });
+        if (!jump || world.events.some((ev) => ev.type !== 'portal' && (ev.ball === hero || ev.a === hero || ev.b === hero))) state.contacts?.push({ x: hero.x, z: hero.z });
+      }
       handleEvents(outcomes, objectOutcomes);
       checkPickups();
       checkDoors();

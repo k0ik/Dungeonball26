@@ -13,6 +13,8 @@ import { litByPools } from './lighting.js';
 import { stoneSurface, cornerShade, setCornerShade, setSurfaceTheme, lavaTexture } from './textures.js';
 import { themeOf } from './themes.js';
 import { markGlow, GLOW_LAYER } from './bloom.js';
+import portalBlueUrl from '../textures/portal-blue.jpg?inline';
+import portalGreenUrl from '../textures/portal-green.jpg?inline';
 
 // The colours of the level being built: its theme's (themes.js), set by buildLevelView.
 let C = themeOf('dungeon').colors;
@@ -465,6 +467,65 @@ function boostDecal(kind, col, row) {
   return tile;
 }
 
+/**
+ * A portal (design doc: Portals): a swirling disc of its colour (your swirl
+ * pictures), its middle turning faster than its rim so it reads as draining
+ * away, a dark eye at the centre, and a glowing ring round it (which blooms).
+ * Two layers of the same picture: the rim's, turning slowly, and a zoomed-in
+ * one turning faster toward the middle (blended by radius), so the inside
+ * outpaces the outside without the picture winding itself into a smear.
+ */
+let portalTextures = null;
+function portalDecal(p) {
+  const P = CONFIG.render.portal;
+  if (!portalTextures) {
+    const load = (url) => {
+      const t = new THREE.TextureLoader().load(url);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.userData.keep = true; // shared by every level's portals: never disposed (dispose.js)
+      return t;
+    };
+    portalTextures = { blue: load(portalBlueUrl), green: load(portalGreenUrl) };
+  }
+  const group = new THREE.Group();
+  group.position.set(p.col + 0.5, 0.012, p.row + 0.5);
+  const disc = new THREE.Mesh(
+    new THREE.CircleGeometry(P.radius, 48).rotateX(-Math.PI / 2),
+    new THREE.ShaderMaterial({
+      uniforms: { uMap: { value: portalTextures[p.color] }, uTime: lavaUniforms.uTime, uSpin: { value: P.spin }, uInner: { value: P.innerSpin }, uPhase: { value: Math.random() * 10 } },
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `
+        uniform sampler2D uMap; uniform float uTime, uSpin, uInner, uPhase;
+        varying vec2 vUv;
+        vec2 turn(vec2 q, float a) { float c = cos(a), s = sin(a); return vec2(c * q.x - s * q.y, s * q.x + c * q.y); }
+        void main() {
+          vec2 q = vUv - 0.5;
+          float r = length(q) * 2.0; // 0 at the middle, 1 at the rim
+          if (r > 1.0) discard;
+          float t = uTime + uPhase;
+          vec3 outer = texture2D(uMap, turn(q, -t * uSpin) + 0.5).rgb;
+          vec3 inner = texture2D(uMap, turn(q * 0.55, -t * uSpin * uInner) + 0.5).rgb;
+          vec3 col = mix(inner, outer, smoothstep(0.15, 0.85, r));
+          col *= mix(0.15, 1.0, smoothstep(0.0, 0.45, r)); // the dark eye
+          float edge = 1.0 - smoothstep(0.9, 1.0, r);
+          gl_FragColor = vec4(col, edge);
+          #include <colorspace_fragment>
+        }`,
+    }),
+  );
+  disc.renderOrder = 1;
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(P.radius * 0.93, P.radius * 1.06, 48).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(CONFIG.colors.portals[p.color]).multiplyScalar(P.ringGlow), transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }),
+  );
+  ring.position.y = 0.002;
+  ring.renderOrder = 1;
+  group.add(disc, markGlow(ring));
+  return group;
+}
+
 /** Per frame: the arrow tiles' chevrons drift along their arrows. */
 export function tickLevelView(dt) {
   lavaUniforms.uTime.value += dt;
@@ -515,6 +576,7 @@ export function buildLevelView(level) {
     }
   }
   group.add(meshFrom(floorPos, floorCol));
+  for (const p of level.portals ?? []) group.add(portalDecal(p));
   addHoles(group, level);
   addHalfWalls(group, level);
 

@@ -489,3 +489,41 @@ test('a ball squeezed inside a chest against a wall gets out on the open side, n
     assert.ok(!overlapsSolid(level, b.x, b.z, b.radius - 0.02), 'and not in the wall');
   }
 });
+
+test('portals: rolling into one, out of its partner with the same speed and direction, and not straight back', () => {
+  const level = parseLevel('###########\n#S.@...@..#\n#.........#\n###########');
+  const world = createWorld(level);
+  const b = createBall({ x: 2.5, z: 1.5 });
+  b.vx = 3;
+  world.balls.push(b);
+  let jump = null;
+  for (let t = 0; t < 2 && !jump; t += CONFIG.physics.step) {
+    stepWorld(world);
+    jump = world.events.find((e) => e.type === 'portal');
+    if (!jump) world.events.length = 0;
+  }
+  assert.ok(jump, 'it went through');
+  assert.equal(jump.color, 'blue');
+  assert.deepEqual(jump.to, { x: 7.5, z: 1.5 });
+  assert.ok(b.vx > 2.5 && b.vz === 0, 'same direction, about the same speed');
+  // It rolls on east off the exit without jumping back.
+  world.events.length = 0;
+  for (let t = 0; t < 0.5; t += CONFIG.physics.step) stepWorld(world);
+  assert.ok(!world.events.some((e) => e.type === 'portal'), 'no bounce back');
+  assert.ok(b.x > 7.5);
+});
+
+test('portals: a ball at rest on one, or set down on one, is left alone', () => {
+  const level = parseLevel('#########\n#S.@..@.#\n#########');
+  const world = createWorld(level);
+  const b = createBall({ x: 3.5, z: 1.5 });
+  world.balls.push(b);
+  for (let t = 0; t < 0.5; t += CONFIG.physics.step) stepWorld(world);
+  assert.equal(b.x, 3.5);
+});
+
+test('portals come in pairs: a lone portal is an error', () => {
+  assert.throws(() => parseLevel('#######\n#S.@.X#\n#######'), /blue portals/);
+  assert.throws(() => parseLevel('#######\n#S&&&X#\n#######'), /green portals/);
+  assert.equal(parseLevel('#######\n#S@.@X#\n#######').portals.length, 2);
+});

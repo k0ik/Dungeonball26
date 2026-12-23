@@ -169,7 +169,13 @@ export function previewPath(level, hero, dirX, dirZ, speed, others = [], statics
       res.end.row = Math.floor(ghost.z);
       return res;
     }
-    const mine = events.filter((ev) => involves(ev, ghost));
+    const all = events.filter((ev) => involves(ev, ghost));
+    // Through a portal: the line breaks at the entry and goes on from the exit.
+    for (const ev of all) {
+      if (ev.type !== 'portal') continue;
+      points.push({ x: ev.from.x, z: ev.from.z }, { x: ev.to.x, z: ev.to.z, gap: true });
+    }
+    const mine = all.filter((ev) => ev.type !== 'portal');
     // Into a pit or lava: the path ends there, marked as a fall.
     if (mine.some((ev) => ev.type === 'fall')) return done('fall', before);
     const hit = mine.find((ev) => ev.type === 'ball');

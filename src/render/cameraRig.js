@@ -264,6 +264,12 @@ export function createCameraRig() {
       const width = computeFraming(all, { yaw, elevation, aspect, minWidth, maxWidth, padding: K.followPadding }).width;
       Object.assign(goal, { x: center.x, z: center.z, width });
       clampGoal();
+      if (travel(dt)) {
+        // (A trip under way, such as the swoop after your ball through a portal.)
+        applyFrustum();
+        place();
+        return;
+      }
       const k = 1 - Math.exp(-K.followRate * dt);
       target.x += (goal.x - target.x) * k;
       target.z += (goal.z - target.z) * k;

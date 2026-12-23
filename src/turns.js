@@ -52,6 +52,12 @@ export function lungeVelocity(enemy, hero) {
  * creeps at most crawlMax). An enemy that sees you across lava works its way
  * round toward you instead of charging in.
  */
+/** Would a ball's centre at (x, z) go through a portal? (Enemies keep clear of them on their own moves.) */
+function onPortal(level, x, z) {
+  const R = CONFIG.physics.portalRadius;
+  return !!level.portals?.some((p) => Math.hypot(x - p.col - 0.5, z - p.row - 0.5) < R);
+}
+
 export function lungeSafe(level, enemy, target) {
   const dx = target.x - enemy.x;
   const dz = target.z - enemy.z;
@@ -67,6 +73,7 @@ export function lungeSafe(level, enemy, target) {
   for (let i = 1; i <= steps; i++) {
     const t = ((i / steps) * reach) / dist;
     if (isHazard(tileAt(level, Math.floor(enemy.x + dx * t), Math.floor(enemy.z + dz * t)))) return false;
+    if (onPortal(level, enemy.x + dx * t, enemy.z + dz * t)) return false; // (nor through a portal)
   }
   return true;
 }
@@ -79,6 +86,7 @@ function pathClear(level, statics, x0, z0, x1, z1, r) {
     const p = { x: x0 + (x1 - x0) * t, z: z0 + (z1 - z0) * t };
     if (overlapsSolid(level, p.x, p.z, r)) return false;
     if (isHazard(tileAt(level, Math.floor(p.x), Math.floor(p.z)))) return false; // never over a pit
+    if (onPortal(level, p.x, p.z)) return false; // nor through a portal
     if (statics.some((s) => staticContact(p, s, r))) return false;
   }
   return true;

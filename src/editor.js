@@ -59,6 +59,8 @@ const TOOLS = [
   { ch: 'v', name: 'Arrow south' },
   { ch: '<', name: 'Arrow west' },
   { ch: '>', name: 'Arrow east' },
+  { ch: '@', name: 'Blue portal' },
+  { ch: '&', name: 'Green portal' },
 ];
 
 const SIZES = { small: [9, 12], medium: [13, 20], large: [17, 30], square: [15, 15] };
@@ -508,6 +510,22 @@ export function createEditor({ getLevel, onPlay }) {
         g.textBaseline = 'middle';
         g.fillText('$', cx, cy + 1);
         break;
+      case '@':
+      case '&': {
+        // A portal: a swirl of its colour in a bright ring.
+        const col = ch === '@' ? '#3a9bff' : '#6cf02c';
+        circle(s * 0.38, '#0d1a2e', col);
+        g.strokeStyle = col;
+        g.lineWidth = Math.max(1.5, s * 0.07);
+        g.beginPath();
+        for (let k = 0; k <= 40; k++) {
+          const a = k * 0.38;
+          const rr = s * 0.3 * (k / 40);
+          g.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+        }
+        g.stroke();
+        break;
+      }
       case '+': {
         // A potion: a red flask with a pale neck.
         g.fillStyle = '#e8e8ee';

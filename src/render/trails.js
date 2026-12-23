@@ -117,6 +117,13 @@ export function createTrails(scene) {
         g.setDrawRange(0, (n - 1) * 6);
       }
     },
+    /** Break `ball`'s trail (it went through a portal: no streak across the map). */
+    cut(ball) {
+      const tr = trails.get(ball);
+      if (!tr) return;
+      tr.points.length = 0;
+      tr.mesh.geometry.setDrawRange(0, 0);
+    },
     /** Drop every trail (a level change). */
     clear() {
       for (const tr of trails.values()) {

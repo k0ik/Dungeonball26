@@ -47,6 +47,8 @@ export function stepWorld(world, dt = P.step) {
   for (const b of balls) if (!b.fallen) applySlope(world, b, dt);
   // Arrow tiles: a nudge for each one a ball rolls onto.
   for (const b of balls) if (!b.fallen && !b.crawl) applyBoost(world, b);
+  // Portals: rolling into one, out of its partner.
+  if (world.level.portals?.length) for (const b of balls) if (!b.fallen && !b.inert) applyPortal(world, b);
   // A ball that fell in slides on into the middle of the hole as it drops,
   // so it goes down clear of the rim instead of through it.
   for (const b of balls) {
@@ -127,6 +129,38 @@ function crawl(b, dt) {
   b.x += b.vx * dt;
   b.z += b.vz * dt;
   return true;
+}
+
+/**
+ * Portals (design doc: Portals): a ball whose centre rolls into a portal's
+ * disc (P.portalRadius round its tile's middle) pops out of the middle of the
+ * other portal of its colour, keeping its speed and direction. It then
+ * ignores that exit portal until its centre has left it, so it never bounces
+ * straight back. A ball at rest is left alone, and a ball first seen on a
+ * portal (set down there, or a copy for the aim preview) takes it as one it
+ * has just come out of. A ball already sitting on the exit is knocked aside
+ * by the arrival (the usual collision). Pushes { type: 'portal', ball, from, to, color }.
+ */
+function applyPortal(world, b) {
+  const ports = world.level.portals;
+  const R = P.portalRadius;
+  const centre = (p) => ({ x: p.col + 0.5, z: p.row + 0.5 });
+  const under = ports.find((p) => Math.hypot(b.x - p.col - 0.5, b.z - p.row - 0.5) < R) ?? null;
+  if (b.portalSkip === undefined) {
+    b.portalSkip = under; // (first seen: whatever it's on is the one it came out of)
+    return;
+  }
+  if (b.portalSkip && under !== b.portalSkip) b.portalSkip = null; // rolled off its exit
+  if (!under || under === b.portalSkip || (b.vx === 0 && b.vz === 0)) return;
+  const exit = ports.find((p) => p !== under && p.color === under.color);
+  if (!exit) return;
+  const from = { x: b.x, z: b.z };
+  const to = centre(exit);
+  b.x = to.x;
+  b.z = to.z;
+  b.portalSkip = exit;
+  b.boostKey = undefined; // (it lands on its tile as if set there: no arrow kick for the jump itself)
+  world.events.push({ type: 'portal', ball: b, from, to, color: under.color });
 }
 
 /**

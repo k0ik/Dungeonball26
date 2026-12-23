@@ -21,6 +21,7 @@ export const CONFIG = {
     // full-power shot loses that much a tile; across them, a gentle nudge.
     boostShare: 0.25 / 3,
     boostMaxSpeed: 20, // tiles/s: no ball goes faster than this from arrows (about twice full power)
+    portalRadius: 0.32, // tiles: a ball whose centre comes this close to a portal's middle goes through it
     wallRestitution: 0.9, // fraction of speed kept after a wall bounce
     bumperRestitution: 0.7, // barrels and chests (M5)
     // Barrels are pinball bumpers for every ball: bouncing off one adds this
@@ -736,6 +737,7 @@ export const CONFIG = {
     tripGoalRate: 5, // 1/s: a trip heads for a smoothed copy of its goal, so a goal that jitters can't make the view flicker
     enemyFitRate: 3, // 1/s: how fast the real-view fit's asked-for width follows its measurement (smoothed, or it fed back and flickered)
     returnBoostSeconds: 2, // (the trip itself is returnTripSeconds)
+    portalTripSeconds: 0.4, // your ball through a portal: the camera swoops after it this quick
     // The enemies wait for the camera to arrive before they move (at most enemyTurnMaxWait).
     settleDistance: 0.6, // tiles from the framing goal that count as arrived
     settleZoom: 0.12, // fraction of the goal width that counts as arrived
@@ -1096,6 +1098,13 @@ export const CONFIG = {
       plate: 0.32, // how dark the plate under them is (0 none, 1 black)
       scroll: 0, // tiles per second the chevrons drift along their arrows (0: still; it was 0.6)
     },
+    // Portals (levelView portalDecal): a swirling disc in a glowing ring.
+    portal: {
+      radius: 0.44, // tiles (the ball goes through at portalRadius, 0.32, from its middle)
+      spin: 0.9, // radians a second, the rim
+      innerSpin: 2.2, // the middle turns this many times as fast
+      ringGlow: 1.6, // the ring's colour past white, so it blooms
+    },
     // A training dummy (your mockup), drawn for how it reads at play size.
     dummy: {
       faceElevationDeg: 44, // its face is projected onto the sack from this far above level, toward the camera, so it reads square on from above
@@ -1443,6 +1452,7 @@ export const CONFIG = {
   },
 
   colors: {
+    portals: { blue: 0x3a9bff, green: 0x6cf02c }, // the portals' rims and sparkles
     background: 0x000000, // black, where the rings round the level fade to (it was a warm dark grey, which showed a horizon past them)
     floorA: 0x45474a, // darkened from 0x55575a so half-wall tops stand out from it
     floorB: 0x45474a, // same as floorA: the mockup floor has no checker

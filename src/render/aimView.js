@@ -351,11 +351,13 @@ export function createAimView(yaw = 0) {
       let n = 0;
       const pts = path.points;
       let total = 0;
-      for (let s = 0; s + 1 < pts.length; s++) total += Math.hypot(pts[s + 1].x - pts[s].x, pts[s + 1].z - pts[s].z);
+      // (A point with `gap` is where a portal put the ball: no line from the one before.)
+      for (let s = 0; s + 1 < pts.length; s++) if (!pts[s + 1].gap) total += Math.hypot(pts[s + 1].x - pts[s].x, pts[s + 1].z - pts[s].z);
       let walked = 0;
       for (let s = 0; s + 1 < pts.length && n < MAX_SEGMENTS; s++) {
         let a = pts[s];
         const b = pts[s + 1];
+        if (b.gap) continue;
         const full = Math.hypot(b.x - a.x, b.z - a.z);
         let from = walked;
         walked += full;

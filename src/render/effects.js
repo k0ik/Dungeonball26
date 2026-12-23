@@ -629,6 +629,15 @@ export function createEffects(scene) {
         }
       }
     },
+    /** A ball went in or out of a portal at (x, z): a quick swirl of glowing sparks in its colour. */
+    portalPuff(x, z, color) {
+      const c = colorOf(color);
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        const r = 0.3;
+        glow.spawn({ x: x + Math.cos(a) * r, y: 0.08, z: z + Math.sin(a) * r, vx: -Math.sin(a) * 2.2 - Math.cos(a) * 0.6, vy: rand(0.8, 1.8), vz: Math.cos(a) * 2.2 - Math.sin(a) * 0.6, life: rand(0.3, 0.55), size: rand(0.04, 0.08), r: c.r, g: c.g, b: c.b, gravity: 2, drag: 3, alpha: 0.95, grow: 0 });
+      }
+    },
     /** A Gold ball vanished at (x, z): a puff of glittering gold dust. */
     goldDust(x, z) {
       const D = E.deaths;

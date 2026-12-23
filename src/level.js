@@ -25,6 +25,8 @@ export const LEGEND = {
   3: 'enemy',
   4: 'enemy',
   5: 'enemy',
+  '@': 'portal', // a blue portal: a ball rolling onto it pops out of the other blue one (exactly two, or none)
+  '&': 'portal', // a green portal, the same, green to green
   '+': 'pickup', // a health potion, lying on the floor (as barrels drop them)
   '/': 'pickup', // a sword
   ']': 'pickup', // a shield
@@ -123,6 +125,7 @@ export function parseLevel(text, name = 'level', { requireStart = true } = {}) {
     golds: [], // Gold balls
     keys: [],
     pickups: [], // { col, row, kind }: potions, swords and shields placed on the floor
+    portals: [], // { col, row, color: 'blue' | 'green' }: in pairs (design doc: Portals)
     doors: [],
     coins: [], // single coins; touching ones form strips (coinStrips)
   };
@@ -166,6 +169,9 @@ export function parseLevel(text, name = 'level', { requireStart = true } = {}) {
         case 'pickup':
           level.pickups.push({ ...at, kind: PICKUPS[ch] });
           break;
+        case 'portal':
+          level.portals.push({ ...at, color: ch === '@' ? 'blue' : 'green' });
+          break;
         case 'barrel':
           level.barrels.push(at);
           break;
@@ -202,6 +208,10 @@ export function parseLevel(text, name = 'level', { requireStart = true } = {}) {
   });
 
   if (!level.start && requireStart) throw new Error(`${name}: no hero start 'S'`);
+  for (const [color, ch] of [['blue', '@'], ['green', '&']]) {
+    const n = level.portals.filter((p) => p.color === color).length;
+    if (n !== 0 && n !== 2) throw new Error(`${name}: ${color} portals ('${ch}') come in a pair: exactly two, not ${n}`);
+  }
   // Each door is a slab across its tile, running the way the wall runs:
   // along x between walls to its left and right, else along z.
   const blocks = (c, r) => ['wall', 'door', 'half'].includes(tileAt(level, c, r)); // half-walls frame doors too

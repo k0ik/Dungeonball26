@@ -2396,3 +2396,9 @@ body {
   min-height: 1em;
   color: #c9c0b0;
 }
+
+/* The level editor's help line, saying why a level can't be played yet. */
+.ed-help.ed-error {
+  color: #ff8a8a;
+  font-weight: 700;
+}

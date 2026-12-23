@@ -139,6 +139,7 @@ export function createEditor({ getLevel, onPlay }) {
     <div class="ed-modal ed-ask" hidden><div><p></p><span class="ed-ask-buttons"><button class="ed-ask-yes primary"></button><button class="ed-ask-no"></button></span></div></div>
     <div class="ed-modal ed-text" hidden><div><p>Level text (copied, if your browser allowed it):</p><textarea readonly></textarea><button class="ed-modal-close">Done</button></div></div>
   `;
+  const helpText = root.querySelector('.ed-help').textContent; // (restored after a refused Play's message)
   document.body.appendChild(root);
   const canvas = root.querySelector('canvas');
   const ctx = canvas.getContext('2d');
@@ -245,6 +246,15 @@ export function createEditor({ getLevel, onPlay }) {
     refresh();
   };
   root.querySelector('.ed-play').onclick = () => {
+    // Only a level the game can load: otherwise say why and stay here (a lone portal, no start...).
+    try {
+      parseLevel(toText(grid, curve, levels, theme), name);
+    } catch (err) {
+      const help = root.querySelector('.ed-help');
+      help.textContent = `Can't play this yet: ${String(err.message).replace(/^[^:]*: /, '')}`;
+      help.classList.add('ed-error');
+      return;
+    }
     dirty = false; // the run now holds these edits
     elsewhere = null;
     close();
@@ -290,6 +300,12 @@ export function createEditor({ getLevel, onPlay }) {
   };
   const border = ({ col, row }) => row === 0 || col === 0 || row === grid.length - 1 || col === grid[0].length - 1;
   function paint(cell, ch) {
+    // (An edit since a refused Play: back to the usual help line.)
+    const help = root.querySelector('.ed-help');
+    if (help.classList.contains('ed-error')) {
+      help.classList.remove('ed-error');
+      help.textContent = helpText;
+    }
     if (!cell || border(cell) || grid[cell.row][cell.col] === ch) return;
     // Only one start: placing it moves it.
     if (ch === 'S') for (const r of grid) for (let c = 0; c < r.length; c++) if (r[c] === 'S') r[c] = '.';
@@ -342,7 +358,8 @@ export function createEditor({ getLevel, onPlay }) {
     outline = null;
     if (curve <= 1) return;
     try {
-      const level = parseLevel(toText(grid, curve, levels, theme), name, { requireStart: false });
+      // (A level still being built may be missing a start or a portal's twin: draw its walls anyway.)
+      const level = parseLevel(toText(grid, curve, levels, theme), name, { requireStart: false, requirePairs: false });
       if (level.geometry) outline = loopPolygons(level.geometry, (r) => Math.max(4, Math.ceil(r * 12)));
     } catch {
       outline = null; // a grid the loader rejects: fall back to square walls

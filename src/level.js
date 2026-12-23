@@ -74,7 +74,7 @@ const KEY_COLORS = { r: 'red', b: 'blue', y: 'yellow', R: 'red', B: 'blue', Y: '
  * `requireStart: false` accepts a level with no start yet (the level editor's
  * outline preview of a half-drawn level).
  */
-export function parseLevel(text, name = 'level', { requireStart = true } = {}) {
+export function parseLevel(text, name = 'level', { requireStart = true, requirePairs = true } = {}) {
   const lines = text.replace(/\r/g, '').split('\n').map((l) => l.trimEnd());
   while (lines.length && lines[0] === '') lines.shift();
   while (lines.length && lines[lines.length - 1] === '') lines.pop();
@@ -208,7 +208,7 @@ export function parseLevel(text, name = 'level', { requireStart = true } = {}) {
   });
 
   if (!level.start && requireStart) throw new Error(`${name}: no hero start 'S'`);
-  for (const [color, ch] of [['blue', '@'], ['green', '&']]) {
+  for (const [color, ch] of requirePairs ? [['blue', '@'], ['green', '&']] : []) {
     const n = level.portals.filter((p) => p.color === color).length;
     if (n !== 0 && n !== 2) throw new Error(`${name}: ${color} portals ('${ch}') come in a pair: exactly two, not ${n}`);
   }

@@ -543,9 +543,9 @@ test('portals pull gently: a ball rolling past just outside one is drawn in; one
     }
     return { jumped, b };
   };
-  // The blue portal's middle is at z 3.5; its disc reaches 0.32 either side.
+  // The blue portal's middle is at z 3.5; a ball goes in from 0.5 off it, and is drawn in from further.
   assert.ok(!run(3.5 + 0.4, 0).jumped, '(a ball at rest is never pulled)');
-  assert.ok(run(3.5 + 0.45, 5).jumped, 'just outside its disc, rolling up to it: drawn in');
-  const clear = run(3.5 + 0.8, 5);
+  for (const speed of [5, 8, 10]) assert.ok(run(3.5 + 0.7, speed).jumped, `0.7 off its middle at ${speed} tiles/s: drawn in`);
+  const clear = run(3.5 + 1.1, 8);
   assert.ok(!clear.jumped, 'well clear: no');
 });

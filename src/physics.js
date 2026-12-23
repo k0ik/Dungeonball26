@@ -155,9 +155,11 @@ function applyPortal(world, b, dt) {
       const dz = p.row + 0.5 - b.z;
       const d = Math.hypot(dx, dz);
       if (d < 1e-4 || d >= P.portalPullRadius) continue;
-      const a = P.portalPull * (1 - d / P.portalPullRadius);
-      b.vx += (dx / d) * a * dt;
-      b.vz += (dz / d) * a * dt;
+      const k = 1 - d / P.portalPullRadius; // 1 at the middle, 0 at the edge of its pull
+      const ux = dx / d;
+      const uz = dz / d;
+      b.vx += ux * P.portalPull * k * dt;
+      b.vz += uz * P.portalPull * k * dt;
     }
   }
   const centre = (p) => ({ x: p.col + 0.5, z: p.row + 0.5 });

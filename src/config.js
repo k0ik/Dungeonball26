@@ -21,9 +21,15 @@ export const CONFIG = {
     // full-power shot loses that much a tile; across them, a gentle nudge.
     boostShare: 0.25 / 3,
     boostMaxSpeed: 20, // tiles/s: no ball goes faster than this from arrows (about twice full power)
-    portalRadius: 0.32, // tiles: a ball whose centre comes this close to a portal's middle goes through it
-    portalPull: 2, // tiles/s²: a portal's gentle pull on a rolling ball near it (a divot pulls 6), strongest close in...
-    portalPullRadius: 0.9, // ...and nothing from this far (tiles) from its middle
+    // A ball whose centre comes portalRadius from a portal's middle goes
+    // through (about half on its disc: it reads as falling in), and each
+    // portal pulls rolling balls near it in: together, anything passing
+    // within about 0.8 tiles of its middle goes in, at any speed, and
+    // nothing from 1 tile out (your note: the first, gentler pull, with a
+    // 0.32 catch, let near misses roll by).
+    portalRadius: 0.5,
+    portalPull: 3, // tiles/s² (a divot pulls 6), strongest close in...
+    portalPullRadius: 1, // ...and nothing from this far (tiles) from its middle
     wallRestitution: 0.9, // fraction of speed kept after a wall bounce
     bumperRestitution: 0.7, // barrels and chests (M5)
     // Barrels are pinball bumpers for every ball: bouncing off one adds this

@@ -1,4 +1,5 @@
-// Face textures for the balls: drawn once on a 128px canvas and cached. The
+// Face textures for the balls: drawn once in 128-unit coordinates (on a
+// 256px canvas, twice that, so they stay crisp up close) and cached. The
 // face is a camera-facing sprite set just in front of its sphere, so it always
 // looks at you whichever way the ball rolls.
 
@@ -10,8 +11,9 @@ const cache = {};
 function faceTexture(name, draw) {
   if (cache[name]) return cache[name];
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
+  canvas.width = canvas.height = 256;
   const g = canvas.getContext('2d');
+  g.scale(2, 2); // (the drawings are all in 128-unit coordinates)
   g.fillStyle = g.strokeStyle = `#${CONFIG.colors.enemyFace.toString(16).padStart(6, '0')}`;
   g.lineCap = 'round';
   g.lineJoin = 'round';
@@ -47,7 +49,7 @@ export function blinkOf(tex) {
   const eyes = EYES[name];
   if (!eyes) return (blinkCache[name] = null);
   const t = faceTexture(`${name}Blink`, (g) => {
-    g.drawImage(tex.image, 0, 0);
+    g.drawImage(tex.image, 0, 0, 128, 128);
     g.globalCompositeOperation = 'destination-out';
     for (const [x, y, rx, ry] of eyes) {
       g.beginPath();
@@ -1241,7 +1243,10 @@ export function faceCap(texture, r) {
   uv.needsUpdate = true;
   // alphaTest: the drawing's empty corners must not write depth, or a wall
   // drawn after it (walls are in the transparent pass) is cut away there.
-  const face = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: texture, transparent: true, alphaTest: 0.1 }));
+  // (At 0.5, the stroke's true edge: at 0.1, the soft halo a small,
+  // zoomed-out face samples (a blurred, smaller copy of the drawing) passed
+  // as solid ink, and every face's lines came out fat and blocky.)
+  const face = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: texture, transparent: true, alphaTest: 0.5 }));
   const pivot = new THREE.Group();
   pivot.position.y = r;
   pivot.add(face);

@@ -1538,7 +1538,7 @@ body {
 .vignette {
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse 75% 70% at 50% 50%, transparent 55%, rgba(12, 8, 6, var(--vignette, 0.45)) 100%);
+  background: radial-gradient(ellipse 75% 70% at 50% 50%, transparent 55%, rgba(var(--vignette-color, 12, 8, 6), var(--vignette, 0.45)) 100%);
   pointer-events: none;
   z-index: 1;
 }

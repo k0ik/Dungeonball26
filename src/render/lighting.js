@@ -80,6 +80,8 @@ export function createLighting(scene) {
   let ambient = L.ambient; // the level's theme can change it (setAmbient)
   uniforms.uAmbient.value.setScalar(ambient);
   const torchCol = new THREE.Color(L.torchColor);
+  let torchPool = L.torchPool; // the theme can change these (setTorch)
+  let poolScale = 1;
   const flashCol = new THREE.Color(L.flashColor);
   const exitCol = new THREE.Color(L.exitColor);
   const lavaCol = new THREE.Color(L.lavaColor);
@@ -92,6 +94,7 @@ export function createLighting(scene) {
   const candidates = [];
 
   function add(x, z, radius, color, strength) {
+    if (color !== torchCol) strength *= poolScale;
     candidates.push({ x, z, radius, r: color.r * strength, g: color.g * strength, b: color.b * strength });
   }
 
@@ -100,6 +103,17 @@ export function createLighting(scene) {
     setAmbient(v) {
       ambient = v;
       uniforms.uAmbient.value.setScalar(v);
+    },
+    /**
+     * A theme's torchlight: its colour, how strongly your torch lights the
+     * floor, and a scale on every other pool (enemies, chests, lava...).
+     * Under a brighter board the pools need less to read.
+     */
+    setTorch({ color = L.torchColor, pool = L.torchPool, pools = 1 } = {}) {
+      torchCol.set(color);
+      torch.color.set(color);
+      torchPool = pool;
+      poolScale = pools;
     },
     /** The kill cam's cut: the room's baseline light sinks (eased), leaving the pools. */
     setCut(on) {
@@ -121,7 +135,7 @@ export function createLighting(scene) {
       }
       flashLight.intensity = Math.max(0, flashLight.intensity - (L.flashLight * dt) / L.flashSeconds);
       // Your torch, out while you're a skull (knocked out).
-      add(hero.x, hero.z, L.torchPoolRadius, torchCol, hero.inert ? 0 : L.torchPool);
+      add(hero.x, hero.z, L.torchPoolRadius, torchCol, hero.inert ? 0 : torchPool);
       torch.position.set(hero.x, L.torchHeight, hero.z);
       torch.intensity = hero.inert ? 0 : L.torchLight;
       for (const b of balls) {

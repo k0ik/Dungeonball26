@@ -8,22 +8,60 @@
 // level, and the light: how bright the board is away from any light pool,
 // and the dark frame round the screen, and how strong the bloom is.
 
+import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { stoneTexture, courseTexture, grassTexture, earthTexture, strataTexture } from './textures.js';
+import { grassTexture, earthTexture, strataTexture } from './textures.js';
+import { flagstoneTexture, capTexture, faceTexture, mossMaskTexture } from './moonlit.js';
 
-const C = CONFIG.colors;
+const M = CONFIG.textures.moonlit;
+const DUNGEON_AMBIENT = 0.75;
+
+/**
+ * The vertex tint (sRGB hex) that turns a texture painted in `painted` into
+ * `want`: the shader shows texture × 1.25 × tint, worked in linear light,
+ * so a tint of linear 0.8 (0xe7e7e7) shows the texture as painted. `light`
+ * folds in the board's light, for things the pools never reach past (the
+ * rings fading into the background).
+ */
+function tintFor(want, painted, light = 1) {
+  const w = new THREE.Color(want);
+  const p = new THREE.Color(painted);
+  const k = (a, b) => Math.min(1, (a / Math.max(b, 1e-4)) * 0.8 / light);
+  return new THREE.Color(k(w.r, p.r), k(w.g, p.g), k(w.b, p.b)).getHex();
+}
 
 export const THEMES = {
-  // The dungeon: flagstones, stone-block walls, darkness all round.
+  // The dungeon, "Classic Cool Moonlit" (render/moonlit.js): slate
+  // flagstones, pale masonry walls, a little moss; a cool blue-grey light
+  // with your torch a warm amber pool. The textures carry the colour
+  // (textures.moonlit); the tints only shade the faces by which way they
+  // face, after the palette (side #535D6B, back #485260, half-wall tops #9199A5).
   dungeon: {
     name: 'Dungeon',
-    surfaces: { floor: stoneTexture, cap: stoneTexture, sides: courseTexture, halfOffset: 0 },
-    colors: { floor: C.floorA, wallTop: C.wallTop, halfWallTop: C.halfWallTop, wallFront: C.wallFront, wallSide: C.wallSide, wallBack: C.wallBack },
-    background: C.background,
-    borderFade: CONFIG.render.borderFade,
-    ambient: CONFIG.lighting.ambient,
-    vignette: CONFIG.lighting.vignette,
-    bloom: 0.6, // the glow's strength, a share of render.bloom.strength (it reads heavier on dark stone)
+    surfaces: {
+      floor: flagstoneTexture,
+      cap: capTexture,
+      sides: faceTexture,
+      halfOffset: 0,
+      moss: { texture: mossMaskTexture, amount: M.baseMoss, color: M.moss, shadow: M.mossShadow },
+    },
+    // (The floor a touch lighter than painted: measured against the mockup under this light.)
+    colors: {
+      floor: tintFor(0x4f5c72, M.floor),
+      wallTop: 0xe7e7e7,
+      halfWallTop: tintFor(0x9199a5, M.wallTop),
+      wallFront: 0xe7e7e7,
+      wallSide: tintFor(0x535d6b, M.wallFront),
+      wallBack: tintFor(0x485260, M.wallFront),
+    },
+    background: 0x1b202a,
+    ringEnd: tintFor(0x1b202a, M.wallTop, DUNGEON_AMBIENT), // the rings past the level fade into the background
+    borderFade: 0.74,
+    ambient: DUNGEON_AMBIENT,
+    vignette: 0.2,
+    vignetteColor: '10, 13, 20', // a cool dark
+    torch: { color: 0xffc078, pool: 3, pools: 0.45 },
+    bloom: 0.35, // the glow's strength, a share of render.bloom.strength
   },
   // The meadow (your mockup): outdoors. Packed earth underfoot; the walls
   // are banks of earth, grass on top with a ragged fringe hanging over

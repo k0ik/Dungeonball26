@@ -33,7 +33,7 @@ function stripedSphere(radius, base, stripe) {
   return geo;
 }
 
-export function createBallView(ball, { color, stripe, silver = false, finish = silver ? 'silver' : 'toon', toCamera = null }) {
+export function createBallView(ball, { color, stripe, silver = false, finish = silver ? 'silver' : 'toon', toCamera = null, stroke = null }) {
   const r = ball.radius;
   const group = new THREE.Group();
 
@@ -45,8 +45,10 @@ export function createBallView(ball, { color, stripe, silver = false, finish = s
   body.position.y = r;
   // Tilt the stripe so it doesn't start edge-on to the camera.
   body.rotation.set(0.6, 0, 0.4);
-  const outline = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), outlineHullMaterial);
-  outline.scale.setScalar(CONFIG.render.outlineScale);
+  // The outline: black, or `stroke` ({ color, scale }): your ball's green one,
+  // there at all times, so you never lose track of yourself in a busy shot.
+  const outline = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), stroke ? new THREE.MeshBasicMaterial({ color: stroke.color, side: THREE.BackSide }) : outlineHullMaterial);
+  outline.scale.setScalar(stroke?.scale ?? CONFIG.render.outlineScale);
   outline.position.y = r;
 
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(r * 0.95, 24), shadowMaterial);

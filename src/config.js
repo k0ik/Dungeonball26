@@ -1272,6 +1272,9 @@ export const CONFIG = {
     helmetRockRate: 10, // 1/s: how fast it rocks to follow the face (a wobble, not a snap)
     wallOutlines: false, // the mockup's walls read by shading alone
     outlineScale: 1.08, // inverted-hull outline thickness for balls
+    // Your ball's outline: green and thicker, at all times (testers lost track
+    // of their ball in fast, busy shots). The turn ring's green.
+    heroStroke: { color: 0x6fd14b, scale: 1.16 },
     // Enemy HP bars get one notch per HP and grow with max HP, so a tougher
     // enemy has a visibly longer bar. Pixels.
     hpBarPxPerHp: 6,

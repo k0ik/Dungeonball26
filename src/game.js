@@ -98,7 +98,7 @@ export function createGame(container, levels, startIndex = 0) {
   // The hero persists across levels; the level, its world and its view don't.
   const hero = createBall({ x: 0, z: 0, kind: 'hero', id: 'hero' });
   Object.assign(hero, { atk: CONFIG.hero.atk, maxHp: CONFIG.hero.maxHp, hp: CONFIG.hero.maxHp, shield: false, sword: 0 });
-  const heroView = createBallView(hero, { color: CONFIG.colors.hero, finish: CONFIG.render.heroFinish, toCamera: rig.toCamera });
+  const heroView = createBallView(hero, { color: CONFIG.colors.hero, finish: CONFIG.render.heroFinish, toCamera: rig.toCamera, stroke: CONFIG.render.heroStroke });
   scene.add(heroView.object);
   overlay.addBar(hero, 'hero');
 

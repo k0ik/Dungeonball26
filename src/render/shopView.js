@@ -262,7 +262,7 @@ export function createShopView(container) {
   scene.add(merchantBreath);
   const heroBall = { x: S.heroAt[0], z: S.heroAt[1], vx: 0, vz: 0, radius: CONFIG.ball.diameter / 2 * S.heroScale };
   const camera = new THREE.PerspectiveCamera(S.fov, 1, 0.05, 50);
-  const heroView = createBallView(heroBall, { color: CONFIG.colors.hero, finish: CONFIG.render.heroFinish, toCamera: new THREE.Vector3(0, 0.4, 1).normalize() });
+  const heroView = createBallView(heroBall, { color: CONFIG.colors.hero, finish: CONFIG.render.heroFinish, toCamera: new THREE.Vector3(0, 0.4, 1).normalize(), stroke: CONFIG.render.heroStroke });
   scene.add(heroView.object);
   // Your sword and shield, if you hold them (or just bought them): beside
   // your ball as in play, so you can see what you already have.

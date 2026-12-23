@@ -22,6 +22,8 @@ export const CONFIG = {
     boostShare: 0.25 / 3,
     boostMaxSpeed: 20, // tiles/s: no ball goes faster than this from arrows (about twice full power)
     portalRadius: 0.32, // tiles: a ball whose centre comes this close to a portal's middle goes through it
+    portalPull: 2, // tiles/s²: a portal's gentle pull on a rolling ball near it (a divot pulls 6), strongest close in...
+    portalPullRadius: 0.9, // ...and nothing from this far (tiles) from its middle
     wallRestitution: 0.9, // fraction of speed kept after a wall bounce
     bumperRestitution: 0.7, // barrels and chests (M5)
     // Barrels are pinball bumpers for every ball: bouncing off one adds this

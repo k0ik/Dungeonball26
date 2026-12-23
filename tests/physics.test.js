@@ -527,3 +527,25 @@ test('portals come in pairs: a lone portal is an error', () => {
   assert.throws(() => parseLevel('#######\n#S&&&X#\n#######'), /green portals/);
   assert.equal(parseLevel('#######\n#S@.@X#\n#######').portals.length, 2);
 });
+
+test('portals pull gently: a ball rolling past just outside one is drawn in; one well clear is not', () => {
+  const run = (z, speed) => {
+    const level = parseLevel('#############\n#S..........#\n#...........#\n#.....@....@#\n#...........#\n#...........#\n#############');
+    const world = createWorld(level);
+    const b = createBall({ x: 1.5, z });
+    b.vx = speed;
+    world.balls.push(b);
+    let jumped = false;
+    for (let t = 0; t < 4 && !jumped; t += CONFIG.physics.step) {
+      stepWorld(world);
+      jumped = world.events.some((e) => e.type === 'portal');
+      world.events.length = 0;
+    }
+    return { jumped, b };
+  };
+  // The blue portal's middle is at z 3.5; its disc reaches 0.32 either side.
+  assert.ok(!run(3.5 + 0.4, 0).jumped, '(a ball at rest is never pulled)');
+  assert.ok(run(3.5 + 0.45, 5).jumped, 'just outside its disc, rolling up to it: drawn in');
+  const clear = run(3.5 + 0.8, 5);
+  assert.ok(!clear.jumped, 'well clear: no');
+});

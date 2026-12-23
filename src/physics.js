@@ -48,7 +48,7 @@ export function stepWorld(world, dt = P.step) {
   // Arrow tiles: a nudge for each one a ball rolls onto.
   for (const b of balls) if (!b.fallen && !b.crawl) applyBoost(world, b);
   // Portals: rolling into one, out of its partner.
-  if (world.level.portals?.length) for (const b of balls) if (!b.fallen && !b.inert) applyPortal(world, b);
+  if (world.level.portals?.length) for (const b of balls) if (!b.fallen && !b.inert) applyPortal(world, b, dt);
   // A ball that fell in slides on into the middle of the hole as it drops,
   // so it goes down clear of the rim instead of through it.
   for (const b of balls) {
@@ -141,9 +141,25 @@ function crawl(b, dt) {
  * has just come out of. A ball already sitting on the exit is knocked aside
  * by the arrival (the usual collision). Pushes { type: 'portal', ball, from, to, color }.
  */
-function applyPortal(world, b) {
+function applyPortal(world, b, dt) {
   const ports = world.level.portals;
   const R = P.portalRadius;
+  // A gentle well round each portal (gentler than the exit's capture, and
+  // than a divot): a rolling ball passing close is drawn in toward its
+  // middle, strongest near it and nothing at portalPullRadius. A ball at
+  // rest isn't pulled, nor one by the portal it has just come out of.
+  if ((b.vx !== 0 || b.vz !== 0) && b.portalSkip !== undefined) {
+    for (const p of ports) {
+      if (p === b.portalSkip) continue;
+      const dx = p.col + 0.5 - b.x;
+      const dz = p.row + 0.5 - b.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 1e-4 || d >= P.portalPullRadius) continue;
+      const a = P.portalPull * (1 - d / P.portalPullRadius);
+      b.vx += (dx / d) * a * dt;
+      b.vz += (dz / d) * a * dt;
+    }
+  }
   const centre = (p) => ({ x: p.col + 0.5, z: p.row + 0.5 });
   const under = ports.find((p) => Math.hypot(b.x - p.col - 0.5, b.z - p.row - 0.5) < R) ?? null;
   if (b.portalSkip === undefined) {

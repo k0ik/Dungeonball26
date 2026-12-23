@@ -754,6 +754,10 @@ export const CONFIG = {
     // eases to closeSlow, so you're there for the hit or the near miss.
     // Off for now: the tight zoom is kept for the kill cam and your turn.
     closeCalls: false,
+    // During your shot, once your ball is slower than this (tiles/s) and
+    // something else is still moving, the camera stops centring on you and
+    // frames you with the movers nearest you (as it does once you've stopped).
+    slowFrameSpeed: 2,
     closeGap: 1.6, // tiles between their surfaces at most
     closeTime: 0.45, // seconds to contact at most, at the speed they're closing
     closeMinSpeed: 2, // tiles/s they must be closing at least

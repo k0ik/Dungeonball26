@@ -736,6 +736,7 @@ export function createGame(container, levels, startIndex = 0) {
     r.real = real.map(([x, z]) => [Math.round(x * 1e5) / 1e5, Math.round(z * 1e5) / 1e5]);
     r.offAt = off;
     api.lastShotReport = r;
+    state.lastMismatch = r; // (a bug report sent later carries it, even after more shots)
     console.warn('Dungeonball: the shot left its preview at point', off, r);
     offerReport(JSON.stringify(r));
   }
@@ -812,6 +813,8 @@ export function createGame(container, levels, startIndex = 0) {
       cards: [...state.cards],
       // Everything as it was just before your last shot (so it can be replayed), its preview and its real path.
       lastShot: state.lastShot ?? null,
+      // The last shot the game caught leaving its preview, if any (it may not be the last shot).
+      mismatch: state.lastMismatch && state.lastMismatch !== state.lastShot ? state.lastMismatch : null,
       // And the board now.
       now: {
         hero: { x: n(hero.x), z: n(hero.z), hp: hero.hp, vx: n(hero.vx), vz: n(hero.vz) },
@@ -3221,8 +3224,11 @@ export function createGame(container, levels, startIndex = 0) {
           const d = Math.hypot(hero.x - k.x, hero.z - k.z);
           const near = d < C.killWidth * 1.2;
           rig.focus(near ? { x: (hero.x + k.x) / 2, z: (hero.z + k.z) / 2 } : k, Math.max(C.killWidth, near ? d * 1.3 + 1.2 : 0), realDt, C.closeZoomRate);
-        } else if (state.closeCall) {
-          // Close call: tight on you and the enemy you're closing on.
+        } else if (state.closeCall && !world.balls.some((b) => b !== hero && b !== state.closeCall.enemy && !b.fallen && (b.vx !== 0 || b.vz !== 0))) {
+          // Close call: tight on you and the enemy you're closing on, but
+          // only while nothing else is moving: with other balls rolling, the
+          // usual framing below keeps them in view (your report: closing in
+          // on your slowing ball hid two balls colliding elsewhere).
           const e = state.closeCall.enemy;
           const d = Math.hypot(hero.x - e.x, hero.z - e.z);
           rig.focus({ x: (hero.x + e.x) / 2, z: (hero.z + e.z) / 2 }, Math.max(C.closeWidth, d * 1.3 + 1.2), realDt, C.closeZoomRate);
@@ -3239,7 +3245,10 @@ export function createGame(container, levels, startIndex = 0) {
           // it out a little too.
           const points = [...world.balls.filter((b) => b !== hero && (b.vx !== 0 || b.vz !== 0) && !b.fallen), ...deaths];
           state.framePoints = points; // debugging: what the camera is fitting
-          if (points.length && speedOf(hero) <= CONFIG.physics.stopThreshold) {
+          // (From when you've slowed below camera.slowFrameSpeed, not only once
+          // you've stopped: centred on your slowing ball, the view narrowed and
+          // left two balls colliding elsewhere off screen, your report.)
+          if (points.length && speedOf(hero) <= C.slowFrameSpeed) {
             // You've stopped but something you knocked is still going (an
             // Ice ball sliding away): frame what's moving, with you when it
             // all fits, else just the movers, so nothing rolls on unseen.

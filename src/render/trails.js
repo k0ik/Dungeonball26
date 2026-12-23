@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 
-const MAX = 24; // points per trail
+const MAX = 48; // points per trail (a 120 Hz screen lays 36 in its 0.3 s: at 24 the tail was cut off mid-fade, bluntly)
 
 export function createTrails(scene) {
   const T = CONFIG.render.trails;
@@ -91,9 +91,13 @@ export function createTrails(scene) {
           const len = Math.hypot(dx, dz) || 1;
           dx /= len;
           dz /= len;
-          const age = Math.min(1, Math.max((tr.time - p.t) / T.seconds, i / (n - 1) * (n <= 2 ? 1 : 0))); // 0 at the head, 1 at the tail
-          const w = r * T.width * (1 - age);
-          const a = T.opacity * (1 - age) * (1 - age) * p.s;
+          // 0 at the head, 1 at the tail: by how old the point is, and always
+          // by how far along the trail it is, so the trail narrows to a point
+          // and fades to nothing at its end however few points it has (it used
+          // to end in a blunt, bright edge, your report).
+          const age = Math.min(1, Math.max((tr.time - p.t) / T.seconds, i / (n - 1)));
+          const w = r * T.width * (1 - age) ** T.taper;
+          const a = T.opacity * (1 - age) ** T.fade * p.s;
           for (let side = 0; side < 2; side++) {
             const sgn = side ? -1 : 1;
             const k = (i * 2 + side) * 3;

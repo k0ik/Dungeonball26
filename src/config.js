@@ -1034,6 +1034,8 @@ export const CONFIG = {
       seconds: 0.3, // how long a point of it lasts (its length; it was 0.14, too short to notice, your note)
       width: 0.95, // its half-width at the ball, in ball radii (it tapers to nothing)
       opacity: 0.8, // (additive: it glows on the floor)
+      taper: 0.8, // how its width narrows to the tail (1 straight, lower stays fuller longer)
+      fade: 2, // how its opacity falls off to nothing at the tail (higher fades sooner)
     },
     // Squash and stretch (src/render/squash.js): a ball squashes along the
     // line of any impact (walls, barrels, balls) and springs back. A damped

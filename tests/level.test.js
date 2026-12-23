@@ -71,6 +71,10 @@ function reachable(level) {
     if (seen.has(id) || isSolid(level, c, r) || isHazard(tileAt(level, c, r))) continue;
     seen.add(id);
     queue.push([c + 1, r], [c - 1, r], [c, r + 1], [c, r - 1]);
+    // A portal leads to its partner.
+    const p = level.portals?.find((q) => q.col === c && q.row === r);
+    const twin = p && level.portals.find((q) => q !== p && q.color === p.color);
+    if (twin) queue.push([twin.col, twin.row]);
   }
   return seen;
 }

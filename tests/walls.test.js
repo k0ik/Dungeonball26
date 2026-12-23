@@ -198,6 +198,18 @@ test('in every level a ball can still roll to every exit and key', async () => {
         seen[b * W + a] = 1;
         stack.push([a, b]);
       }
+      // Rolling into a portal's disc, out of its twin's middle.
+      const x = (i + 0.5) * STEP;
+      const z = (j + 0.5) * STEP;
+      for (const p of level.portals ?? []) {
+        if (Math.hypot(x - p.col - 0.5, z - p.row - 0.5) >= CONFIG.physics.portalRadius) continue;
+        const twin = level.portals.find((q) => q !== p && q.color === p.color);
+        const [ti, tj] = cell(twin.col + 0.5, twin.row + 0.5);
+        if (!seen[tj * W + ti]) {
+          seen[tj * W + ti] = 1;
+          stack.push([ti, tj]);
+        }
+      }
     }
     for (const t of [...level.exits, ...level.keys]) {
       const [i, j] = cell(t.col + 0.5, t.row + 0.5);

@@ -52,10 +52,19 @@ export function lungeVelocity(enemy, hero) {
  * creeps at most crawlMax). An enemy that sees you across lava works its way
  * round toward you instead of charging in.
  */
-/** Would a ball's centre at (x, z) go through a portal? (Enemies keep clear of them on their own moves.) */
-function onPortal(level, x, z) {
+/**
+ * Would a ball's centre at (x, z) go through a portal? (Enemies keep clear of
+ * them on their own moves.) Not the one at (fromX, fromZ), where the move
+ * starts: an enemy standing on a portal (knocked there, or set down there)
+ * moves off it as from anywhere else. (It used to count that one too, so an
+ * enemy on a portal never moved at all: your goblin sitting on one, "!" and
+ * all, never attacking.)
+ */
+function onPortal(level, x, z, fromX, fromZ) {
   const R = CONFIG.physics.portalRadius;
-  return !!level.portals?.some((p) => Math.hypot(x - p.col - 0.5, z - p.row - 0.5) < R);
+  const here = (p) => Math.hypot(p.col + 0.5 - x, p.row + 0.5 - z) < R;
+  const start = (p) => Math.hypot(p.col + 0.5 - fromX, p.row + 0.5 - fromZ) < R;
+  return !!level.portals?.some((p) => here(p) && !start(p));
 }
 
 export function lungeSafe(level, enemy, target) {
@@ -73,7 +82,7 @@ export function lungeSafe(level, enemy, target) {
   for (let i = 1; i <= steps; i++) {
     const t = ((i / steps) * reach) / dist;
     if (isHazard(tileAt(level, Math.floor(enemy.x + dx * t), Math.floor(enemy.z + dz * t)))) return false;
-    if (onPortal(level, enemy.x + dx * t, enemy.z + dz * t)) return false; // (nor through a portal)
+    if (onPortal(level, enemy.x + dx * t, enemy.z + dz * t, enemy.x, enemy.z)) return false; // (nor through a portal)
   }
   return true;
 }
@@ -86,7 +95,7 @@ function pathClear(level, statics, x0, z0, x1, z1, r) {
     const p = { x: x0 + (x1 - x0) * t, z: z0 + (z1 - z0) * t };
     if (overlapsSolid(level, p.x, p.z, r)) return false;
     if (isHazard(tileAt(level, Math.floor(p.x), Math.floor(p.z)))) return false; // never over a pit
-    if (onPortal(level, p.x, p.z)) return false; // nor through a portal
+    if (onPortal(level, p.x, p.z, x0, z0)) return false; // nor through a portal
     if (statics.some((s) => staticContact(p, s, r))) return false;
   }
   return true;

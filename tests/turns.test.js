@@ -290,3 +290,10 @@ test('an enemy won\'t charge across lava: the lunge is unsafe, and its move clos
   assert.ok(move.target.z > e.z, `toward you: ${move.target.z} from ${e.z}`);
   assert.ok(Math.floor(move.target.z) !== 3, 'never onto the lava');
 });
+
+test('an enemy standing on a portal still lunges off it, but not through another one', () => {
+  const level = parseLevel('###########\n#S.@...@..#\n#.........#\n###########');
+  const e = { x: 3.5, z: 1.5, radius: 0.325 }; // on the first blue portal
+  assert.equal(lungeSafe(level, e, { x: 1.5, z: 1.5, radius: 0.325 }), true, 'off its own portal, away from the other');
+  assert.equal(lungeSafe(level, e, { x: 9.2, z: 1.5, radius: 0.325 }), false, 'not through the other portal');
+});

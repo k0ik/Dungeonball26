@@ -378,6 +378,9 @@ body {
   -webkit-text-stroke: 3px #1e1f21;
   paint-order: stroke fill;
   text-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
+  line-height: 1.35; /* (the bar's is 1: with overflow hidden it cut the tails off g, p and y) */
+  padding: 0 4px; /* (and room for the letters' dark outline at the ends) */
+  margin: 0 -4px;
 }
 
 .hud-gold.bump {

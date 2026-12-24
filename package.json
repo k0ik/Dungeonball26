@@ -10,7 +10,8 @@
     "build:page": "node scripts/build-web-page.mjs",
     "preview": "vite preview",
     "test": "node --test tests/*.test.js",
-    "contact-sheet": "node scripts/contact-sheet.mjs"
+    "contact-sheet": "node scripts/contact-sheet.mjs",
+    "export-textures": "node scripts/export-textures.mjs"
   },
   "dependencies": {
     "three": "^0.186.1"

@@ -11,10 +11,10 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { grassTexture, earthTexture, strataTexture } from './textures.js';
-import { flagstoneTexture, capTexture, faceTexture, mossMaskTexture } from './moonlit.js';
+import { floorTexture, rubbleTexture, faceTexture, levelMaps } from './moonlit.js';
 
 const M = CONFIG.textures.moonlit;
-const DUNGEON_AMBIENT = 0.75;
+const DUNGEON_AMBIENT = 0.72;
 
 /**
  * The vertex tint (sRGB hex) that turns a texture painted in `painted` into
@@ -39,13 +39,13 @@ export const THEMES = {
   dungeon: {
     name: 'Dungeon',
     surfaces: {
-      floor: flagstoneTexture,
-      cap: capTexture,
+      floor: floorTexture,
+      cap: rubbleTexture, // (past the level; its own walls' tops are laid per level)
       sides: faceTexture,
-      halfOffset: 0,
-      moss: { texture: mossMaskTexture, amount: M.baseMoss, color: M.moss, shadow: M.mossShadow },
+      halfOffset: 1 / (1 + CONFIG.render.halfWallShare), // half-walls have a strip of their own
+      wrapSides: true,
     },
-    // (The floor a touch lighter than painted: measured against the mockup under this light.)
+    levelMaps, // each level's coping, laid to its wall outlines
     colors: {
       floor: tintFor(0x4f5c72, M.floor),
       wallTop: 0xe7e7e7,
@@ -55,12 +55,14 @@ export const THEMES = {
       wallBack: tintFor(0x485260, M.wallFront),
     },
     background: 0x1b202a,
-    ringEnd: tintFor(0x1b202a, M.wallTop, DUNGEON_AMBIENT), // the rings past the level fade into the background
-    borderFade: 0.74,
+    dimBackground: true, // it goes dark with the room in the kill cam
+    ringEnd: tintFor(0x1b202a, M.rubble, DUNGEON_AMBIENT), // the rings past the level fade into the background
+    borderFade: 0.62,
     ambient: DUNGEON_AMBIENT,
-    vignette: 0.2,
+    ambientTint: [0.86, 0.98, 1.16], // moonlight
+    vignette: 0.4,
     vignetteColor: '10, 13, 20', // a cool dark
-    torch: { color: 0xffc078, pool: 3, pools: 0.45 },
+    torch: { gain: [5.2, 1.45, -1.6], pools: 0.4, light: 0xffc078 }, // amber on the stone (see lighting.setTorch); the palette's #FFC078 on objects
     bloom: 0.35, // the glow's strength, a share of render.bloom.strength
   },
   // The meadow (your mockup): outdoors. Packed earth underfoot; the walls

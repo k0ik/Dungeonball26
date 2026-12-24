@@ -1460,39 +1460,46 @@ export const CONFIG = {
     shadePxPerTile: 12, // corner-shade map resolution
     shadeBlurTiles: 0.35, // how far the floor darkens out from a wall
     shadeDepth: 0.45, // how dark the floor gets right at the wall (0 = off)
-    // The dungeon's look ("Classic Cool Moonlit"): hand-hewn slate flagstones,
-    // pale masonry walls, a little moss. These textures carry their colour
-    // (the theme tints them near white), painted in these sRGB colours.
+    // The dungeon's look ("Classic Cool Moonlit", src/render/moonlit.js):
+    // weathered, hand-cut slate. The textures carry their colour, painted in
+    // these sRGB colours (the theme tints them near white). Sizes in tiles.
     moonlit: {
-      floor: 0x465468, // slate flagstones
-      mortar: 0x29313d, // the dark recessed joints
-      wallTop: 0x9da4af, // wall caps
-      capJoint: 0x363c46, // the joints between cap blocks
+      floor: 0x465468, // slate paving
+      mortar: 0x232a35, // the dark joints
+      wallTop: 0x9da4af, // the coping on the walls
+      capJoint: 0x363c46, // the joints between coping stones
       wallFront: 0x656e7b, // wall faces (the theme shades side and back faces darker)
-      faceMortar: 0x353c47,
+      faceMortar: 0x2c323c,
+      rubble: 0x565e6b, // the masonry behind the coping and past the level
+      rubbleJoint: 0x20252e,
       moss: 0x596347,
       mossShadow: 0x414b36,
-      mossLight: 0x6b7653, // the odd sunlit tuft
-      floorTiles: 8, // tiles the floor texture covers each way
+      mossLight: 0x6b7653,
+      tone: 0.11, // each stone's brightness varies this much either side
+      facet: 0.13, // how far a stone's cleaved planes differ from its own tone
+      rough: 0.026, // how far a stone's edges wander in and out
+      brokenCorners: 0.36, // share of corners with a real piece knocked off
+      floorTiles: 8, // the floor texture covers this many tiles each way
       floorPx: 1024,
-      rowTiles: [0.8, 1.15], // a row of floor stones is this tall (tiles), at random
-      stoneTiles: [1.1, 2.4], // and a stone this long
-      smallStones: 0.12, // share of floor stones split into two small ones
-      floorMortar: 0.075, // tiles wide
-      capTiles: 4, // the cap texture covers this many tiles each way
-      capPx: 512,
-      capRowTiles: [0.75, 1.1],
-      capStoneTiles: [0.9, 1.6],
-      capMortar: 0.055, // tiles wide
-      sideTiles: 4, // the face texture is this many tiles long (and one wall high)
-      sidePxPerTile: 256,
-      sideStoneTiles: [0.45, 0.95],
-      sideMortar: 0.035,
-      tone: 0.1, // each stone's brightness varies this much either side
-      bevel: 0.05, // tiles: the lit upper edge and the shadowed lower edge
-      floorMoss: 10, // moss patches in the floor texture (in the joints)
-      capMoss: 3,
-      baseMoss: 0.55, // how much moss gathers on the floor at wall bases (0 = none)
+      floorBands: [0.58, 1.5], // course heights
+      floorStones: [1.0, 2.5], // stone lengths
+      floorJoint: [0.012, 0.06], // joint widths, each corner of each stone its own
+      floorMoss: 9, // joints moss spreads from, in the whole texture
+      splitFrom: 0.46, // courses taller than this share of (shortest + tallest) are partly broken into smaller stones
+      rubbleTiles: 6,
+      rubblePx: 576,
+      sideTiles: 8, // the face texture is this many tiles long
+      sidePxPerTile: 192,
+      faceJoint: [0.008, 0.03],
+      faceMoss: 5, // runs of moss along the foot, in each strip
+      copeStones: [0.95, 1.7], // coping stones' lengths along a wall
+      capPxPerTile: 96, // each level's cap map resolution...
+      capMaxPx: 6e6, // ...lowered for big levels to stay under this many pixels
+      capJointWidth: [0.02, 0.055],
+      capCracks: 0.16, // share of coping stones with an old fracture
+      capChips: 0.045, // chance of a flake gone, every 0.05 tiles of edge
+      wallMossEvery: 3.2, // about how far apart moss grows along the walls
+      capMossShare: 0.5, // share of it that also spills over the cap's edge
     },
   },
 

@@ -348,10 +348,11 @@ const surfaceUniforms = {
   uFloorScale: { value: 1 / T.floorTiles }, // world tiles -> texture repeats (each texture's userData.tiles)
   uCapScale: { value: 1 / T.floorTiles },
   uSideScale: { value: 0.5 },
-  uMossTex: { value: null }, // moss gathering at wall bases on the floor (a theme's baseMoss)
-  uBaseMoss: { value: 0 },
-  uMossCol: { value: new THREE.Vector3() },
-  uMossShadow: { value: new THREE.Vector3() },
+  uSideRise: { value: 1 }, // share of the side texture's height that is one wall high
+  uSideWrap: { value: 0 }, // 1: side textures run round each outline (the aSide attribute); 0: by world x or z
+  uCapMap: { value: null }, // a level's own wall tops (setLevelMaps), or clear
+  uMossMap: { value: null }, // and what grows on its floor along the walls
+  uMapRect: { value: new THREE.Vector4(0, 0, 0, 0) },
   uHalfOffset: { value: 0 }, // half-walls show their sides' texture from this far up (0: the bottom half; 0.5: the top half, a grass fringe and all)
   uShadeTex: { value: null },
   uShadeRect: { value: new THREE.Vector4(0, 0, 1, 1) },
@@ -385,7 +386,7 @@ export function stoneSurface(material, kind) {
   surfaceUniforms.uCapTex.value ??= stoneTexture();
   surfaceUniforms.uCourseTex.value ??= courseTexture();
   surfaceUniforms.uShadeDepth.value = T.shadeDepth;
-  surfaceUniforms.uMossTex.value ??= blankMoss();
+  if (!surfaceUniforms.uCapMap.value) setLevelMaps(null);
   if (!surfaceUniforms.uShadeTex.value) setCornerShade(null);
   const prev = material.onBeforeCompile;
   const prevKey = material.customProgramCacheKey.bind(material);
@@ -395,8 +396,8 @@ export function stoneSurface(material, kind) {
     prev?.call(material, shader, renderer);
     Object.assign(shader.uniforms, surfaceUniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSurfWorld;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvSurfWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      .replace('#include <common>', '#include <common>\nattribute vec2 aSide;\nvarying vec2 vSide;\nvarying vec3 vSurfWorld;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvSide = aSide;\nvSurfWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
@@ -409,10 +410,12 @@ uniform float uHalfOffset;
 uniform float uFloorScale;
 uniform float uCapScale;
 uniform float uSideScale;
-uniform sampler2D uMossTex;
-uniform float uBaseMoss;
-uniform vec3 uMossCol;
-uniform vec3 uMossShadow;
+uniform float uSideRise;
+uniform float uSideWrap;
+uniform sampler2D uCapMap;
+uniform sampler2D uMossMap;
+uniform vec4 uMapRect;
+varying vec2 vSide;
 uniform sampler2D uShadeTex;
 uniform vec4 uShadeRect;
 uniform float uShadeDepth;
@@ -421,18 +424,22 @@ vec3 surfaceTone() {
 ${
   wall
     ? `  vec3 n = normalize(cross(dFdx(p), dFdy(p)));
-  if (abs(n.y) > 0.5) return texture2D(uCapTex, p.xz * uCapScale).rgb * 1.25;
+  if (abs(n.y) > 0.5) {
+    vec3 tiled = texture2D(uCapTex, p.xz * uCapScale).rgb;
+    // The level's own coping, where its map reaches (both sampled always, so their mip levels hold at the border).
+    vec2 at = (p.xz - uMapRect.xy) * uMapRect.zw;
+    vec3 laid = texture2D(uCapMap, at).rgb;
+    bool on = uMapRect.z > 0.0 && all(greaterThan(at, vec2(0.0))) && all(lessThan(at, vec2(1.0)));
+    return (on ? laid : tiled) * 1.25;
+  }
   float u = abs(n.x) > abs(n.z) ? p.z : p.x;
-  return texture2D(uCourseTex, vec2(u * uSideScale, p.y / ${CONFIG.render.wallHeight.toFixed(3)}${half ? ' + uHalfOffset' : ''})).rgb * 1.25;`
+  u = mix(u, vSide.x, vSide.y * uSideWrap);
+  return texture2D(uCourseTex, vec2(u * uSideScale, p.y / ${CONFIG.render.wallHeight.toFixed(3)} * uSideRise${half ? ' + uHalfOffset' : ''})).rgb * 1.25;`
     : `  vec3 stone = texture2D(uStoneTex, p.xz * uFloorScale).rgb * 1.25;
   float shade = texture2D(uShadeTex, (p.xz - uShadeRect.xy) * uShadeRect.zw).r;
-  if (uBaseMoss > 0.0) {
-    // Moss creeping out from the wall bases: the blotch map, cut deeper the nearer the wall.
-    float m = texture2D(uMossTex, p.xz * 0.25).r;
-    float reach = uBaseMoss * (1.0 - shade);
-    float k = smoothstep(1.0 - reach, 1.06 - reach, m);
-    vec3 moss = mix(uMossShadow, uMossCol, smoothstep(1.06 - reach, 1.2 - reach, m));
-    stone = mix(stone, moss, k);
+  if (uMapRect.z > 0.0) {
+    vec4 moss = texture2D(uMossMap, (p.xz - uMapRect.xy) * uMapRect.zw);
+    stone = mix(stone, moss.rgb * 1.25, moss.a);
   }
   return stone * mix(1.0 - uShadeDepth, 1.0, shade);`
 }
@@ -449,7 +456,7 @@ ${
  * tops) and `sides` (wall sides) are texture makers; `halfOffset` is where
  * half-walls' sides start up the side texture.
  */
-export function setSurfaceTheme({ floor, cap, sides, halfOffset = 0, moss = null }) {
+export function setSurfaceTheme({ floor, cap, sides, halfOffset = 0, wrapSides = false }) {
   const U = surfaceUniforms;
   U.uStoneTex.value = floor();
   U.uCapTex.value = cap();
@@ -458,28 +465,24 @@ export function setSurfaceTheme({ floor, cap, sides, halfOffset = 0, moss = null
   U.uFloorScale.value = 1 / (U.uStoneTex.value.userData.tiles ?? T.floorTiles);
   U.uCapScale.value = 1 / (U.uCapTex.value.userData.tiles ?? T.floorTiles);
   U.uSideScale.value = 1 / (U.uCourseTex.value.userData.tiles ?? 2);
+  U.uSideRise.value = 1 / (U.uCourseTex.value.userData.walls ?? 1);
+  U.uSideWrap.value = wrapSides ? 1 : 0;
   U.uHalfOffset.value = halfOffset;
-  // Moss at the wall bases: { texture, amount, color, shadow } (colours are sRGB hex).
-  U.uBaseMoss.value = moss ? moss.amount : 0;
-  if (moss) {
-    U.uMossTex.value = moss.texture();
-    const lin = (hex) => new THREE.Color(hex); // (linear, as the shader works)
-    const c = lin(moss.color);
-    const d = lin(moss.shadow);
-    U.uMossCol.value.set(c.r, c.g, c.b).multiplyScalar(1.25);
-    U.uMossShadow.value.set(d.r, d.g, d.b).multiplyScalar(1.25);
-  } else U.uMossTex.value ??= blankMoss();
 }
 
-let blankMossTex = null;
-function blankMoss() {
-  if (!blankMossTex) {
-    const [c, g] = canvas(2, 2);
-    g.fillStyle = '#000';
-    g.fillRect(0, 0, 2, 2);
-    blankMossTex = toTexture(c);
-  }
-  return blankMossTex;
+let clearMap = null;
+/**
+ * A level's own maps, from its theme (moonlit.levelMaps): { cap, moss, rect },
+ * or null for a theme whose wall tops just tile. The last level's are freed.
+ */
+export function setLevelMaps(maps) {
+  const U = surfaceUniforms;
+  clearMap ??= toTexture(canvas(2, 2)[0], { repeat: false });
+  for (const k of ['uCapMap', 'uMossMap']) if (U[k].value && U[k].value !== clearMap) U[k].value.dispose();
+  U.uCapMap.value = maps?.cap ?? clearMap;
+  U.uMossMap.value = maps?.moss ?? clearMap;
+  if (maps) U.uMapRect.value.set(...maps.rect);
+  else U.uMapRect.value.set(0, 0, 0, 0);
 }
 
 // --- The Meadow theme (your mockup): an outdoor level ---------------------

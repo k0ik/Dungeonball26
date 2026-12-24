@@ -51,7 +51,7 @@ vec3 poolLight() {
     float k = clamp(1.0 - d, 0.0, 1.0);
     light += uPoolCol[i] * k * k;
   }
-  return light;
+  return max(light, uAmbient * 0.35); // (a torch's gain can take light away: see setTorch)
 }`,
       )
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= poolLight();');
@@ -79,9 +79,13 @@ export function createLighting(scene) {
 
   let ambient = L.ambient; // the level's theme can change it (setAmbient)
   uniforms.uAmbient.value.setScalar(ambient);
+  const tint = new THREE.Vector3(1, 1, 1); // its colour
   const torchCol = new THREE.Color(L.torchColor);
   let torchPool = L.torchPool; // the theme can change these (setTorch)
   let poolScale = 1;
+  const bright = torchCol.clone().multiplyScalar(torchPool);
+  const dark = bright.clone();
+  torchPool = 1;
   const flashCol = new THREE.Color(L.flashColor);
   const exitCol = new THREE.Color(L.exitColor);
   const lavaCol = new THREE.Color(L.lavaColor);
@@ -100,20 +104,34 @@ export function createLighting(scene) {
 
   return {
     /** The board's light away from any pool (a level theme's: the dungeon's dark, the meadow's daylight). */
-    setAmbient(v) {
+    setAmbient(v, [r, g, b] = [1, 1, 1]) {
       ambient = v;
-      uniforms.uAmbient.value.setScalar(v);
+      tint.set(r, g, b);
+      uniforms.uAmbient.value.copy(tint).multiplyScalar(v);
     },
     /**
      * A theme's torchlight: its colour, how strongly your torch lights the
      * floor, and a scale on every other pool (enemies, chests, lava...).
      * Under a brighter board the pools need less to read.
      */
-    setTorch({ color = L.torchColor, pool = L.torchPool, pools = 1 } = {}) {
-      torchCol.set(color);
-      torch.color.set(color);
+    setTorch({ color = L.torchColor, pool = L.torchPool, pools = 1, light = L.torchColor, gain = null } = {}) {
+      // `gain`: the pool's [r, g, b] outright, in linear light. A negative blue
+      // soaks up the ambient's blue near the flame, so blue slate turns amber
+      // under it instead of mauve.
+      if (gain) {
+        bright.setRGB(...gain, THREE.LinearSRGBColorSpace);
+        pool = 1;
+      } else bright.set(color).multiplyScalar(pool);
+      // In the dark there's no ambient to work against: the plain torch.
+      dark.set(gain ? L.torchColor : color).multiplyScalar(gain ? L.torchPool : pool);
+      pool = 1;
+      torch.color.set(light); // (on the round objects nearby)
       torchPool = pool;
       poolScale = pools;
+    },
+    /** How lit the room is: 1, down to nearly 0 in the kill cam's cut. */
+    get level() {
+      return 1 + (L.cutAmbient / ambient - 1) * cut;
     },
     /** The kill cam's cut: the room's baseline light sinks (eased), leaving the pools. */
     setCut(on) {
@@ -126,14 +144,16 @@ export function createLighting(scene) {
     },
     update(dt, hero, balls, statics, exits = [], lavas = []) {
       candidates.length = 0;
+      dt = Math.max(0, dt);
       cut = cutOn ? Math.min(1, cut + dt / L.cutDarkenSeconds) : Math.max(0, cut - dt / L.cutDarkenSeconds);
-      uniforms.uAmbient.value.setScalar(ambient + (L.cutAmbient - ambient) * cut);
+      uniforms.uAmbient.value.copy(tint).multiplyScalar(ambient + (L.cutAmbient - ambient) * cut);
       flashes = flashes.filter((f) => (f.t += dt) < L.flashSeconds);
       for (const f of flashes) {
         const k = 1 - f.t / L.flashSeconds;
         add(f.x, f.z, L.flashPoolRadius, flashCol, L.flashPool * k * k);
       }
       flashLight.intensity = Math.max(0, flashLight.intensity - (L.flashLight * dt) / L.flashSeconds);
+      torchCol.lerpColors(bright, dark, cut);
       // Your torch, out while you're a skull (knocked out).
       add(hero.x, hero.z, L.torchPoolRadius, torchCol, hero.inert ? 0 : torchPool);
       torch.position.set(hero.x, L.torchHeight, hero.z);

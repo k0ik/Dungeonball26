@@ -10,8 +10,9 @@ import { cornerFill, cornerGeometry, cornerArc, roundedTile } from '../hazardSha
 import { loopPolygons, insideWall } from '../wallGeometry.js';
 import { outlineLineMaterial, markOccluder, seeThrough } from './materials.js';
 import { litByPools } from './lighting.js';
-import { stoneSurface, cornerShade, setCornerShade, setSurfaceTheme, lavaTexture } from './textures.js';
+import { stoneSurface, cornerShade, setCornerShade, setSurfaceTheme, setLevelMaps, lavaTexture } from './textures.js';
 import { themeOf } from './themes.js';
+import { wallOutlines } from './wallOutlines.js';
 import { markGlow, GLOW_LAYER } from './bloom.js';
 import portalBlueUrl from '../textures/portal-blue.jpg?inline';
 import portalGreenUrl from '../textures/portal-green.jpg?inline';
@@ -319,11 +320,25 @@ function addBorderRings(group, level, h, fade, end = null) {
   const W = level.width;
   const H = level.height;
   const quad = (x0, z0, x1, z1) => pushQuad(pos, col, [x0, h, z1], [x1, h, z1], [x1, h, z0], [x0, h, z0], c);
+  // Toward a theme's ringEnd (its background) the fade is smooth: each ring
+  // four trapezoids, shaded from its inner edge to its outer one.
+  const at = (k) => new THREE.Color().copy(top).lerp(end, 1 - fade ** k);
+  const slope = (p, q, r, s, near, far) => {
+    // p, q on the inner edge; r, s on the outer one.
+    for (const [[x, z], c] of [[p, near], [q, near], [r, far], [p, near], [r, far], [s, far]]) {
+      pos.push(x, h, z);
+      col.push(c.r, c.g, c.b);
+    }
+  };
   for (let k = 1; k <= R.borderRings; k++) {
-    // Toward black, or toward a theme's ringEnd (so they meet its background).
-    if (end) c.copy(top).lerp(end, 1 - fade ** k);
-    else c.copy(top).multiplyScalar(fade ** k);
     const i = k - 1; // the ring inside this one reaches this far out
+    if (end) {
+      const inner = [[-i, -i], [W + i, -i], [W + i, H + i], [-i, H + i]];
+      const outer = [[-k, -k], [W + k, -k], [W + k, H + k], [-k, H + k]];
+      for (let e = 0; e < 4; e++) slope(inner[e], inner[(e + 1) % 4], outer[(e + 1) % 4], outer[e], at(i), at(k));
+      continue;
+    }
+    c.copy(top).multiplyScalar(fade ** k);
     quad(-k, -k, W + k, -i); // north
     quad(-k, H + i, W + k, H + k); // south
     quad(-k, -i, -i, H + i); // west
@@ -541,6 +556,9 @@ export function buildLevelView(level) {
   const theme = themeOf(level.theme);
   C = theme.colors;
   setSurfaceTheme(theme.surfaces);
+  // A theme can lay this level's wall tops (and what grows by its walls) to fit its outlines.
+  const lines = theme.levelMaps && wallOutlines(level);
+  setLevelMaps(lines ? theme.levelMaps(level, lines.walls, lines.solids) : null);
   addBorderRings(group, level, h, theme.borderFade, theme.ringEnd ? new THREE.Color(theme.ringEnd) : null);
 
   // Floor: one merged mesh, checkered by vertex colour. Walls get floor under them
@@ -720,6 +738,23 @@ function addOutlineWalls(group, level, h, geom = level.geometry, outsideWalls = 
   // crack across the wall tops.
   let seed = 1;
   const wobble = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 4e-4;
+  // How far round its outline each corner of a side face is (aSide), so
+  // stonework runs round curves unbroken. Starts at the far (north) side.
+  const along = new Map();
+  const place = (x, z) => `${Math.round(x * 1e3)},${Math.round(z * 1e3)}`;
+  polys.forEach((poly, k) => {
+    let first = 0;
+    poly.forEach((p, i) => { if (p.z < poly[first].z) first = i; });
+    let s = 0;
+    const own = [];
+    for (let j = 0; j < poly.length; j++) {
+      const p = poly[(first + j) % poly.length];
+      const q = poly[(first + j + 1) % poly.length];
+      own.push([p, s]);
+      s += Math.hypot(q.x - p.x, q.z - p.z);
+    }
+    for (const [p, d] of own) along.set(place(p.x, p.z), { d, round: s, from: k * 2.7 });
+  });
   const toPath = (poly, path) => {
     // Shape space (x, -z), so rotating -90° about x stands it on the ground.
     poly.forEach((p, i) => {
@@ -781,6 +816,27 @@ function addOutlineWalls(group, level, h, geom = level.geometry, outsideWalls = 
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.deleteAttribute('uv');
+  const pos = geo.attributes.position;
+  const sides = new Float32Array(n.count * 2);
+  const find = (x, z) => {
+    for (const [i, j] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+      const hit = along.get(place(x + i * 1e-3, z + j * 1e-3));
+      if (hit) return hit;
+    }
+    return null;
+  };
+  for (let i = 0; i < n.count; i += 3) {
+    if (Math.abs(n.getY(i)) > 0.5) continue;
+    const at = [0, 1, 2].map((k) => find(pos.getX(i + k), pos.getZ(i + k)));
+    if (at.some((a) => !a)) continue; // (falls back to world x or z)
+    const most = Math.max(...at.map((a) => a.d));
+    at.forEach((a, k) => {
+      const d = most - a.d > a.round / 2 ? a.d + a.round : a.d; // the last piece closes the ring
+      sides[(i + k) * 2] = -(a.from + d); // (outlines run right to left, seen from the floor)
+      sides[(i + k) * 2 + 1] = 1;
+    });
+  }
+  geo.setAttribute('aSide', new THREE.BufferAttribute(sides, 2));
   const walls = new THREE.Mesh(geo, outsideWalls ? halfWallMaterial : wallMaterial);
   walls.renderOrder = WALL_ORDER;
   group.add(walls);

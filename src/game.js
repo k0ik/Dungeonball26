@@ -76,6 +76,7 @@ export function createGame(container, levels, startIndex = 0) {
 
   const scene = new THREE.Scene();
   const lighting = createLighting(scene);
+  const backdrop = new THREE.Color(); // the clear colour, each frame (themes with dimBackground)
   const bloom = createBloom(renderer, scene); // glowing things bleed light (B toggles it)
 
   const rig = createCameraRig();
@@ -411,7 +412,7 @@ export function createGame(container, levels, startIndex = 0) {
     // The level's theme (render/themes.js): what lies past it, and how bright it is.
     const theme = themeOf(level.theme);
     renderer.setClearColor(theme.background);
-    lighting.setAmbient(theme.ambient);
+    lighting.setAmbient(theme.ambient, theme.ambientTint);
     lighting.setTorch(theme.torch);
     bloom.setStrength(theme.bloom ?? 1);
     container.querySelector('.vignette')?.style.setProperty('--vignette', theme.vignette);
@@ -3322,6 +3323,14 @@ export function createGame(container, levels, startIndex = 0) {
     // draw the board under it, so only the shop's scene (and the closer
     // look's) uses the GPU meanwhile.
     state.shopFor = state.phase === 'shop' ? (state.shopFor ?? 0) + realDtRaw : 0;
+    const beyond = themeOf(level.theme);
+    if (beyond.dimBackground) {
+      // What lies past the level darkens with the room. (The bloom's output
+      // pass encodes the clear colour a second time, so it's undone here.)
+      backdrop.set(beyond.background).multiplyScalar(lighting.level);
+      if (bloom.on) backdrop.convertSRGBToLinear();
+      renderer.setClearColor(backdrop);
+    }
     if (state.shopFor < 0.5) bloom.render(view);
     overlay.setCamera(view); // your sword and shield stay beside you in the cut
     overlay.update();

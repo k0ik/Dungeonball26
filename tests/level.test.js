@@ -153,6 +153,7 @@ test('a theme line under the grid picks the level theme (the dungeon without one
   assert.equal(parseLevel(grid).theme, 'dungeon');
   assert.equal(parseLevel(`${grid}\ntheme: meadow`).theme, 'meadow');
   assert.equal(parseLevel(`${grid}\ntheme: palace`).theme, 'palace');
+  assert.equal(parseLevel(`${grid}\ntheme: caverns`).theme, 'caverns');
   const withLevels = parseLevel('######\n#Si.X#\n######\nlevels: 2\ntheme: Meadow'); // either order, any case
   assert.equal(withLevels.theme, 'meadow');
   assert.equal(withLevels.enemies[0].level, 2);

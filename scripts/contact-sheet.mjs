@@ -18,7 +18,7 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const outDir = resolve(process.argv[2] ?? 'dist');
-const THEMES = process.argv[3] ? [process.argv[3]] : ['dungeon', 'meadow', 'palace'];
+const THEMES = process.argv[3] ? [process.argv[3]] : ['dungeon', 'meadow', 'caverns', 'palace'];
 mkdirSync(outDir, { recursive: true });
 const page = join(tmpdir(), `dungeonball-sheet-${process.pid}.html`);
 execSync(`node scripts/build-web-page.mjs "${page}"`, { stdio: 'inherit' });

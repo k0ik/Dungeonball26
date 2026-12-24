@@ -624,12 +624,12 @@ export function shard(R, cx, cy, rx, ry, turn, n = 4 + Math.floor(R() * 4)) {
  * the eye from the room), in broad soft-toned planes, with crumbs of soil and
  * a few angular stones half buried in it.
  */
-export function earthCanvas() {
-  const W = M.earthPx;
-  const u = W / M.earthTiles;
+export function earthCanvas(S = M) {
+  const W = S.earthPx;
+  const u = W / S.earthTiles;
   const [c, g] = canvas(W, W);
   const R = rng(263);
-  const base = rgb(M.earth);
+  const base = rgb(S.earth);
   g.fillStyle = css(base);
   g.fillRect(0, 0, W, W);
   const drop = (pts, color, alpha) => wrapped(W, W, boxOf(pts), (ox, oy) => {
@@ -653,13 +653,13 @@ export function earthCanvas() {
     const up = R() < 0.5;
     drop([[x - l, y + h * R()], [x - l * 0.2, y - h], [x + l, y], [x + l * 0.3, y + h * 0.7]], lum(base, up ? 1.35 : 0.62), 0.6);
   }
-  for (let i = 0; i < M.earthStones; i++) {
-    const big = i < M.earthStones * 0.35;
+  for (let i = 0; i < S.earthStones; i++) {
+    const big = i < S.earthStones * 0.35;
     const s = (big ? span(R, 0.16, 0.3) : span(R, 0.05, 0.12)) * u;
     const x = R() * W;
     const y = R() * W;
     const pts = shard(R, x, y, s, s * 0.6, (R() - 0.5) * 0.5, 6);
-    const col = toned(rgb(M.earthStone), R);
+    const col = toned(rgb(S.earthStone), R, M.tone);
     const seed = Math.floor(R() * 1e6) + 1;
     drop(pts.map(([px, py]) => [px + (px - x) * 0.18, py + (py - y) * 0.18 + s * 0.1]), lum(base, 0.5), 0.7); // the soil it sits in
     wrapped(W, W, boxOf(pts), (ox, oy) => slab(g, pts.map(([px, py]) => [px + ox, py + oy]), col, rng(seed), u, { relief: Math.min(0.9, (s / u) * 3) }));

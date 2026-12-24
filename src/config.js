@@ -1576,6 +1576,42 @@ export const CONFIG = {
       fallEvery: 5, // about how far apart crumbs and pebbles lie along the cliffs' feet
       contact: { soft: 0.6, softBlur: 0.36, fall: [0, 0], tight: 0.6, tightBlur: 0.1, pxPerTile: 32 }, // the shadow at the cliffs' feet (as moonlit.contact, gentler)
     },
+    // The Caverns' look, "Spider's Lair" (src/render/cavern.js), your comp and
+    // brief. Painted in these sRGB colours; sizes in tiles.
+    cavern: {
+      clay: 0x4c3e45, // the floor: packed plum-brown earth...
+      clayLight: 0x625159,
+      clayDark: 0x392c32,
+      stone: 0x807684, // stones sunk in it
+      clayTiles: 10,
+      clayPx: 1024,
+      clayPlanes: [[80, 0.9, 2.4, 0.85, 0.44], [110, 0.4, 1.1, 0.8, 0.36]], // as woodland.clayPlanes
+      clayStones: 5,
+      clayPebbles: 9,
+      rock: 0x8d848f, // rock tops: silver violet
+      rockLight: 0xb0a7b1,
+      rockFace: 0x4b434e, // rock sides: violet slate...
+      rockShadow: 0x282129, // ...darkening to this, and the cracks
+      earth: 0x2c2530, // past the walls: dark rocky earth
+      earthStone: 0x463d4a,
+      earthTiles: 10,
+      earthPx: 960,
+      earthStones: 40,
+      blocks: 0.98, // about how far apart the rock's big natural blocks lie
+      relief: 0.215, // how far a block's planes differ, lit side to dark
+      hairline: 0.4, // share of the cracks between blocks that are only hairlines
+      fold: 0.75, // how fast the tops' pattern runs down the sides
+      sideTiles: 8,
+      sidePxPerTile: 128,
+      outerFace: 0.34,
+      capPxPerTile: 96,
+      capMaxPx: 6e6,
+      web: 0xd8d2db,
+      webEvery: 10, // about one cobweb for this many square tiles of rock top...
+      webApart: 3.6, // ...never closer than this
+      webSize: [0.8, 1.35],
+      contact: { soft: 0.62, softBlur: 0.38, fall: [0, 0], tight: 0.7, tightBlur: 0.11, pxPerTile: 32 },
+    },
     // The Palace's look (src/render/palace.js, src/render/palaceProps.js), your
     // brief and palette. Painted in these sRGB colours; sizes in tiles.
     palace: {

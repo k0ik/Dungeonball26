@@ -3,6 +3,7 @@ import { parseLevel } from '../src/level.js';
 import { floorCanvas, earthCanvas, faceCanvas, levelCanvases } from '../src/render/moonlit.js';
 import * as woodland from '../src/render/woodland.js';
 import * as palace from '../src/render/palace.js';
+import * as cavern from '../src/render/cavern.js';
 import { wallOutlines } from '../src/render/wallOutlines.js';
 
 window.drawTextures = (text) => {
@@ -12,6 +13,7 @@ window.drawTextures = (text) => {
   const themes = {
     dungeon: [() => ({ 'floor': floorCanvas(), 'earth': earthCanvas(), 'wall-face': faceCanvas() }), levelCanvases],
     meadow: [() => ({ 'floor': woodland.clayCanvas(), 'turf': woodland.turfCanvas(), 'wall-face': woodland.cliffCanvas() }), woodland.levelCanvases],
+    caverns: [() => ({ 'floor': cavern.earthFloorCanvas(), 'earth': cavern.beyondCanvas(), 'wall-face': cavern.rockFaceCanvas() }), cavern.levelCanvases],
     palace: [() => ({ 'floor': palace.woodCanvas(), 'wall-face': palace.paperCanvas() }), palace.levelCanvases],
   };
   const [draw, lay] = themes[level.theme];

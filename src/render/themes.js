@@ -13,11 +13,14 @@ import { CONFIG } from '../config.js';
 import { floorTexture, earthTexture as groundTexture, faceTexture, levelMaps } from './moonlit.js';
 import * as woodland from './woodland.js';
 import * as palace from './palace.js';
+import * as cavern from './cavern.js';
 import { royalBarrel, royalChest, royalGate, royalExit } from './palaceProps.js';
 
 const M = CONFIG.textures.moonlit;
 const D = CONFIG.textures.woodland;
 const P = CONFIG.textures.palace;
+const V = CONFIG.textures.cavern;
+const CAVERN_AMBIENT = 0.86;
 const PALACE_AMBIENT = 0.86;
 const DUNGEON_AMBIENT = 0.72;
 
@@ -97,6 +100,35 @@ export const THEMES = {
     vignetteColor: '16, 18, 8',
     torch: { gain: [0.16, 0.13, 0.07], pools: 0.22, light: 0xfff0d8, lightScale: 0.35, sword: 0xb4d2ff },
     bloom: 0.7,
+  },
+  // The caverns, "Spider's Lair" (render/cavern.js): between the Meadow's earth
+  // and the Dungeon's masonry: packed plum-brown earth between walls of
+  // fractured grey-violet rock, cobwebs across their tops. Dim, faintly
+  // violet, with your torch a warm amber.
+  caverns: {
+    name: 'Caverns',
+    surfaces: {
+      floor: cavern.earthFloorTexture,
+      cap: cavern.beyondTexture, // (past the level: dark rocky earth)
+      sides: cavern.rockFaceTexture,
+      halfOffset: 1 / (1 + CONFIG.render.halfWallShare),
+      wrapSides: true,
+      fold: { reach: V.fold, tone: V.rock }, // cracks run over the edge and down the sides
+      contact: V.contact,
+    },
+    levelMaps: cavern.levelMaps,
+    colors: { floor: 0xe7e7e7, wallTop: 0xe7e7e7, halfWallTop: 0xd2d2d2, wallFront: 0xe7e7e7, wallSide: 0xcfcfcf, wallBack: 0xb8b8b8 },
+    background: 0x211c24,
+    dimBackground: true,
+    ringEnd: tintFor(0x211c24, V.earth, CAVERN_AMBIENT),
+    borderFade: 0.86,
+    ambient: CAVERN_AMBIENT,
+    ambientTint: [1, 0.97, 1.03],
+    vignette: 0.55,
+    vignetteFrom: '45%',
+    vignetteColor: '17, 13, 20',
+    torch: { gain: [3.1, 2, 0.2], pools: 0.4, light: 0xefc17d, sword: 0xfff0dc },
+    bloom: 0.4,
   },
   // The palace of a rich and somewhat sinister monarch (render/palace.js):
   // walnut boards, striped aubergine wallpaper over dark baseboards, caps of

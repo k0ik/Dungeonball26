@@ -32,7 +32,7 @@ function stamp(g, size, pts, color, alpha = 1, wrapY = true) {
 }
 
 /** Stones sunk in the ground: soil dark round them, lapped up over the near side. */
-function sunk(g, size, u, R, n, [lo, hi], ground) {
+function sunk(g, size, u, R, n, [lo, hi], ground, W) {
   for (let i = 0; i < n; i++) {
     const s = span(R, lo, hi) * u;
     const x = R() * size[0];
@@ -45,21 +45,21 @@ function sunk(g, size, u, R, n, [lo, hi], ground) {
   }
 }
 
-/** The floor: compacted red clay. */
-export function clayCanvas() {
-  const px = W.clayPx;
-  const u = px / W.clayTiles;
+/** The floor: compacted red clay (or another theme's earth, in its own style `S`: colours, planes and stones as textures.woodland's clay). */
+export function clayCanvas(S = W, seed = 911) {
+  const px = S.clayPx;
+  const u = px / S.clayTiles;
   const size = [px, px];
   const [c, g] = canvas(px, px);
-  const R = rng(911);
-  const base = rgb(W.clay);
-  const light = rgb(W.clayLight);
-  const dark = rgb(W.clayDark);
+  const R = rng(seed);
+  const base = rgb(S.clay);
+  const light = rgb(S.clayLight);
+  const dark = rgb(S.clayDark);
   g.fillStyle = css(base);
   g.fillRect(0, 0, px, px);
   // Broad planes, wide rather than tall (the ground lies flat), each only a
   // little lighter or darker; smaller ones settle over their edges.
-  for (const [n, lo, hi, k, a] of W.clayPlanes) {
+  for (const [n, lo, hi, k, a] of S.clayPlanes) {
     for (let i = 0; i < n; i++) {
       const s = span(R, lo, hi) * u;
       const t = R();
@@ -67,8 +67,8 @@ export function clayCanvas() {
       stamp(g, size, shard(R, R() * px, R() * px, s, s * span(R, 0.32, 0.62), (R() - 0.5) * 0.7, 5 + Math.floor(R() * 4)), col, a);
     }
   }
-  sunk(g, size, u, R, W.clayStones, [0.1, 0.2], base);
-  sunk(g, size, u, R, W.clayPebbles, [0.035, 0.07], base);
+  sunk(g, size, u, R, S.clayStones, [0.1, 0.2], base, S);
+  sunk(g, size, u, R, S.clayPebbles, [0.035, 0.07], base, S);
   return c;
 }
 

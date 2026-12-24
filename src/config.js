@@ -1448,6 +1448,10 @@ export const CONFIG = {
     splatWallMax: 0.5, // tiles across at most on a wall (walls are 0.55 high)
     hitStopHit: 0.035, // seconds the action freezes on a hit that does damage (a kill freezes longer)
     dustColor: 0xb8aa98,
+    // A hit on a wall of earth (themes with `dirt`): particles thrown, at the
+    // softest hit and how many more at full speed (three colours of each), and
+    // the most clods, with their size (1 is a Golem's rock).
+    dirt: { dust: [2, 4], crumbs: [2, 7], clods: 6, clodSize: [0.16, 0.36] },
     sparkColor: 0xffe2a0,
     fireColor: 0xff9a2a,
     emberColor: 0xffc860,

@@ -52,7 +52,7 @@ void main() {
   float a = vAlpha * (1.0 - smoothstep(${additive ? '0.05' : '0.3'}, 0.5, r));
   if (a < 0.01) discard;
   gl_FragColor = vec4(vColor * uGlow, a);
-}`,
+${additive ? '' : '  #include <colorspace_fragment>\n' /* (dust came out too dark whenever the bloom was off) */}}`,
     transparent: true,
     depthWrite: false,
     blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
@@ -438,11 +438,27 @@ export function createEffects(scene) {
   }
 
   return {
-    /** A ball hit a wall at (x, z), bouncing off along (nx, nz): a puff of dust, sparks and a flash. */
-    wallHit(x, z, nx, nz, speed) {
+    /**
+     * A ball hit a wall at (x, z), bouncing off along (nx, nz): a puff of dust, sparks and a flash.
+     * Off a wall of earth (`dirt`, the theme's: { dust, crumbs, clods } colours) there are no sparks and no flash, only
+     * dirt: dust, crumbs, and on harder hits a few small clods that tumble to the floor. */
+    wallHit(x, z, nx, nz, speed, dirt = null) {
       if (speed < E.minHitSpeed) return;
       const k = Math.min(1, speed / CONFIG.aim.maxLaunchSpeed);
       const S = E.hitSize;
+      if (dirt) {
+        const D = E.dirt;
+        const any = (list) => list[Math.floor(Math.random() * list.length)];
+        for (let i = 0; i < 3; i++) fan(soft, x, 0.28, z, nx, nz, Math.round(D.dust[0] + D.dust[1] * k), { color: any(dirt.dust), speed: [0.3, 1.4 + 1.6 * k], up: [0.2, 1], life: [0.45, 0.95], size: [0.09 * S, 0.2 * S], gravity: 0.6, drag: 3.6, alpha: 0.55, cone: 1.3 });
+        for (let i = 0; i < 3; i++) fan(soft, x, 0.2, z, nx, nz, Math.round(D.crumbs[0] + D.crumbs[1] * k), { color: any(dirt.crumbs), speed: [0.8, 2.4 + 2.6 * k], up: [0.8, 2.6], life: [0.3, 0.6], size: [0.013 * S, 0.028 * S], gravity: 9, drag: 1.2, cone: 1.1 });
+        const base = Math.atan2(nz, nx);
+        for (let i = 0; i < Math.round(D.clods * k); i++) {
+          const a = base + rand(-1, 1);
+          const v = rand(0.5, 1.4 + 1.5 * k);
+          addPiece({ shape: 'rock', x: x + nx * 0.06, y: rand(0.15, 0.4), z: z + nz * 0.06, vx: Math.cos(a) * v, vy: rand(0.8, 2.2), vz: Math.sin(a) * v, rx: rand(0, 6), ry: rand(0, 6), rz: rand(0, 6), wx: rand(-12, 12), wz: rand(-12, 12), life: rand(0.8, 1.5), size: rand(...D.clodSize), bounce: 0.2, color: new THREE.Color(any(dirt.clods)) });
+        }
+        return;
+      }
       flash(x, 0.15, z, k * 0.7);
       fan(soft, x, 0.08, z, nx, nz, Math.round((3 + 7 * k) * E.hitCount), {
         color: E.dustColor,

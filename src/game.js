@@ -2161,7 +2161,7 @@ export function createGame(container, levels, startIndex = 0) {
       const cx = Math.max(ev.col, Math.min(ev.col + 1, b.x));
       const cz = Math.max(ev.row, Math.min(ev.row + 1, b.z));
       const d = Math.hypot(b.x - cx, b.z - cz) || 1;
-      effects.wallHit(cx, cz, (b.x - cx) / d, (b.z - cz) / d, ev.speed);
+      effects.wallHit(cx, cz, (b.x - cx) / d, (b.z - cz) / d, ev.speed, themeOf(level.theme).dirt);
     } else if (ev.type === 'static') {
       const b = ev.ball;
       const d = Math.hypot(b.x - ev.obj.x, b.z - ev.obj.z) || 1;

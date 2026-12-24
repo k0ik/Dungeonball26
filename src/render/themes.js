@@ -80,7 +80,8 @@ export const THEMES = {
   // daylight: no torch pool, only a breath of warmth round your ball.
   meadow: {
     name: 'Meadow',
-    ground: 'dirt', // balls roll and knock on earth (their sounds: game.js)
+    ground: 'dirt', // balls roll and knock on earth (their sounds: game.js)...
+    dirt: { dust: [0xa5795a, 0x8a5a42], crumbs: [0x5c3f31, 0x896045, 0x6b4634], clods: [0x5c3f31, 0x7a5540, 0x6b4634, 0x896045, 0x5a7826] }, // ...and knock this off the walls: soil, and a little turf
     surfaces: {
       floor: woodland.clayTexture,
       cap: woodland.turfTexture,
@@ -109,6 +110,7 @@ export const THEMES = {
   caverns: {
     name: 'Caverns',
     ground: 'dirt',
+    dirt: { dust: [0x84737b, 0x6d5d66], crumbs: [0x5c4d55, 0x8d818c, 0x4c3e45], clods: [0x8d818c, 0x74697a, 0x5c4d55] }, // dusty earth and chips of rock
     surfaces: {
       floor: cavern.earthFloorTexture,
       cap: cavern.beyondTexture, // (past the level: dark rocky earth)

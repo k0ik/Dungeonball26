@@ -1,6 +1,6 @@
 // The shadows things cast on the floor (balls, enemies, barrels, chests,
 // pickups), worked out rather than painted: for each spot on the floor, how
-// much of a soft sun up and to the left the shape hides, and how much of the
+// much of a soft sun at the front left the shape hides, and how much of the
 // open sky. So they're soft, darkest where a thing touches the floor, and
 // spread and fade away from it. One small texture per shape, shared.
 

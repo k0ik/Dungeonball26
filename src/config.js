@@ -876,9 +876,9 @@ export const CONFIG = {
     // are how much each darkens the floor when fully hidden (0 to 1).
     floorShadow: {
       color: 0x080a12,
-      sun: 0.52,
+      sun: 0.58,
       sky: 0.4,
-      fall: [0.55, 0.72], // tiles a shadow falls, right and down the screen, per tile of height
+      fall: [1.15, -0.62], // tiles a shadow falls, right and down the screen (so up it, away from the camera), per tile of height: the light on the objects is at the front left (lighting.js)
       sunSize: 0.2, // the sun's width, the same way: wider is softer
       sunRays: 48,
       skyRays: 64,
@@ -1503,7 +1503,7 @@ export const CONFIG = {
       // The shadow where the floor meets a wall, exaggerated: a wide soft one
       // and a tight, nearly black one hugging the wall's foot. Depths 0 to 1,
       // blurs in tiles; `fall` slides the soft one away from the light.
-      contact: { soft: 0.72, softBlur: 0.36, fall: [0.06, 0.13], tight: 0.94, tightBlur: 0.1, pxPerTile: 32 },
+      contact: { soft: 0.72, softBlur: 0.36, fall: [0.1, -0.07], tight: 0.94, tightBlur: 0.1, pxPerTile: 32 },
       floorTiles: 8, // the floor texture covers this many tiles each way
       floorPx: 1024,
       floorBands: [0.58, 1.5], // course heights

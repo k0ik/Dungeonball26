@@ -951,7 +951,13 @@ function squareJoints(polys, ends, Y) {
       if (last && last.arc === arc && (arc || Math.abs(t0) <= 0.02)) { last.len += len; last.turn += t1; }
       else runs.push({ arc, from: o.at[i], len, turn: arc ? t0 / 2 + t1 : 0 });
     }
-    const at = (list, s) => list.push([...o.point(s), ...o.normal(s)]);
+    const at = (list, s) => {
+      // (Nearly along the grid is along it: a joint a few degrees out looks like a slip.)
+      let [nx, nz] = o.normal(s);
+      if (Math.abs(nx) < 0.17) [nx, nz] = [0, Math.sign(nz)];
+      else if (Math.abs(nz) < 0.17) [nx, nz] = [Math.sign(nx), 0];
+      list.push([...o.point(s), nx, nz]);
+    };
     for (const r of runs) {
       if (r.arc > 0) continue; // (the round end of a wall, or a pillar: whole)
       if (!r.arc) {
@@ -968,24 +974,33 @@ function squareJoints(polys, ends, Y) {
     }
   }
   const cast = (x, z, nx, nz) => {
-    for (let d = 0.1; d < 2.2; d += 0.02) if (ends(x + nx * d, z + nz * d)) return d;
+    for (let d = 0.1; d < 12; d += 0.02) if (ends(x + nx * d, z + nz * d)) return d;
     return Infinity;
   };
+  // The nearest two lines come: at a crossing or, failing that, at an end of one.
+  const off = (x, z, q) => {
+    const [dx, dz] = [q[2] - q[0], q[3] - q[1]];
+    const t = Math.max(0, Math.min(1, ((x - q[0]) * dx + (z - q[1]) * dz) / (dx * dx + dz * dz)));
+    return Math.hypot(x - q[0] - dx * t, z - q[1] - dz * t);
+  };
+  const side = (q, x, z) => Math.sign((q[2] - q[0]) * (z - q[1]) - (q[3] - q[1]) * (x - q[0]));
+  const apart = (a, b) => {
+    if (side(a, b[0], b[1]) !== side(a, b[2], b[3]) && side(b, a[0], a[1]) !== side(b, a[2], a[3])) return 0;
+    return Math.min(off(a[0], a[1], b), off(a[2], a[3], b), off(b[0], b[1], a), off(b[2], b[3], a));
+  };
   const lines = [];
-  for (const [x, z, nx, nz] of tries.flat()) {
-    const d = cast(x, z, nx, nz);
-    if (d < 0.4) continue;
-    // Square on the far side too: leaning either way must not find a shorter way across.
-    const lean = (a) => cast(x, z, nx * Math.cos(a) - nz * Math.sin(a), nx * Math.sin(a) + nz * Math.cos(a));
-    if (d < Infinity && Math.min(lean(0.26), lean(-0.26)) < d - 0.05) continue;
-    const l = d < Infinity ? d : COPE; // (a thick mass: a ring of stones round its middle)
-    const line = [x - nx * 0.04, z - nz * 0.04, x + nx * l, z + nz * l];
-    const spot = (q, f) => [q[0] + (q[2] - q[0]) * f, q[1] + (q[3] - q[1]) * f];
-    const clear = lines.every((q) => [0, 0.5, 1].every((f) => [0, 0.25, 0.5, 0.75, 1].every((e) => {
-      const [a, b] = [spot(line, f), spot(q, e)];
-      return Math.hypot(a[0] - b[0], a[1] - b[1]) > Y.square * (f === 0.5 && e === 0.5 ? 0.6 : 0.45);
-    })));
-    if (clear) lines.push(line);
+  for (const list of tries) {
+    // Through the thinnest walls first, so a thick mass is cut the short way.
+    const all = list.map((q) => [...q, cast(...q)]).sort((a, b) => Math.round((a[4] - b[4]) * 4));
+    for (const [x, z, nx, nz, d] of all) {
+      if (d < 0.4 || d === Infinity) continue;
+      // Square on the far side too: leaning either way must not find a shorter way across.
+      const lean = (a) => cast(x, z, nx * Math.cos(a) - nz * Math.sin(a), nx * Math.sin(a) + nz * Math.cos(a));
+      if (Math.min(lean(0.26), lean(-0.26)) < d - 0.05) continue;
+      const line = [x - nx * 0.04, z - nz * 0.04, x + nx * d, z + nz * d];
+      const clear = lines.every((q) => apart(line, q) > Y.square * 0.45 && Math.hypot(line[0] + line[2] - q[0] - q[2], line[1] + line[3] - q[1] - q[3]) / 2 > Y.square * 0.6);
+      if (clear) lines.push(line);
+    }
   }
   return lines;
 }
@@ -1135,24 +1150,13 @@ export function layCoping(polys, width, height, R, isWall, Y = M) {
         }
       }
     }
-    // (The middle of a thick mass is a stone of its own, if there's enough of it.)
-    const middle = new Uint8Array(lab.length);
-    for (let i = 0; i < lab.length; i++) {
-      if (middle[i] || lab[i] !== FREE || !deep(i)) continue;
-      const cells = [i];
-      middle[i] = 1;
-      for (let k = 0; k < cells.length; k++) for (const j of [cells[k] - 1, cells[k] + 1, cells[k] - mw, cells[k] + mw]) if (lab[j] === FREE && !middle[j] && deep(j)) { middle[j] = 1; cells.push(j); }
-      if (cells.length < 0.6 * K * K) for (const j of cells) middle[j] = 2;
-    }
-    const inner = (i) => middle[i] === 1;
     for (let i = 0; i < lab.length; i++) {
       if (lab[i] !== FREE) continue;
-      const own = inner(i);
       lab[i] = ++count;
       const queue = [i];
       while (queue.length) {
         const q = queue.pop();
-        for (const j of [q - 1, q + 1, q - mw, q + mw]) if (lab[j] === FREE && inner(j) === own) { lab[j] = count; queue.push(j); }
+        for (const j of [q - 1, q + 1, q - mw, q + mw]) if (lab[j] === FREE) { lab[j] = count; queue.push(j); }
       }
     }
     for (let i = 0; i < lab.length; i++) if (lab[i] === CUT) lab[i] = FREE;

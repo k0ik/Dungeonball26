@@ -18,16 +18,10 @@ import hazardousMaterials from './levels/hazardous-materials.txt?raw';
 import lavaPark from './levels/lava-park.txt?raw';
 import icky from './levels/icky.txt?raw';
 import sleepyTimes from './levels/sleepy-times.txt?raw';
-import currents from './levels/currents.txt?raw';
 import spiderDen from './levels/spider-den.txt?raw';
-import wormhole from './levels/wormhole.txt?raw';
 import theChamp from './levels/the-champ.txt?raw';
-import rooms from './levels/rooms.txt?raw';
-import wineCellar from './levels/wine-cellar.txt?raw';
 import breakthrough from './levels/breakthrough.txt?raw';
-import iceHockey from './levels/ice-hockey.txt?raw';
 import microcircuit from './levels/microcircuit.txt?raw';
-import goldRush from './levels/gold-rush.txt?raw';
 import barBrawl from './levels/bar-brawl.txt?raw';
 
 // The run, in order (design doc: "Levels"). Levels 4 and 5 arrive in M8.
@@ -40,7 +34,6 @@ const LEVELS = [
   { id: 'double-tap', name: 'Double Tap', text: doubleTap, message: 'Knock enemies into walls and hit them again on rebound.' },
   { id: 'fight', name: 'Fight!', text: fight, message: 'Knock enemies into each other!' },
   { id: 'barrel-run', name: 'Barrel Run', text: barrelRun, message: 'Break barrels open to find health potions, shields and more.' },
-  { id: 'wormhole', name: 'Wormhole', text: wormhole, message: 'Roll into a portal to come out of its twin.' },
   { id: 'baby-billiards', name: 'Baby Billiards', text: babyBilliards },
   { id: 'billiards', name: 'Billiards', text: billiards },
   { id: 'long-hall', name: 'Long Hall', text: longHall },
@@ -57,13 +50,8 @@ const LEVELS = [
   { id: 'lava-park', name: 'Lava Park', text: lavaPark },
   { id: 'icky', name: 'Icky', text: icky },
   { id: 'sleepy-times', name: 'Sleepy Times', text: sleepyTimes },
-  { id: 'wine-cellar', name: 'Wine Cellar', text: wineCellar },
-  { id: 'currents', name: 'Currents', text: currents },
-  { id: 'rooms', name: 'Rooms', text: rooms },
   { id: 'breakthrough', name: 'Breakthrough', text: breakthrough },
-  { id: 'ice-hockey', name: 'Ice Hockey', text: iceHockey },
   { id: 'microcircuit', name: 'Microcircuit', text: microcircuit },
-  { id: 'gold-rush', name: 'Gold Rush', text: goldRush },
   { id: 'bar-brawl', name: 'Bar Brawl', text: barBrawl },
 ];
 

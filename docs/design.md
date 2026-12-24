@@ -299,6 +299,29 @@ Dropped: Drop Shot and Long Drop (enemies into bottomless pits), and Double Kill
   - **Light:** plain daylight (ambient 1), no torch pool, only a breath of warmth round your ball; a gentle shadow at the cliffs' feet; the kill cam still goes dark, with the torch. The turf runs on past the level, darkening slowly into the woods.
   - Seven other directions were sketched first ([docs/concept/meadow-crazy-8.jpg](concept/meadow-crazy-8.jpg)); Autumn Wood, Harvest and Hedge Maze could be themes of their own.
 
+### Biomes as dials (idea, yours; sketched, not built)
+
+Beyond separate themes: every place is a mix of a few dials, and a run wanders between them, from woods to spider caverns to dungeon to castle to palace, not in discrete stages but in an ebb and flow of content.
+
+![One place, from Meadow to Dungeon](concept/biomes-meadow-to-dungeon.jpg)
+
+| Dial | From, to |
+| --- | --- |
+| Ground | soil, rough stone, cut flagstones, polished marble |
+| Walls | earth bank, cave rock, masonry, fine ashlar |
+| Growth | bare, moss, overgrown |
+| Decay | pristine, cracked, collapsed |
+| Infestation | none, webs, spider cavern |
+| Light | daylight, moonlight, torch, chandelier |
+
+- **A biome is a familiar spot on the dials, a run a path between them.** Each dial moves at its own pace: webs creep in two levels before the spider cavern, moss lingers into the castle, one cut flagstone in the woods hints at what's below. The same dials could nudge which enemies and objects appear, so the look foreshadows the play.
+- **Swap whole things, don't cross-fade.** This flagstone, that coping stone, this patch of turf is there or it isn't, in clumps. The sketch bears it out: the in-between places read as ruins with a history, not as mud.
+- **Keep landmarks.** If everything flows, nothing feels like an arrival: the palace still needs a threshold.
+- **Keep it readable.** Every mix must keep balls and enemies clear of the ground (limits on the dials, checked with the contact sheet).
+- **It can flow within a level too** (the sketch's last picture: meadow at the bottom, dungeon at the top).
+- **What the sketch showed is needed:** floors painted per level, as wall tops already are (it did this with the map used for moss on the floor); wall faces painted per level too (they're one repeating strip, so in the flowing picture they can't change along the room, and earth and masonry meet in upright bands); softer edges where turf gives way to bare ground (they look cut out with scissors); light that varies across a level (one setting for all of it now). "Live" means repainted as a level loads, or as a slider moves in the editor, not during a shot.
+- **Sketch code:** [docs/concept/biomes-sketch.js](concept/biomes-sketch.js), not part of the game. A next step could be sliders in the level editor.
+
 Ideas for more: a theme's own exit (a burrow in a bank of earth, as in your mockup), its own doors, and more themes (ice caves, a castle, a sewer).
 
 ## Inspecting things
@@ -579,6 +602,7 @@ Changes agreed during development that aren't built yet. (Trait cards are schedu
 
 One line per open item, grouped; the full entries are below (or in the named section). `?` = an idea not yet agreed. (Refreshed: items since built are gone from here, among them holding the camera on a dying enemy, the Bonuses Earned layout fixes, keys in card frames, click to inspect, and boost tiles, built as the arrow tiles.)
 
+- **? Biomes as dials** (see Themes): places mixed from ground, walls, growth, decay, infestation and light, flowing into one another along a run; sketched from Meadow to Dungeon
 - **Polish and feedback:** dust behind fast balls · effects still to come (chest-lid debris, ice and goop shimmer) · sounds still missing: Golem, Jekyll, Ghost and Tarantula (all), the Ice ball's wound and death, the Training Dummy's burst (it borrows the barrel break) · custom artifact icons (Artifacts table)
 - **HUD and menus:** a gameplay tip on each scoreboard · lives counter · pause button and panel · accessibility pass · `?` map button
 - **Rules and scoring:** red barrel blast push (only Bombs push so far)

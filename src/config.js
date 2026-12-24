@@ -1489,7 +1489,7 @@ export const CONFIG = {
     // these sRGB colours (the theme tints them near white). Sizes in tiles.
     moonlit: {
       floor: 0x465468, // slate paving
-      mortar: 0x232a35, // the dark joints
+      mortar: 0x2b3340, // the dark joints
       wallTop: 0x9da4af, // the coping on the walls
       capJoint: 0x363c46, // the joints between coping stones
       wallFront: 0x656e7b, // wall faces (the theme shades side and back faces darker)
@@ -1501,7 +1501,9 @@ export const CONFIG = {
       mossLight: 0x6b7653,
       tone: 0.11, // each stone's brightness varies this much either side
       facet: 0.13, // how far a stone's cleaved planes differ from its own tone
-      floorFacet: 0.0975, // ...on the floor: quieter, it's what you play on
+      floorTone: 0.08, // the floor's stones differ less from each other (than `tone`)...
+      floorRelief: 0.75, // ...and have finer lit and shaded edges
+      floorFacet: 0.08, // ...on the floor: quieter, it's what you play on
       capBright: 0.55, // wall caps: their brighter planes at this share of that (full strength looked crystalline)
       rough: 0.026, // how far a stone's edges wander in and out
       brokenCorners: 0.36, // share of corners with a real piece knocked off

@@ -603,7 +603,7 @@ function paving(seed, px, tiles, base, bed, laid, { moss = 0, relief = 1, cracks
 
 /** The floor: slate flagstones. */
 export const floorCanvas = () =>
-  paving(131, M.floorPx, M.floorTiles, M.floor, M.mortar, { cells: M.floorCells, sizes: M.floorSizes, joint: M.floorJoint, wander: 0.075 }, { moss: M.floorMoss, cracks: 0.07, facet: M.floorFacet });
+  paving(131, M.floorPx, M.floorTiles, M.floor, M.mortar, { cells: M.floorCells, sizes: M.floorSizes, joint: M.floorJoint, wander: 0.075 }, { moss: M.floorMoss, cracks: 0.07, facet: M.floorFacet, tone: M.floorTone, relief: M.floorRelief });
 
 /** An irregular flat-sided shape about (cx, cy). */
 function shard(R, cx, cy, rx, ry, turn, n = 4 + Math.floor(R() * 4)) {

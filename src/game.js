@@ -2143,7 +2143,7 @@ export function createGame(container, levels, startIndex = 0) {
         continue;
       }
       if (bump && ev.speed >= A.minWallSoundSpeed) {
-        sfx.play(ev.type === 'wall' ? 'wall' : ev.obj?.kind === 'barrel' ? 'barrelHit' : 'bump', 0.25 + 0.75 * loud, { pitch: 0.9 + Math.random() * 0.2, minInterval: A.minWallSoundInterval });
+        sfx.play(ev.type === 'wall' ? (themeOf(level.theme).ground === 'dirt' ? 'dirtWall' : 'wall') : ev.obj?.kind === 'barrel' ? 'barrelHit' : 'bump', 0.25 + 0.75 * loud, { pitch: 0.9 + Math.random() * 0.2, minInterval: A.minWallSoundInterval });
       } else if (ev.type === 'ball' && !damaging.has(ev)) {
         sfx.play('ball', 0.3 + 0.7 * loud);
       }
@@ -2413,6 +2413,7 @@ export function createGame(container, levels, startIndex = 0) {
           hero.hp = Math.min(hero.maxHp, hero.hp + CONFIG.cards.vampirismHeal);
           floatAt(hero, `+${CONFIG.cards.vampirismHeal} HP`, 'heal', 0.4);
           artifactActs('vampirism');
+          sfx.play('leech', 0.9);
         }
         if (o.shotKills >= 2 && state.phase === 'shot') {
           sfx.play('comboKill', 0.9);
@@ -2830,7 +2831,7 @@ export function createGame(container, levels, startIndex = 0) {
         // its own voice); an Ice ball always rolls on it (it's made of ice,
         // and the puddle under it can lag a moment behind).
         const onIce = b.type === 'ice' || ice.get(`${Math.floor(b.x)},${Math.floor(b.z)}`)?.kind === 'ice';
-        if (gain > 0) rollTargets.push(onIce ? { key: iceKey(b), name: 'rollIce', gain } : { key: b, name: b.type === 'brute' ? 'rollBrute' : 'roll', gain });
+        if (gain > 0) rollTargets.push(onIce ? { key: iceKey(b), name: 'rollIce', gain } : { key: b, name: (themeOf(level.theme).ground === 'dirt' ? ['rollDirt', 'rollDirtBrute'] : ['roll', 'rollBrute'])[b.type === 'brute' ? 1 : 0], gain });
       }
     }
     sfx.roll(rollTargets, dt);

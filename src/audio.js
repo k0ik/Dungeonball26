@@ -74,6 +74,12 @@ import rolling2 from './sounds/rolling2.wav?inline';
 import rollingIce from './sounds/rolling-ice.wav?inline';
 import potion1 from './sounds/potion1.wav?inline';
 import rollingBrute from './sounds/rolling-brute.wav?inline';
+import rollingDirt from './sounds/rolling-dirt.wav?inline';
+import rollingDirtBrute from './sounds/rolling-dirt-brute.wav?inline';
+import dirtWall1 from './sounds/dirt-wall1.wav?inline';
+import dirtWall2 from './sounds/dirt-wall2.wav?inline';
+import dirtWall3 from './sounds/dirt-wall3.wav?inline';
+import leech from './sounds/leech.wav?inline';
 
 const PUNCHES = [punch1, punch2, punch3, punch4];
 const CLACKS = [clack1, clack2, clack3, clack4, clack5];
@@ -82,6 +88,8 @@ const SAMPLES = {
   ball: CLACKS, // two balls meeting
   hit: PUNCHES, // your ball hitting an enemy (a goblin's cry stacks on it; it was the clacks)
   wall: CLACKS, // any ball hitting a wall (trying the clacks; wall1 to 3 were first)
+  dirtWall: [dirtWall1, dirtWall2, dirtWall3], // the same in a place of earth (a theme's ground: the Meadow, the Caverns)
+  leech: [leech], // Leech in a Jar heals you
   hurt: PUNCHES, // an enemy hitting you, with a clack (game.js); it was a synthesized thud first
   goop: [goop1, goop2, goop3], // a Sticky Icky heaving along
   potion: [potion1], // picking up (and so drinking) a potion, or buying health
@@ -119,6 +127,16 @@ const LOOPS = {
   roll: rolling2,
   rollBrute: rollingBrute, // Brutes
   rollIce: rollingIce, // anyone rolling over an ice puddle
+  rollDirt: rollingDirt, // on earth (the Meadow, the Caverns): everyone...
+  rollDirtBrute: rollingDirtBrute, // ...but Brutes
+};
+// Loops whose end doesn't meet their start: this many seconds of the end are
+// faded over the start, or they'd click each time round.
+const LOOP_BLEND = { rollDirt: 0.08, rollDirtBrute: 0.08 };
+// One-shots recorded quieter than the sounds round them (a gain).
+const SAMPLE_GAIN = {
+  dirtWall: 2.2, // their peaks are 8 to 12 dB under the clacks'
+  leech: 2,
 };
 // A loop recorded quieter than the others is boosted to match (a gain).
 const LOOP_GAIN = {
@@ -302,6 +320,24 @@ const SYNTHS = {
 
 // Walls fall back on the knock until the recorded walls have loaded.
 SYNTHS.wall = SYNTHS.bump;
+SYNTHS.dirtWall = SYNTHS.bump;
+
+/** A loop with the last `seconds` of it faded over its start, so it comes round without a jump. */
+function blended(ctx, buffer, seconds) {
+  const n = Math.floor(seconds * buffer.sampleRate);
+  const len = buffer.length - n;
+  const out = ctx.createBuffer(buffer.numberOfChannels, len, buffer.sampleRate);
+  for (let c = 0; c < buffer.numberOfChannels; c++) {
+    const from = buffer.getChannelData(c);
+    const to = out.getChannelData(c);
+    to.set(from.subarray(0, len));
+    for (let i = 0; i < n; i++) {
+      const k = (i / n) * (Math.PI / 2);
+      to[i] = from[i] * Math.sin(k) + from[len + i] * Math.cos(k);
+    }
+  }
+  return out;
+}
 
 export function createAudio(camera) {
   const listener = new THREE.AudioListener();
@@ -336,7 +372,7 @@ export function createAudio(camera) {
   }
   const loaded = []; // recorded sounds that have loaded
   const loops = {};
-  for (const [name, url] of Object.entries(LOOPS)) load(url).then((b) => (loops[name] = b), (e) => console.warn('sound', name, e));
+  for (const [name, url] of Object.entries(LOOPS)) load(url).then((b) => (loops[name] = LOOP_BLEND[name] ? blended(listener.context, b, LOOP_BLEND[name]) : b), (e) => console.warn('sound', name, e));
 
   // Rolling: key (a ball) -> { voice, level, target }.
   const rolls = new Map();
@@ -358,13 +394,13 @@ export function createAudio(camera) {
       pool.next = (pool.next + 1) % pool.voices.length;
       if (voice.isPlaying) voice.stop();
       if (pool.buffers.length > 1) voice.setBuffer(pool.buffers[Math.floor(Math.random() * pool.buffers.length)]);
-      voice.setVolume(Math.max(0, Math.min(1, volume)));
+      voice.setVolume(Math.max(0, Math.min(1, volume)) * (SAMPLE_GAIN[name] ?? 1));
       voice.setPlaybackRate(pitch);
       voice.play();
     },
     /** For tests: which recorded sounds have loaded, and the rolling loops playing (key -> level). */
     get debug() {
-      return { loaded, loops: Object.keys(loops), rolling: [...rolls.values()].map((r) => r.level), voices: [...rolls.values()].map((r) => ({ name: r.name, level: +r.level.toFixed(2), gain: +r.voice.gain.gain.value.toFixed(2), playing: r.voice.isPlaying })) };
+      return { loaded, loops: Object.keys(loops), rolling: [...rolls.values()].map((r) => r.level), seams: Object.fromEntries(Object.entries(loops).map(([k, b]) => [k, Math.abs(b.getChannelData(0)[0] - b.getChannelData(0)[b.length - 1])])), voices: [...rolls.values()].map((r) => ({ name: r.name, level: +r.level.toFixed(2), gain: +r.voice.gain.gain.value.toFixed(2), playing: r.voice.isPlaying })) };
     },
     /**
      * Rolling sounds, once a frame: `targets` lists the balls that should
@@ -378,6 +414,12 @@ export function createAudio(camera) {
       if (running) {
         for (const { key, name, gain } of targets) {
           let r = rolls.get(key);
+          if (r && r.name !== name) {
+            // (Onto other ground: a new level.)
+            if (r.voice.isPlaying) r.voice.stop();
+            rolls.delete(key);
+            r = null;
+          }
           if (!r) {
             if (gain < 0.01 || !loops[name]) continue;
             const voice = new THREE.Audio(listener);

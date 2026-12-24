@@ -650,7 +650,8 @@ export function faceCanvas() {
     // The foot of the wall sits in shadow.
     const foot = sg.createLinearGradient(0, H - 0.34 * u, 0, H);
     foot.addColorStop(0, 'rgba(12,16,26,0)');
-    foot.addColorStop(1, 'rgba(12,16,26,0.5)');
+    foot.addColorStop(0.7, 'rgba(10,13,21,0.42)');
+    foot.addColorStop(1, 'rgba(8,10,16,0.88)');
     sg.fillStyle = foot;
     sg.fillRect(0, 0, W, H);
     // Moss along the foot, in flat runs, climbing raggedly.

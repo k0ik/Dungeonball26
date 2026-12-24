@@ -44,6 +44,7 @@ export const THEMES = {
       sides: faceTexture,
       halfOffset: 1 / (1 + CONFIG.render.halfWallShare), // half-walls have a strip of their own
       wrapSides: true,
+      contact: M.contact,
     },
     levelMaps, // each level's coping, laid to its wall outlines
     colors: {

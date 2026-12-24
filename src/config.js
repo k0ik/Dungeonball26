@@ -1488,6 +1488,10 @@ export const CONFIG = {
       capBright: 0.55, // wall caps: their brighter planes at this share of that (full strength looked crystalline)
       rough: 0.026, // how far a stone's edges wander in and out
       brokenCorners: 0.36, // share of corners with a real piece knocked off
+      // The shadow where the floor meets a wall, exaggerated: a wide soft one
+      // and a tight, nearly black one hugging the wall's foot. Depths 0 to 1,
+      // blurs in tiles; `fall` slides the soft one away from the light.
+      contact: { soft: 0.72, softBlur: 0.36, fall: [0.06, 0.13], tight: 0.94, tightBlur: 0.1, pxPerTile: 32 },
       floorTiles: 8, // the floor texture covers this many tiles each way
       floorPx: 1024,
       floorBands: [0.58, 1.5], // course heights

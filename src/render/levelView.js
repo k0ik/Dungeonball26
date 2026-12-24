@@ -602,10 +602,10 @@ export function buildLevelView(level) {
 
   if (level.geometry) {
     const polys = addOutlineWalls(group, level, h);
-    setCornerShade(cornerShade(level, polys));
+    setCornerShade(cornerShade(level, lines ? (lines.solids ?? lines.walls) : polys, theme.surfaces.contact));
     return group;
   }
-  setCornerShade(cornerShade(level));
+  setCornerShade(cornerShade(level, lines ? (lines.solids ?? lines.walls) : null, theme.surfaces.contact));
 
   // Walls: top face per wall tile, side faces only where the neighbour is open,
   // so the merged outline traces the wall mass instead of every tile.

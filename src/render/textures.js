@@ -306,8 +306,8 @@ export function chestTexture() {
  * levels draw wall tiles. Returns { texture, rect } where rect maps world
  * (x, z) to the map's UVs: uv = (xz - rect.xy) * rect.zw.
  */
-export function cornerShade(level, polys = null) {
-  const ppt = T.shadePxPerTile;
+export function cornerShade(level, polys = null, contact = null) {
+  const ppt = contact ? contact.pxPerTile : T.shadePxPerTile;
   const pad = 2; // tiles of margin, so the blur doesn't wrap at the edges
   const w = (level.width + pad * 2) * ppt;
   const h = (level.height + pad * 2) * ppt;
@@ -334,6 +334,26 @@ export function cornerShade(level, polys = null) {
   const [c2, g2] = canvas(w, h);
   g2.filter = `blur(${T.shadeBlurTiles * ppt}px)`;
   g2.drawImage(c, 0, 0);
+  if (contact) {
+    // Two shadows in one map: red, the wide soft one, falling a little away
+    // from the light; green, a tight one hugging the walls' feet.
+    const layer = (blur, dx, dy, color) => {
+      const [t, tg] = canvas(w, h);
+      tg.fillStyle = '#000';
+      tg.fillRect(0, 0, w, h);
+      tg.filter = `blur(${blur * ppt}px)`;
+      tg.drawImage(c, dx * ppt, dy * ppt);
+      tg.filter = 'none';
+      tg.globalCompositeOperation = 'multiply';
+      tg.fillStyle = color;
+      tg.fillRect(0, 0, w, h);
+      return t;
+    };
+    g2.filter = 'none';
+    g2.drawImage(layer(contact.softBlur, contact.fall[0], contact.fall[1], '#f00'), 0, 0);
+    g2.globalCompositeOperation = 'lighter';
+    g2.drawImage(layer(contact.tightBlur, 0, 0, '#0f0'), 0, 0);
+  }
   const texture = toTexture(c2, { repeat: false });
   texture.flipY = false; // canvas rows run with z
   return { texture, rect: new THREE.Vector4(-pad, -pad, 1 / (level.width + pad * 2), 1 / (level.height + pad * 2)) };
@@ -357,6 +377,7 @@ const surfaceUniforms = {
   uShadeTex: { value: null },
   uShadeRect: { value: new THREE.Vector4(0, 0, 1, 1) },
   uShadeDepth: { value: 0 },
+  uContact: { value: new THREE.Vector2(0, 0) }, // a theme's contact shadow: how dark the soft and the tight parts get (0, 0: the plain corner shade)
 };
 let blankShade = null;
 
@@ -419,6 +440,7 @@ varying vec2 vSide;
 uniform sampler2D uShadeTex;
 uniform vec4 uShadeRect;
 uniform float uShadeDepth;
+uniform vec2 uContact;
 vec3 surfaceTone() {
   vec3 p = vSurfWorld;
 ${
@@ -436,10 +458,17 @@ ${
   u = mix(u, vSide.x, vSide.y * uSideWrap);
   return texture2D(uCourseTex, vec2(u * uSideScale, p.y / ${CONFIG.render.wallHeight.toFixed(3)} * uSideRise${half ? ' + uHalfOffset' : ''})).rgb * 1.25;`
     : `  vec3 stone = texture2D(uStoneTex, p.xz * uFloorScale).rgb * 1.25;
-  float shade = texture2D(uShadeTex, (p.xz - uShadeRect.xy) * uShadeRect.zw).r;
+  vec3 shades = texture2D(uShadeTex, (p.xz - uShadeRect.xy) * uShadeRect.zw).rgb;
+  float shade = shades.r;
   if (uMapRect.z > 0.0) {
     vec4 moss = texture2D(uMossMap, (p.xz - uMapRect.xy) * uMapRect.zw);
     stone = mix(stone, moss.rgb * 1.25, moss.a);
+  }
+  if (uContact.y > 0.0) {
+    // Exaggerated ambient occlusion (both maps read a half right at a wall's foot).
+    float soft = clamp((1.0 - shade) * 1.7, 0.0, 1.0);
+    float tight = smoothstep(0.03, 0.36, 1.0 - shades.g);
+    return stone * (1.0 - uContact.x * soft) * (1.0 - uContact.y * tight);
   }
   return stone * mix(1.0 - uShadeDepth, 1.0, shade);`
 }
@@ -456,8 +485,9 @@ ${
  * tops) and `sides` (wall sides) are texture makers; `halfOffset` is where
  * half-walls' sides start up the side texture.
  */
-export function setSurfaceTheme({ floor, cap, sides, halfOffset = 0, wrapSides = false }) {
+export function setSurfaceTheme({ floor, cap, sides, halfOffset = 0, wrapSides = false, contact = null }) {
   const U = surfaceUniforms;
+  U.uContact.value.set(contact?.soft ?? 0, contact?.tight ?? 0);
   U.uStoneTex.value = floor();
   U.uCapTex.value = cap();
   U.uCourseTex.value = sides();

@@ -1511,8 +1511,8 @@ export const CONFIG = {
       contact: { soft: 0.62, softBlur: 0.36, fall: [0, 0], tight: 0.72, tightBlur: 0.11, pxPerTile: 32 },
       floorTiles: 8, // the floor texture covers this many tiles each way
       floorPx: 1024,
-      floorBands: [0.58, 1.5], // course heights
-      floorStones: [1.0, 2.5], // stone lengths
+      floorCells: 13, // the flagstones are laid on a grid this many cells across the texture (a cell is about 0.6 tiles)...
+      floorSizes: [[2, 2, 5], [3, 2, 5], [3, 3, 2], [2, 1, 1.5]], // ...in these sizes (cells, either way round) and shares
       floorJoint: [0.012, 0.06], // joint widths, each corner of each stone its own
       floorMoss: 13, // joints moss spreads from, in the whole texture
       splitFrom: 0.46, // courses taller than this share of (shortest + tallest) are partly broken into smaller stones

@@ -364,6 +364,92 @@ function layCourses(R, W, H, { bands, wide, joint, wander, wrapY = true, split =
   return stones;
 }
 
+/**
+ * Lay flagstones over a square of `tiles` that wraps: rectangles of mixed
+ * sizes and proportions, as many upright as lying, interlocked so no joint
+ * runs far in either direction (rows of them read as a wall's bricks). They
+ * lie on a grid whose points are all knocked a little out of place; stones
+ * share those points, so neighbours still fit. Returns each stone's outline
+ * (tiles, clockwise), drawn back from its neighbours by an uneven joint.
+ */
+function layFlags(R, tiles, { cells, sizes, wander, joint }) {
+  const n = cells;
+  const at = (c, r) => mod(r, n) * n + mod(c, n);
+  // The best of several goes: the one whose longest straight joints are shortest.
+  let best = null;
+  for (let go = 0; go < 24; go++) {
+    const own = new Int32Array(n * n).fill(-1);
+    const flags = [];
+    const fits = (c, r, w, h) => {
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (own[at(c + x, r + y)] >= 0) return false;
+      return true;
+    };
+    const put = (c, r, w, h) => {
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) own[at(c + x, r + y)] = flags.length;
+      flags.push([c, r, w, h]);
+    };
+    const total = sizes.reduce((a, s) => a + s[2], 0);
+    const pick = () => {
+      let t = R() * total;
+      for (const [w, h, p] of sizes) if ((t -= p) <= 0) return R() < 0.5 ? [w, h] : [h, w];
+      return [1, 1];
+    };
+    for (let i = 0; i < n * n * 3; i++) {
+      const [w, h] = pick();
+      const c = Math.floor(R() * n);
+      const r = Math.floor(R() * n);
+      if (fits(c, r, w, h)) put(c, r, w, h);
+    }
+    // What's left is filled with whatever fits, biggest first.
+    for (let i = 0; i < n * n; i++) {
+      const c = i % n;
+      const r = Math.floor(i / n);
+      if (own[i] >= 0) continue;
+      const flip = R() < 0.5;
+      for (const [w, h] of [[2, 2], flip ? [2, 1] : [1, 2], flip ? [1, 2] : [2, 1], [1, 1]]) if (fits(c, r, w, h)) { put(c, r, w, h); break; }
+    }
+    // Lengths of unbroken joint, squared: long runs cost most. Tiny stones cost too.
+    let cost = flags.filter(([, , w, h]) => w * h === 1).length * 6;
+    for (const [dx, dy] of [[1, 0], [0, 1]]) {
+      for (let i = 0; i < n; i++) {
+        let run = 0;
+        for (let j = 0; j < n * 2; j++) {
+          const [c, r] = dx ? [j, i] : [i, j];
+          if (own[at(c, r)] !== own[at(c - dy, r - dx)]) run++;
+          else { cost += run ** 2; run = 0; }
+        }
+        cost += run ** 2;
+      }
+    }
+    if (!best || cost < best.cost) best = { cost, flags };
+  }
+  const u = tiles / n;
+  const knock = Array.from({ length: n * n }, () => [(R() - 0.5) * 2 * wander, (R() - 0.5) * 2 * wander]);
+  const point = (c, r) => {
+    const k = knock[at(c, r)];
+    return [c * u + k[0], r * u + k[1]];
+  };
+  return best.flags.map(([c, r, w, h]) => {
+    const ring = [];
+    for (let x = 0; x < w; x++) ring.push(point(c + x, r));
+    for (let y = 0; y < h; y++) ring.push(point(c + w, r + y));
+    for (let x = w; x > 0; x--) ring.push(point(c + x, r + h));
+    for (let y = h; y > 0; y--) ring.push(point(c, r + y));
+    // Each point drawn in, square to both its edges.
+    return ring.map((p, i) => {
+      const a = ring[(i + ring.length - 1) % ring.length];
+      const b = ring[(i + 1) % ring.length];
+      const d1 = [-(p[1] - a[1]), p[0] - a[0]];
+      const d2 = [-(b[1] - p[1]), b[0] - p[0]];
+      const l1 = Math.hypot(...d1) || 1;
+      const l2 = Math.hypot(...d2) || 1;
+      const m = [d1[0] / l1 + d2[0] / l2, d1[1] / l1 + d2[1] / l2];
+      const k = (span(R, joint[0], joint[1]) / 2) * (2 / Math.max(0.5, m[0] ** 2 + m[1] ** 2));
+      return [p[0] + m[0] * k, p[1] + m[1] * k];
+    });
+  });
+}
+
 // --- Moss -----------------------------------------------------------------
 
 /**
@@ -497,7 +583,7 @@ function paving(seed, px, tiles, base, bed, laid, { moss = 0, relief = 1, cracks
   const R = rng(seed);
   g.fillStyle = css(rgb(bed));
   g.fillRect(0, 0, px, px);
-  const stones = layCourses(R, tiles, tiles, laid).map((corners) => {
+  const stones = (laid.cells ? layFlags(R, tiles, laid) : layCourses(R, tiles, tiles, laid)).map((corners) => {
     const pts = hewn(corners.map(([x, y]) => [x * u, y * u]), R, u);
     return { pts, col: toned(rgb(base), R, tone), seed: Math.floor(R() * 1e6) + 1 };
   });
@@ -515,9 +601,9 @@ function paving(seed, px, tiles, base, bed, laid, { moss = 0, relief = 1, cracks
   return c;
 }
 
-/** The floor: slate paving. */
+/** The floor: slate flagstones. */
 export const floorCanvas = () =>
-  paving(131, M.floorPx, M.floorTiles, M.floor, M.mortar, { bands: M.floorBands, wide: M.floorStones, joint: M.floorJoint, wander: 0.06, split: 0.4 }, { moss: M.floorMoss, cracks: 0.07, facet: M.floorFacet });
+  paving(131, M.floorPx, M.floorTiles, M.floor, M.mortar, { cells: M.floorCells, sizes: M.floorSizes, joint: M.floorJoint, wander: 0.075 }, { moss: M.floorMoss, cracks: 0.07, facet: M.floorFacet });
 
 /** An irregular flat-sided shape about (cx, cy). */
 function shard(R, cx, cy, rx, ry, turn, n = 4 + Math.floor(R() * 4)) {

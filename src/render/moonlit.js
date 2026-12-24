@@ -7,13 +7,14 @@
 //     half-walls so their courses are whole too;
 //   - wall caps: laid per level (capMap), coping stones following the real
 //     wall outlines, so a pillar is one stone and a wall is a row of them;
-//   - the ground behind the coping and past the level: dark rubble, tiling;
+//   - the ground past the level's edge: dark rubble, tiling;
 //   - moss: ragged growth along the joints, wall feet and cap edges.
 // The textures carry their colour (textures.moonlit, sRGB). All drawn from
 // fixed seeds, in world space. Canvas rows run with z: the canvas's top is
 // north, up the screen.
 
 import { CONFIG } from '../config.js';
+import { tileAt } from '../level.js';
 import { rng, canvas, toTexture } from './textures.js';
 
 const M = CONFIG.textures.moonlit;
@@ -518,7 +519,7 @@ function paving(seed, px, tiles, base, bed, laid, { moss = 0, relief = 1, cracks
 export const floorCanvas = () =>
   paving(131, M.floorPx, M.floorTiles, M.floor, M.mortar, { bands: M.floorBands, wide: M.floorStones, joint: M.floorJoint, wander: 0.06, split: 0.4 }, { moss: M.floorMoss, cracks: 0.07, facet: M.floorFacet });
 
-/** The rubble behind the coping and past the level, painted dark. */
+/** The rubble past the level's edge, painted dark. */
 export const rubbleCanvas = () =>
   paving(257, M.rubblePx, M.rubbleTiles, M.rubble, M.rubbleJoint, { bands: [0.45, 1.15], wide: [0.6, 1.5], joint: [0.02, 0.07], wander: 0.07 }, { relief: 0.8, moss: 1 });
 
@@ -735,28 +736,32 @@ function inside(pts, x, y) {
   return on;
 }
 
-/** The coping stones for a set of outlines, first the ones that matter most. */
-function layCoping(polys, width, height, R) {
-  // A coarse map of open floor and of what's already covered by stone.
-  const K = 12;
-  const pad = 2;
-  const mw = (width + pad * 2) * K;
-  const mh = (height + pad * 2) * K;
+const K = 16; // cells per tile on the map the coping is fitted on
+const MARGIN = 1; // tiles of it round the level
+
+/**
+ * The coping for a set of outlines. Stones are laid along the edges, then
+ * fitted: together they cover every wall top in the level, meeting along
+ * shared joints, so nothing shows between them. Returns
+ * each stone's outline: [x, z, on] points, `on` where it's the wall's edge.
+ */
+function layCoping(polys, width, height, R, isWall) {
+  const mw = (width + MARGIN * 2) * K;
+  const mh = (height + MARGIN * 2) * K;
   const [, mg] = canvas(mw, mh);
   mg.fillStyle = '#fff';
   mg.beginPath();
   for (const p of polys) {
-    p.forEach((q, i) => (i ? mg.lineTo((q.x + pad) * K, (q.z + pad) * K) : mg.moveTo((q.x + pad) * K, (q.z + pad) * K)));
+    p.forEach((q, i) => (i ? mg.lineTo((q.x + MARGIN) * K, (q.z + MARGIN) * K) : mg.moveTo((q.x + MARGIN) * K, (q.z + MARGIN) * K)));
     mg.closePath();
   }
   mg.fill('evenodd');
   const px = mg.getImageData(0, 0, mw, mh).data;
   const open = (x, z) => {
-    const c = Math.floor((x + pad) * K);
-    const r = Math.floor((z + pad) * K);
+    const c = Math.floor((x + MARGIN) * K);
+    const r = Math.floor((z + MARGIN) * K);
     return c >= 0 && r >= 0 && c < mw && r < mh && px[(r * mw + c) * 4 + 3] > 127;
   };
-  const taken = new Uint8Array(mw * mh);
   /** How thick the wall is at s, if it's thin; else Infinity. */
   const thick = (o, s) => {
     const [x, z] = o.point(s);
@@ -765,6 +770,20 @@ function layCoping(polys, width, height, R) {
     return Infinity;
   };
   const stones = [];
+  // Where thin walls meet or turn, one stone takes the whole junction, a
+  // little way into each arm, so the arms' slabs butt up to it squarely.
+  for (let r = 0; r < height; r++) {
+    for (let c = 0; c < width; c++) {
+      if (!isWall(c, r)) continue;
+      const n = isWall(c, r - 1), e = isWall(c + 1, r), w = isWall(c - 1, r), d = isWall(c, r + 1);
+      if (!((n || d) && (e || w))) continue;
+      const block = (dc, dr) => isWall(c + dc, r) && isWall(c, r + dr) && isWall(c + dc, r + dr);
+      if (block(1, 1) || block(1, -1) || block(-1, 1) || block(-1, -1)) continue; // (part of a thicker mass)
+      const a = () => span(R, 0.28, 0.5);
+      const x0 = c - (w ? a() : 0.02), x1 = c + 1 + (e ? a() : 0.02), z0 = r - (n ? a() : 0.02), z1 = r + 1 + (d ? a() : 0.02);
+      stones.push({ edge: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], back: [], rank: -1 });
+    }
+  }
   for (const p of polys) {
     const o = outlineOf(p);
     const joints = copeJoints(o, R);
@@ -808,110 +827,357 @@ function layCoping(polys, width, height, R) {
       stones.push({ edge, back, rank });
     });
   }
-  // The ones laid first win: whole pillars, wall ends and quoins and slabs
-  // right across thin walls, then the rest where there's still room.
+  // The ones laid first win: junctions, whole pillars, wall ends and quoins
+  // and slabs right across thin walls, then the rest where there's room.
   stones.sort((a, b) => a.rank - b.rank);
-  return stones.filter((s) => {
-    const pts = [...s.edge, ...s.back];
+  const FREE = 0;
+  const OPEN = -1;
+  const OUT = -2; // outside the level: rubble
+  const lab = new Int32Array(mw * mh);
+  for (let i = 0; i < lab.length; i++) {
+    const c = i % mw;
+    if (px[i * 4 + 3] > 127) lab[i] = OPEN;
+    else if (c < MARGIN * K || c >= mw - MARGIN * K || i < MARGIN * K * mw || i >= lab.length - MARGIN * K * mw) lab[i] = OUT;
+  }
+  let count = 0;
+  const claim = (pts, need) => {
     const b = boxOf(pts);
     const cells = [];
-    let hit = 0;
-    for (let r = Math.floor((b.y + pad) * K); r <= (b.y + b.h + pad) * K; r++) {
-      for (let c = Math.floor((b.x + pad) * K); c <= (b.x + b.w + pad) * K; c++) {
-        if (r < 0 || c < 0 || r >= mh || c >= mw) continue;
-        if (!inside(pts, (c + 0.5) / K - pad, (r + 0.5) / K - pad)) continue;
-        cells.push(r * mw + c);
-        hit += taken[r * mw + c];
+    let all = 0;
+    for (let r = Math.max(0, Math.floor((b.y + MARGIN) * K)); r <= Math.min(mh - 1, (b.y + b.h + MARGIN) * K); r++) {
+      for (let c = Math.max(0, Math.floor((b.x + MARGIN) * K)); c <= Math.min(mw - 1, (b.x + b.w + MARGIN) * K); c++) {
+        const i = r * mw + c;
+        if (lab[i] < 0 || !inside(pts, (c + 0.5) / K - MARGIN, (r + 0.5) / K - MARGIN)) continue;
+        all++;
+        if (lab[i] === FREE) cells.push(i);
       }
     }
-    if (!cells.length || hit / cells.length > 0.6) return false;
-    for (const k of cells) taken[k] = 1;
-    return true;
-  });
+    if (!cells.length || cells.length < all * need) return;
+    count++;
+    for (const i of cells) lab[i] = count;
+  };
+  for (const s of stones) claim([...s.edge, ...s.back], 0.45);
+
+  // Steps (in cells) from the nearest cell that isn't `of`, up to `most`.
+  const depth = (of, most) => {
+    const d = new Uint8Array(lab.length);
+    let ring = [];
+    for (let i = 0; i < lab.length; i++) {
+      if (lab[i] !== of) continue;
+      const c = i % mw;
+      d[i] = most;
+      if ((c > 0 && lab[i - 1] !== of) || (c < mw - 1 && lab[i + 1] !== of) || (i >= mw && lab[i - mw] !== of) || (i < lab.length - mw && lab[i + mw] !== of)) {
+        d[i] = 1;
+        ring.push(i);
+      }
+    }
+    for (let k = 2; k < most; k++) {
+      const next = [];
+      for (const i of ring) {
+        const c = i % mw;
+        for (const j of [c > 0 ? i - 1 : -1, c < mw - 1 ? i + 1 : -1, i - mw, i + mw]) if (j >= 0 && j < lab.length && lab[j] === of && d[j] > k) { d[j] = k; next.push(j); }
+      }
+      ring = next;
+    }
+    return d;
+  };
+  const spread = (from, ok, set) => {
+    // Flood outward ring by ring, so neighbours meet halfway.
+    let ring = from;
+    while (ring.length) {
+      const next = [];
+      for (const i of ring) {
+        const c = i % mw;
+        for (const j of [c > 0 ? i - 1 : -1, c < mw - 1 ? i + 1 : -1, i - mw, i + mw]) if (j >= 0 && j < lab.length && ok(j)) { set(j, i); next.push(j); }
+      }
+      ring = next;
+    }
+  };
+  // The middles of thick walls inside the level: slabs of the same stone.
+  const mid = depth(FREE, 5);
+  for (let r = 0, y = -MARGIN; y < height + MARGIN; r++) {
+    const h = span(R, 0.8, 1.15);
+    for (let x = -MARGIN - R() * 1.5; x < width + MARGIN; ) {
+      const w = span(R, 1.0, 1.9);
+      const cells = [];
+      for (let q = Math.max(0, Math.ceil((y + MARGIN) * K)); q < Math.min(mh, (y + h + MARGIN) * K); q++) {
+        for (let c = Math.max(0, Math.ceil((x + MARGIN) * K)); c < Math.min(mw, (x + w + MARGIN) * K); c++) if (lab[q * mw + c] === FREE && mid[q * mw + c] > 3) cells.push(q * mw + c);
+      }
+      if (cells.length > 0.3 * K * K) {
+        count++;
+        for (const i of cells) lab[i] = count;
+      }
+      x += w;
+    }
+    y += h;
+  }
+  // Each stone in one piece and worth having; scraps go back to be shared out.
+  const seen = new Uint8Array(lab.length);
+  const pieces = new Map();
+  for (let i = 0; i < lab.length; i++) {
+    if (lab[i] <= 0 || seen[i]) continue;
+    const own = lab[i];
+    const cells = [i];
+    seen[i] = 1;
+    spread([i], (j) => lab[j] === own && !seen[j], (j) => { seen[j] = 1; cells.push(j); });
+    const was = pieces.get(own);
+    if (!was || was.length < cells.length) {
+      if (was) for (const j of was) lab[j] = FREE;
+      pieces.set(own, cells);
+    } else for (const j of cells) lab[j] = FREE;
+  }
+  for (const cells of pieces.values()) if (cells.length < M.leastCope * K * K && cells.some((i) => lab[i + 1] === FREE || lab[i - 1] === FREE || lab[i + mw] === FREE || lab[i - mw] === FREE || lab[i + 1] > 0 && lab[i + 1] !== lab[i])) for (const j of cells) lab[j] = FREE;
+  // Share out every gap that's left between the stones beside it. (An island
+  // too small to have kept a stone of its own gets one.)
+  const grow = () => {
+    const from = [];
+    for (let i = 0; i < lab.length; i++) if (lab[i] > 0) from.push(i);
+    spread(from, (j) => lab[j] === FREE, (j, i) => { lab[j] = lab[i]; });
+  };
+  grow();
+  for (let i = 0; i < lab.length; i++) {
+    if (lab[i] !== FREE) continue;
+    lab[i] = ++count;
+    spread([i], (j) => lab[j] === FREE, (j) => { lab[j] = lab[i]; });
+  }
+  // Take the spikes and crooks out of the joints: a cell sides with most of those round it.
+  for (let pass = 0; pass < 7; pass++) {
+    const turn = [];
+    for (let r = 3; r < mh - 3; r++) {
+      for (let c = 3; c < mw - 3; c++) {
+        const i = r * mw + c;
+        const own = lab[i];
+        if (own <= 0) continue;
+        const differs = (j) => lab[j] > 0 && lab[j] !== own;
+        if (!differs(i + 1) && !differs(i - 1) && !differs(i + mw) && !differs(i - mw)) continue;
+        let mine = 0;
+        let best = 0;
+        let to = own;
+        const tally = new Map();
+        for (let y = -3; y <= 3; y++) {
+          for (let x = -3; x <= 3; x++) {
+            const l = lab[i + y * mw + x];
+            if (l === own) mine++;
+            else if (l > 0) {
+              const t = (tally.get(l) ?? 0) + 1;
+              tally.set(l, t);
+              if (t > best) { best = t; to = l; }
+            }
+          }
+        }
+        if (best > mine) turn.push([i, to]);
+      }
+    }
+    for (const [i, to] of turn) lab[i] = to;
+  }
+  return traceStones(lab, mw, mh, polys);
 }
 
-/** Paint laid coping stones, `u` px per tile, tile (0, 0) at (o, o) px. */
-function paintCoping(g, stones, R, u, off, base) {
-  const px = ([x, y]) => [x * u + off, y * u + off];
-  const bed = rgb(M.capJoint);
-  // Later stones go under earlier ones.
-  for (const s of [...stones].reverse()) {
-    const edge = s.edge.map(px);
-    const back = s.back.map(px);
-    const all = [...edge, ...back];
-    const seed = Math.floor(R() * 1e6) + 1;
-    const Q = rng(seed);
-    // The dark bed it lies in, a little past its edges.
-    poly(g, all);
-    g.fillStyle = css(bed);
-    g.fill();
-    g.strokeStyle = css(bed);
-    g.lineWidth = 0.03 * u;
-    g.lineJoin = 'round';
-    g.stroke();
-    let pts;
-    const whole = !s.back.length && s.edge.length > 3 && s.rank === 0;
-    if (whole) pts = edge;
-    else {
-      // Along the wall's edge it's the true outline; the joints draw back and
-      // are rough, with a nick out of the arris where they meet the edge.
-      const g0 = span(Q, M.capJointWidth[0], M.capJointWidth[1]) * 0.5 * u;
-      const cx = all.reduce((a, p) => a + p[0], 0) / all.length;
-      const cy = all.reduce((a, p) => a + p[1], 0) / all.length;
-      const toward = (p, q, d) => {
-        const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
-        return [p[0] + ((q[0] - p[0]) / l) * d, p[1] + ((q[1] - p[1]) / l) * d];
-      };
-      const first = toward(edge[0], edge[1], g0 + span(Q, 0, 0.05) * u);
-      const last = toward(edge[edge.length - 1], edge[edge.length - 2], g0 + span(Q, 0, 0.05) * u);
-      const mids = edge.slice(1, -1).filter((p) => Math.hypot(p[0] - edge[0][0], p[1] - edge[0][1]) > g0 * 3 && Math.hypot(p[0] - edge[edge.length - 1][0], p[1] - edge[edge.length - 1][1]) > g0 * 3);
-      // Points just inside the joints' outer ends, past the nicks.
-      const nb = back.length ? back[0] : edge[0];
-      const na = back.length ? back[back.length - 1] : edge[edge.length - 1];
-      const e1 = toward(toward(edge[edge.length - 1], nb, span(Q, 0.03, 0.1) * u), [cx, cy], g0);
-      const e0 = toward(toward(edge[0], na, span(Q, 0.03, 0.1) * u), [cx, cy], g0);
-      const inner = back.map((p) => toward(p, [cx, cy], g0 * 1.4 + span(Q, 0, 0.05) * u));
-      const chain = [e1, ...inner, e0];
-      pts = [first, ...mids, last];
-      const sign = Math.sign(area2(all)) || 1;
-      chain.forEach((p, i) => {
-        pts.push(p);
-        if (i < chain.length - 1) pts.push(...(sign > 0 ? roughEdge(p, chain[i + 1], Q, u, M.rough) : roughEdge(chain[i + 1], p, Q, u, M.rough).reverse()));
-      });
+/** Each stone's outline off the fitted map, put back exactly on the wall's edge where it follows it. */
+function traceStones(lab, mw, mh, polys) {
+  // The walls' edges by tile, to find the nearest quickly.
+  const near = new Map();
+  for (const p of polys) {
+    p.forEach((a, i) => {
+      const b = p[(i + 1) % p.length];
+      for (let r = Math.floor(Math.min(a.z, b.z) - 0.2); r <= Math.floor(Math.max(a.z, b.z) + 0.2); r++) {
+        for (let c = Math.floor(Math.min(a.x, b.x) - 0.2); c <= Math.floor(Math.max(a.x, b.x) + 0.2); c++) {
+          const k = r * 10000 + c;
+          if (!near.has(k)) near.set(k, []);
+          near.get(k).push([a.x, a.z, b.x, b.z]);
+        }
+      }
+    });
+  }
+  const snap = (x, z) => {
+    let best = 1.6 / K;
+    let at = null;
+    for (const [ax, az, bx, bz] of near.get(Math.floor(z) * 10000 + Math.floor(x)) ?? []) {
+      const l2 = (bx - ax) ** 2 + (bz - az) ** 2;
+      const t = l2 ? Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / l2)) : 0;
+      const qx = ax + (bx - ax) * t;
+      const qz = az + (bz - az) * t;
+      const d = Math.hypot(x - qx, z - qz);
+      if (d < best) { best = d; at = [qx, qz]; }
     }
+    return at;
+  };
+  // Cell edges round each stone, walked clockwise on the canvas.
+  const next = new Map(); // label -> (corner -> the corners it leads to)
+  const go = (l, from, to) => {
+    if (!next.has(l)) next.set(l, new Map());
+    const m = next.get(l);
+    if (m.has(from)) m.get(from).push(to);
+    else m.set(from, [to]);
+  };
+  const w1 = mw + 1;
+  for (let r = 0; r < mh; r++) {
+    for (let c = 0; c < mw; c++) {
+      const l = lab[r * mw + c];
+      if (l <= 0) continue;
+      const at = r * w1 + c;
+      if (r === 0 || lab[(r - 1) * mw + c] !== l) go(l, at, at + 1);
+      if (c === mw - 1 || lab[r * mw + c + 1] !== l) go(l, at + 1, at + 1 + w1);
+      if (r === mh - 1 || lab[(r + 1) * mw + c] !== l) go(l, at + 1 + w1, at + w1);
+      if (c === 0 || lab[r * mw + c - 1] !== l) go(l, at + w1, at);
+    }
+  }
+  const out = [];
+  for (const m of next.values()) {
+    let ring = [];
+    for (const start of m.keys()) {
+      const path = [];
+      let k = start;
+      while (m.get(k)?.length) {
+        path.push(k);
+        k = m.get(k).pop();
+      }
+      if (path.length > ring.length) ring = path;
+    }
+    if (ring.length < 8) continue;
+    out.push(
+      ring.map((k) => {
+        const x = (k % w1) / K - MARGIN;
+        const z = Math.floor(k / w1) / K - MARGIN;
+        const r = Math.floor(k / w1);
+        const c = k % w1;
+        // On the wall's edge only where open floor is right there.
+        const floor = [[r - 1, c - 1], [r - 1, c], [r, c - 1], [r, c]].some(([a, b]) => a >= 0 && b >= 0 && a < mh && b < mw && lab[a * mw + b] === -1);
+        const at = floor ? snap(x, z) : null;
+        return at ? [at[0], at[1], true] : [x, z, false];
+      }),
+    );
+  }
+  return out;
+}
+
+/** The fewest points that keep a path within `eps` of itself (Douglas-Peucker). */
+function simplify(pts, eps) {
+  if (pts.length < 3) return pts;
+  const a = pts[0];
+  const b = pts[pts.length - 1];
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  let far = 0;
+  let at = 0;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const p = pts[i];
+    const d = l < 1e-6 ? Math.hypot(p[0] - a[0], p[1] - a[1]) : Math.abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / l;
+    if (d > far) { far = d; at = i; }
+  }
+  if (far <= eps) return [a, b];
+  return [...simplify(pts.slice(0, at + 1), eps).slice(0, -1), ...simplify(pts.slice(at), eps)];
+}
+
+/** Paint fitted coping stones, `u` px per tile, tile (0, 0) at (off, off) px. */
+function paintCoping(g, stones, R, u, off, base) {
+  const bed = rgb(M.capJoint);
+  const shapes = stones.map((ring) => {
+    const Q = rng(Math.floor(R() * 1e6) + 1);
+    const n = ring.length;
+    const pts = ring.map(([x, y, on]) => [x * u + off, y * u + off, on]);
+    const start = pts.findIndex((p, i) => p[2] && !pts[(i + n - 1) % n][2]); // where the wall's edge begins
+    const runs = []; // stretches of wall edge and of joint, in turn
+    if (start < 0) runs.push({ on: pts[0][2], pts });
+    else {
+      for (let i = 0; i < n; i++) {
+        const p = pts[(start + i) % n];
+        const last = runs[runs.length - 1];
+        if (last && last.on === p[2]) last.pts.push(p);
+        else runs.push({ on: p[2], pts: [p] });
+      }
+    }
+    const shape = [];
+    const edges = [];
+    const gap = () => span(Q, M.capJointWidth[0], M.capJointWidth[1]) * 0.5 * u;
+    runs.forEach((run, i) => {
+      const whole = runs.length === 1;
+      if (run.on) {
+        // The true outline, stopping short of each joint (a nick in the arris).
+        const a = run.pts[0];
+        const b = run.pts[run.pts.length - 1];
+        const ga = gap() + span(Q, 0, 0.04) * u;
+        const gb = gap() + span(Q, 0, 0.04) * u;
+        const keep = whole ? run.pts : run.pts.filter((p) => Math.hypot(p[0] - a[0], p[1] - a[1]) >= ga && Math.hypot(p[0] - b[0], p[1] - b[1]) >= gb);
+        const tidy = whole ? keep : simplify(keep, 0.004 * u);
+        shape.push(...tidy);
+        if (tidy.length > 1) edges.push(tidy);
+        return;
+      }
+      // A joint: straightened, drawn back by its share of the gap, then rough.
+      const before = whole ? null : runs[(i + runs.length - 1) % runs.length].pts.at(-1);
+      const after = whole ? null : runs[(i + 1) % runs.length].pts[0];
+      const path = simplify(whole ? [...run.pts, run.pts[0]] : [before, ...run.pts, after], 0.07 * u);
+      const inset = path.map((p, k) => {
+        const q0 = path[Math.max(0, k - 1)];
+        const q1 = path[Math.min(path.length - 1, k + 1)];
+        const l = Math.hypot(q1[0] - q0[0], q1[1] - q0[1]) || 1;
+        const d = gap();
+        // (Walked clockwise: the stone is on the right.)
+        return [p[0] - ((q1[1] - q0[1]) / l) * d, p[1] + ((q1[0] - q0[0]) / l) * d];
+      });
+      const nip = (k, to) => {
+        // Step the joint's ends in off the wall's edge, past the nick.
+        const l = Math.hypot(inset[to][0] - inset[k][0], inset[to][1] - inset[k][1]) || 1;
+        const d = Math.min(l * 0.3, span(Q, 0.02, 0.09) * u);
+        return [inset[k][0] + ((inset[to][0] - inset[k][0]) / l) * d, inset[k][1] + ((inset[to][1] - inset[k][1]) / l) * d];
+      };
+      if (!whole) {
+        const first = nip(0, 1);
+        const last = nip(inset.length - 1, inset.length - 2);
+        inset[0] = first;
+        inset[inset.length - 1] = last;
+      } else inset.pop();
+      inset.forEach((p, k) => {
+        shape.push(p);
+        const q = inset[k + 1] ?? (whole ? inset[0] : null);
+        if (q) shape.push(...roughEdge(p, q, Q, u, M.rough * 0.8));
+      });
+    });
+    return { pts, shape, edges, Q };
+  });
+  // The dark bed first, under all of them, a hair past the walls' edges.
+  g.fillStyle = g.strokeStyle = css(bed);
+  g.lineWidth = 0.03 * u;
+  g.lineJoin = 'round';
+  for (const { pts } of shapes) {
+    poly(g, pts);
+    g.fill();
+    g.stroke();
+  }
+  for (const { shape, edges, Q } of shapes) {
+    if (shape.length < 3) continue;
     const col = toned(base, Q, M.tone * 0.8);
     // Past the outline by a hair, so filtering never pulls in what's behind it.
     g.strokeStyle = css(lum(col, 0.85));
     g.lineWidth = 0.02 * u;
-    poly(g, pts);
-    g.stroke();
-    slab(g, pts, col, Q, u, { relief: 1.8, bright: M.capBright, cracks: M.capCracks });
+    for (const e of edges) {
+      g.beginPath();
+      e.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])));
+      g.stroke();
+    }
+    slab(g, shape, col, Q, u, { relief: 1.8, bright: M.capBright, cracks: M.capCracks });
     // Flakes gone from the arris: small angular bites showing the face below.
-    const e = walk(edge, 0.05 * u, false);
-    for (let i = 0; i < e.length; i++) {
-      if (Q() > M.capChips) continue;
-      const [x, y] = e[i];
-      const w = span(Q, 0.05, 0.13) * u;
-      const d = span(Q, 0.03, 0.08) * u;
-      const t = [-e[i][3], e[i][2]];
-      // (Into the wall: away from the outline's outer side.)
-      const into = [cxOf(all)[0] - x, cxOf(all)[1] - y];
-      const m = Math.sign(into[0] * e[i][2] + into[1] * e[i][3]) || 1;
-      const nn = [e[i][2] * m, e[i][3] * m];
-      const o = -0.03 * u;
-      const A = [x - t[0] * w + nn[0] * o, y - t[1] * w + nn[1] * o];
-      const B = [x + t[0] * w * span(Q, 0.5, 1) + nn[0] * o, y + t[1] * w + nn[1] * o];
-      const C = [x + nn[0] * d + t[0] * w * (Q() - 0.5), y + nn[1] * d + t[1] * w * (Q() - 0.5)];
-      poly(g, [A, C, B]);
-      g.fillStyle = css(lum(col, 0.58), 0.9);
-      g.fill();
-      poly(g, [C, B, [C[0] + nn[0] * d * 0.45, C[1] + nn[1] * d * 0.45]]);
-      g.fillStyle = css(lum(col, 1.25), 0.7);
-      g.fill();
+    for (const edge of edges) {
+      for (const [x, y, ex, ey] of walk(edge, 0.05 * u, false)) {
+        if (Q() > M.capChips) continue;
+        const w = span(Q, 0.05, 0.13) * u;
+        const d = span(Q, 0.03, 0.08) * u;
+        const nn = [-ex, -ey]; // into the stone
+        const t = [-ey, ex];
+        const o = -0.03 * u;
+        const A = [x - t[0] * w + nn[0] * o, y - t[1] * w + nn[1] * o];
+        const B = [x + t[0] * w * span(Q, 0.5, 1) + nn[0] * o, y + t[1] * w + nn[1] * o];
+        const C = [x + nn[0] * d + t[0] * w * (Q() - 0.5), y + nn[1] * d + t[1] * w * (Q() - 0.5)];
+        poly(g, [A, C, B]);
+        g.fillStyle = css(lum(col, 0.58), 0.9);
+        g.fill();
+        poly(g, [C, B, [C[0] + nn[0] * d * 0.45, C[1] + nn[1] * d * 0.45]]);
+        g.fillStyle = css(lum(col, 1.25), 0.7);
+        g.fill();
+      }
     }
   }
 }
-const cxOf = (pts) => [pts.reduce((a, p) => a + p[0], 0) / pts.length, pts.reduce((a, p) => a + p[1], 0) / pts.length];
 
 /**
  * A level's own maps: `cap`, every wall top in it (with a tile's margin), and
@@ -919,7 +1185,8 @@ const cxOf = (pts) => [pts.reduce((a, p) => a + p[0], 0) / pts.length, pts.reduc
  * `walls` and `solids` are outline polygons ({x, z}, wall on the left of
  * travel as loopPolygons gives them): full walls, and walls with half-walls.
  */
-export function levelCanvases({ width, height }, walls, solids = null) {
+export function levelCanvases(level, walls, solids = null) {
+  const { width, height } = level;
   const pad = 1;
   const W = width + pad * 2;
   const H = height + pad * 2;
@@ -937,8 +1204,12 @@ export function levelCanvases({ width, height }, walls, solids = null) {
   g.restore();
   const R = rng(width * 131 + height * 17 + walls.length);
   const base = rgb(M.wallTop);
-  if (solids) paintCoping(g, layCoping(solids, width, height, R), R, u, off, base);
-  paintCoping(g, layCoping(walls, width, height, R), R, u, off, base);
+  const isWall = (half) => (c, r) => {
+    const t = c < 0 || r < 0 || c >= width || r >= height ? 'wall' : tileAt(level, c, r);
+    return t === 'wall' || (half && t === 'half');
+  };
+  if (solids) paintCoping(g, layCoping(solids, width, height, R, isWall(true)), R, u, off, base);
+  paintCoping(g, layCoping(walls, width, height, R, isWall(false)), R, u, off, base);
 
   // Moss along the walls: on the floor at their feet, spilling here and there
   // over the edge of the cap above.

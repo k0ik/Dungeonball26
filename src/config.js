@@ -1477,7 +1477,7 @@ export const CONFIG = {
       capJoint: 0x363c46, // the joints between coping stones
       wallFront: 0x656e7b, // wall faces (the theme shades side and back faces darker)
       faceMortar: 0x2c323c,
-      rubble: 0x565e6b, // the masonry behind the coping and past the level
+      rubble: 0x565e6b, // the masonry past the level's edge
       rubbleJoint: 0x20252e,
       moss: 0x596347,
       mossShadow: 0x414b36,
@@ -1502,6 +1502,7 @@ export const CONFIG = {
       faceJoint: [0.008, 0.03],
       faceMoss: 5, // runs of moss along the foot, in each strip
       copeStones: [0.95, 1.7], // coping stones' lengths along a wall
+      leastCope: 0.5, // square tiles: a smaller scrap of coping joins its neighbours
       capPxPerTile: 96, // each level's cap map resolution...
       capMaxPx: 6e6, // ...lowered for big levels to stay under this many pixels
       capJointWidth: [0.02, 0.055],

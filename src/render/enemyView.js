@@ -12,16 +12,10 @@ import { createBreather } from './breathe.js';
 import { createBlinker } from './blink.js';
 import { calmFace, angryFace, goblinCalmFace, goblinAngryFace, bruteCalmFace, bruteAngryFace, tarantulaCalmFace, tarantulaAngryFace, beachCoolFace, beachExcitedFace, beachHurtFace, ghostIdleFace, ghostAwareFace, ghostAttackFace, ghostHurtFace, golemIdleFace, golemAwareFace, golemAttackFace, golemHurtFace, lavaIdleFace, lavaSurprisedFace, lavaMeanFace, lavaOuchFace, jekyllSleepFace, jekyllWokenFace, jekyllAttackFace, ouchFace, deadFace, faceCap, faceRoller, blinkOf } from './faces.js';
 import { disposeTree } from './dispose.js';
+import { ballShadow } from './contactShadow.js';
 
 // A faded (see-through) enemy draws after the walls (levelView's WALL_ORDER, 5).
 const SEE_THROUGH_ORDER = 6;
-const shadowMaterial = new THREE.MeshBasicMaterial({
-  color: CONFIG.colors.shadow,
-  transparent: true,
-  opacity: 0.3,
-  depthWrite: false,
-});
-shadowMaterial.userData.keep = true; // shared: never disposed (dispose.js)
 
 /** A Brute's fur: short strands in light and dark, over a near-white base the body colour tints. */
 let furTex = null;
@@ -455,9 +449,7 @@ export function createEnemyView(ball) {
   let angry = false;
   const rollFace = cap ? faceRoller(cap.pivot, r, ball.x, ball.z, { walk: spider || ghost }) : null; // (spiders walk and ghosts glide: they turn to face the way they go, never rolling)
 
-  const shadow = new THREE.Mesh(new THREE.CircleGeometry(r * 0.95, 24), shadowMaterial);
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.005;
+  const shadow = ballShadow(r, ghost ? CONFIG.render.contactShadow.ghostSpread : undefined);
 
   // A Ghost (your mockup): the ball under a white sheet, a rounded dome
   // falling in soft folds to a wavy hem on the floor.

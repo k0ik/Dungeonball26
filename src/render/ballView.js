@@ -10,14 +10,8 @@ import { toonMaterial, silverMaterial, ivoryMaterial, outlineHullMaterial, clear
 import { heroFaces, faceCap, faceRoller, skullTexture } from './faces.js';
 import { createBreather } from './breathe.js';
 import { createBlinker } from './blink.js';
+import { ballShadow } from './contactShadow.js';
 
-const shadowMaterial = new THREE.MeshBasicMaterial({
-  color: CONFIG.colors.shadow,
-  transparent: true,
-  opacity: 0.3,
-  depthWrite: false,
-});
-shadowMaterial.userData.keep = true; // shared: never disposed (dispose.js)
 
 function stripedSphere(radius, base, stripe) {
   const geo = new THREE.SphereGeometry(radius, 32, 20);
@@ -51,9 +45,7 @@ export function createBallView(ball, { color, stripe, silver = false, finish = s
   outline.scale.setScalar(stroke?.scale ?? CONFIG.render.outlineScale);
   outline.position.y = r;
 
-  const shadow = new THREE.Mesh(new THREE.CircleGeometry(r * 0.95, 24), shadowMaterial);
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.005;
+  const shadow = ballShadow(r * (stroke?.scale ?? 1));
 
   group.add(shadow, outline, body);
 

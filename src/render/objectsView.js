@@ -6,6 +6,7 @@ import { CONFIG } from '../config.js';
 import { toonMaterial, outlineHullMaterial, outlineLineMaterial, fadeMaterial } from './materials.js';
 import { staveTexture, bombPlateTexture, chestTexture } from './textures.js';
 import { disposeTree } from './dispose.js';
+import { contactShadow } from './contactShadow.js';
 
 const C = CONFIG.colors;
 const O = CONFIG.objects;
@@ -203,8 +204,9 @@ export function createObjectsView(scene) {
     /** Build meshes for a level's statics (replacing any previous level's). */
     build(statics) {
       for (const v of views.values()) {
-        root.remove(v.group);
+        root.remove(v.group, v.shadow);
         disposeTree(v.group);
+        disposeTree(v.shadow);
       }
       views.clear();
       for (const s of statics) {
@@ -216,7 +218,11 @@ export function createObjectsView(scene) {
         v.shake = 0;
         v.pop = -1;
         v.open = 0;
-        root.add(v.group);
+        // (Its own mesh, flat on the floor: a cracked barrel leans.)
+        v.shadow = s.kind === 'chest' ? contactShadow(O.chestHalfX, O.chestHalfZ, 0.05) : contactShadow(O.barrelRadius + CONFIG.render.contactShadow.barrelSpread);
+        v.shadow.position.x = s.x;
+        v.shadow.position.z = s.z;
+        root.add(v.shadow, v.group);
         views.set(s, v);
       }
     },
@@ -296,9 +302,11 @@ export function createObjectsView(scene) {
           v.pop += dt;
           const t = v.pop / 0.22;
           v.group.scale.setScalar(t < 0.3 ? 1 + t * 0.6 : Math.max(0, 1.18 * (1 - (t - 0.3) / 0.7)));
+          v.shadow.scale.setScalar(Math.max(0.001, 1 - t));
           if (t >= 1) {
-            root.remove(v.group);
+            root.remove(v.group, v.shadow);
             disposeTree(v.group);
+            disposeTree(v.shadow);
             views.delete(s);
           }
         }

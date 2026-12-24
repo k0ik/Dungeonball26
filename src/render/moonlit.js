@@ -7,7 +7,7 @@
 //     half-walls so their courses are whole too;
 //   - wall caps: laid per level (capMap), coping stones following the real
 //     wall outlines, so a pillar is one stone and a wall is a row of them;
-//   - the ground past the level's edge: dark rubble, tiling;
+//   - the ground the rooms are dug into, outside their walls: dark earth, tiling;
 //   - moss: ragged growth along the joints, wall feet and cap edges.
 // The textures carry their colour (textures.moonlit, sRGB). All drawn from
 // fixed seeds, in world space. Canvas rows run with z: the canvas's top is
@@ -519,9 +519,69 @@ function paving(seed, px, tiles, base, bed, laid, { moss = 0, relief = 1, cracks
 export const floorCanvas = () =>
   paving(131, M.floorPx, M.floorTiles, M.floor, M.mortar, { bands: M.floorBands, wide: M.floorStones, joint: M.floorJoint, wander: 0.06, split: 0.4 }, { moss: M.floorMoss, cracks: 0.07, facet: M.floorFacet });
 
-/** The rubble past the level's edge, painted dark. */
-export const rubbleCanvas = () =>
-  paving(257, M.rubblePx, M.rubbleTiles, M.rubble, M.rubbleJoint, { bands: [0.45, 1.15], wide: [0.6, 1.5], joint: [0.02, 0.07], wander: 0.07 }, { relief: 0.8, moss: 1 });
+/** An irregular flat-sided shape about (cx, cy). */
+function shard(R, cx, cy, rx, ry, turn, n = 4 + Math.floor(R() * 4)) {
+  const c = Math.cos(turn);
+  const t = Math.sin(turn);
+  let a = R() * 6.28;
+  return Array.from({ length: n }, () => {
+    a += (6.28 / n) * span(R, 0.6, 1.4);
+    const k = span(R, 0.6, 1.1);
+    const x = Math.cos(a) * rx * k;
+    const y = Math.sin(a) * ry * k;
+    return [cx + x * c - y * t, cy + x * t + y * c];
+  });
+}
+
+/**
+ * The ground outside the walls: packed earth, dark and quiet (it mustn't draw
+ * the eye from the room), in broad soft-toned planes, with crumbs of soil and
+ * a few angular stones half buried in it.
+ */
+export function earthCanvas() {
+  const W = M.earthPx;
+  const u = W / M.earthTiles;
+  const [c, g] = canvas(W, W);
+  const R = rng(263);
+  const base = rgb(M.earth);
+  g.fillStyle = css(base);
+  g.fillRect(0, 0, W, W);
+  const drop = (pts, color, alpha) => wrapped(W, W, boxOf(pts), (ox, oy) => {
+    poly(g, pts, ox, oy);
+    g.fillStyle = css(color, alpha);
+    g.fill();
+  });
+  // Broad planes first, then smaller clods over them.
+  for (const [n, lo, hi, k] of [[260, 0.5, 1.5, 0.1], [700, 0.12, 0.45, 0.13]]) {
+    for (let i = 0; i < n; i++) {
+      const s = span(R, lo, hi) * u;
+      drop(shard(R, R() * W, R() * W, s, s * span(R, 0.3, 0.65), (R() - 0.5) * 0.9), lum(base, 1 + (R() - 0.5) * 2 * k), span(R, 0.3, 0.6));
+    }
+  }
+  // Clods with a lit lip: short broken strokes, sparse.
+  for (let i = 0; i < 130; i++) {
+    const x = R() * W;
+    const y = R() * W;
+    const l = span(R, 0.05, 0.16) * u;
+    const h = span(R, 0.015, 0.035) * u;
+    const up = R() < 0.5;
+    drop([[x - l, y + h * R()], [x - l * 0.2, y - h], [x + l, y], [x + l * 0.3, y + h * 0.7]], lum(base, up ? 1.35 : 0.62), 0.6);
+  }
+  for (let i = 0; i < M.earthStones; i++) {
+    const big = i < M.earthStones * 0.35;
+    const s = (big ? span(R, 0.16, 0.3) : span(R, 0.05, 0.12)) * u;
+    const x = R() * W;
+    const y = R() * W;
+    const pts = shard(R, x, y, s, s * 0.6, (R() - 0.5) * 0.5, 6);
+    const col = toned(rgb(M.earthStone), R);
+    const seed = Math.floor(R() * 1e6) + 1;
+    drop(pts.map(([px, py]) => [px + (px - x) * 0.18, py + (py - y) * 0.18 + s * 0.1]), lum(base, 0.5), 0.7); // the soil it sits in
+    wrapped(W, W, boxOf(pts), (ox, oy) => slab(g, pts.map(([px, py]) => [px + ox, py + oy]), col, rng(seed), u, { relief: Math.min(0.9, (s / u) * 3) }));
+    // Soil lapped up over its lower side.
+    drop(shard(R, x + (R() - 0.5) * s, y + s * 0.55, s * 0.9, s * 0.22, 0, 6), base, 0.85);
+  }
+  return c;
+}
 
 /**
  * Wall faces: courses of uneven height, now and then a stone as tall as the
@@ -619,10 +679,9 @@ const flat = (c, tiles) => {
   t.userData.tiles = tiles;
   return t;
 };
-let rubble = null;
-const rubbleOnce = () => (rubble ??= rubbleCanvas());
+const earthOnce = cached(earthCanvas);
 export const floorTexture = cached(() => flat(floorCanvas(), M.floorTiles));
-export const rubbleTexture = cached(() => flat(rubbleOnce(), M.rubbleTiles));
+export const earthTexture = cached(() => flat(earthOnce(), M.earthTiles));
 export const faceTexture = cached(() => {
   const t = toTexture(faceCanvas(), { color: true });
   t.userData.tiles = M.sideTiles;
@@ -736,6 +795,44 @@ function inside(pts, x, y) {
   return on;
 }
 
+/** Each cell's squared distance (in cells) to the nearest one where `is` holds. */
+function distances(w, h, is) {
+  const big = 1e9;
+  const d = new Float32Array(w * h);
+  for (let i = 0; i < d.length; i++) d[i] = is(i) ? 0 : big;
+  const n = Math.max(w, h);
+  const f = new Float32Array(n);
+  const v = new Int32Array(n);
+  const z = new Float32Array(n + 1);
+  // The lower envelope of parabolas, a column then a row at a time.
+  const line = (at, step, len) => {
+    for (let q = 0; q < len; q++) f[q] = d[at + q * step];
+    let k = 0;
+    v[0] = 0;
+    z[0] = -big;
+    z[1] = big;
+    for (let q = 1; q < len; q++) {
+      let s = (f[q] + q * q - f[v[k]] - v[k] * v[k]) / (2 * q - 2 * v[k]);
+      while (k > 0 && s <= z[k]) {
+        k--;
+        s = (f[q] + q * q - f[v[k]] - v[k] * v[k]) / (2 * q - 2 * v[k]);
+      }
+      k++;
+      v[k] = q;
+      z[k] = s;
+      z[k + 1] = big;
+    }
+    k = 0;
+    for (let q = 0; q < len; q++) {
+      while (z[k + 1] < q) k++;
+      d[at + q * step] = (q - v[k]) ** 2 + f[v[k]];
+    }
+  };
+  for (let c = 0; c < w; c++) line(c, w, h);
+  for (let r = 0; r < h; r++) line(r * w, 1, w);
+  return d;
+}
+
 const K = 16; // cells per tile on the map the coping is fitted on
 const MARGIN = 1; // tiles of it round the level
 
@@ -832,12 +929,36 @@ function layCoping(polys, width, height, R, isWall) {
   stones.sort((a, b) => a.rank - b.rank);
   const FREE = 0;
   const OPEN = -1;
-  const OUT = -2; // outside the level: rubble
+  const OUT = -2; // outside the rooms' walls: earth
   const lab = new Int32Array(mw * mh);
-  for (let i = 0; i < lab.length; i++) {
+  // The walls stand COPE deep round the rooms; past that, all the way out, is
+  // earth. Clefts and pockets of it too narrow to read (under 2 × NOOK
+  // across), and anything the rooms close in, are wall instead.
+  const NOOK = 0.42;
+  const fromFloor = distances(mw, mh, (i) => px[i * 4 + 3] > 127);
+  const deep = (i) => fromFloor[i] > (COPE * K) ** 2;
+  const fromWall = distances(mw, mh, (i) => !deep(i));
+  const far = new Uint8Array(lab.length);
+  const queue = [];
+  const reach = (i) => {
+    if (far[i] || fromWall[i] <= (NOOK * K) ** 2) return;
+    far[i] = 1;
+    queue.push(i);
+  };
+  for (let c = 0; c < mw; c++) { reach(c); reach(lab.length - 1 - c); }
+  for (let r = 0; r < mh; r++) { reach(r * mw); reach(r * mw + mw - 1); }
+  while (queue.length) {
+    const i = queue.pop();
     const c = i % mw;
+    if (c > 0) reach(i - 1);
+    if (c < mw - 1) reach(i + 1);
+    if (i >= mw) reach(i - mw);
+    if (i < lab.length - mw) reach(i + mw);
+  }
+  const fromFar = distances(mw, mh, (i) => far[i]);
+  for (let i = 0; i < lab.length; i++) {
     if (px[i * 4 + 3] > 127) lab[i] = OPEN;
-    else if (c < MARGIN * K || c >= mw - MARGIN * K || i < MARGIN * K * mw || i >= lab.length - MARGIN * K * mw) lab[i] = OUT;
+    else if (deep(i) && fromFar[i] <= (NOOK * K) ** 2) lab[i] = OUT;
   }
   let count = 0;
   const claim = (pts, need) => {
@@ -1069,7 +1190,7 @@ function simplify(pts, eps) {
 }
 
 /** Paint fitted coping stones, `u` px per tile, tile (0, 0) at (off, off) px. */
-function paintCoping(g, stones, R, u, off, base) {
+function paintCoping(g, stones, R, u, off, base, faced = true) {
   const bed = rgb(M.capJoint);
   const shapes = stones.map((ring) => {
     const Q = rng(Math.floor(R() * 1e6) + 1);
@@ -1106,7 +1227,7 @@ function paintCoping(g, stones, R, u, off, base) {
       // A joint: straightened, drawn back by its share of the gap, then rough.
       const before = whole ? null : runs[(i + runs.length - 1) % runs.length].pts.at(-1);
       const after = whole ? null : runs[(i + 1) % runs.length].pts[0];
-      const path = simplify(whole ? [...run.pts, run.pts[0]] : [before, ...run.pts, after], 0.07 * u);
+      const path = simplify(whole ? [...run.pts, run.pts[0]] : [before, ...run.pts, after], 0.1 * u);
       const inset = path.map((p, k) => {
         const q0 = path[Math.max(0, k - 1)];
         const q1 = path[Math.min(path.length - 1, k + 1)];
@@ -1133,9 +1254,41 @@ function paintCoping(g, stones, R, u, off, base) {
         if (q) shape.push(...roughEdge(p, q, Q, u, M.rough * 0.8));
       });
     });
-    return { pts, shape, edges, Q };
+    return { pts, shape, edges, Q, tone: 1 + (Q() - 0.5) * M.tone * 2 };
   });
-  // The dark bed first, under all of them, a hair past the walls' edges.
+  // The wall's outer face, where its back looks down the screen: each stone
+  // drawn down, over the earth it stands in, with a dark line at its foot and
+  // a soft shadow round it. (Hidden by the stones everywhere else.)
+  const drop = M.outerFace * u;
+  const sweep = (color, by, grow) => {
+    g.fillStyle = g.strokeStyle = color;
+    g.lineWidth = grow;
+    g.lineJoin = 'round';
+    for (const { shape } of shapes) {
+      if (shape.length < 3) continue;
+      poly(g, shape, 0, by);
+      g.fill();
+      if (grow) g.stroke();
+    }
+  };
+  if (faced) {
+    g.save();
+    g.shadowColor = 'rgba(0,0,0,0.75)';
+    g.shadowBlur = 0.32 * u;
+    sweep(css(lum(bed, 0.35)), drop * 0.5, 0.05 * u);
+    g.restore();
+    for (let y = 0; y < drop; y += 2) sweep(css(lum(bed, 0.35)), y, 0.07 * u);
+    sweep(css(lum(bed, 0.35)), drop, 0.07 * u);
+    for (const { shape, tone } of shapes) {
+      if (shape.length < 3) continue;
+      for (let y = drop; y > 0; y -= 2) {
+        poly(g, shape, 0, y);
+        g.fillStyle = css(lum(rgb(M.wallFront), tone * (0.62 + 0.38 * (1 - y / drop))));
+        g.fill();
+      }
+    }
+  }
+  // The dark bed, under all of them, a hair past the walls' edges.
   g.fillStyle = g.strokeStyle = css(bed);
   g.lineWidth = 0.03 * u;
   g.lineJoin = 'round';
@@ -1193,9 +1346,9 @@ export function levelCanvases(level, walls, solids = null) {
   const u = Math.floor(Math.min(M.capPxPerTile, Math.sqrt(M.capMaxPx / (W * H))));
   const off = pad * u;
   const [cap, g] = canvas(W * u, H * u);
-  // The rubble, where its tiling texture would put it.
-  const rc = rubbleOnce();
-  const k = (M.rubbleTiles * u) / rc.width;
+  // The earth, where its tiling texture would put it.
+  const rc = earthOnce();
+  const k = (M.earthTiles * u) / rc.width;
   g.save();
   g.translate(off, off);
   g.scale(k, k);
@@ -1209,7 +1362,7 @@ export function levelCanvases(level, walls, solids = null) {
     return t === 'wall' || (half && t === 'half');
   };
   if (solids) paintCoping(g, layCoping(solids, width, height, R, isWall(true)), R, u, off, base);
-  paintCoping(g, layCoping(walls, width, height, R, isWall(false)), R, u, off, base);
+  paintCoping(g, layCoping(walls, width, height, R, isWall(false)), R, u, off, base, !solids); // (their outer faces are drawn once, under both)
 
   // Moss along the walls: on the floor at their feet, spilling here and there
   // over the edge of the cap above.

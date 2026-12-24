@@ -1,6 +1,6 @@
 // The dungeon's raw canvas textures as PNGs, straight from the code that
 // draws them (no renderer, no lighting): the floor, a level's wall caps (its
-// coping is laid per level), the wall faces, the rubble and the wall moss.
+// coping is laid per level), the wall faces, the earth outside and the wall moss.
 //
 // Usage: npm run export-textures -- [output folder] [level file name]
 //   (defaults: dist/textures, long-hall)

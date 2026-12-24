@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { grassTexture, earthTexture, strataTexture } from './textures.js';
-import { floorTexture, rubbleTexture, faceTexture, levelMaps } from './moonlit.js';
+import { floorTexture, earthTexture as groundTexture, faceTexture, levelMaps } from './moonlit.js';
 
 const M = CONFIG.textures.moonlit;
 const DUNGEON_AMBIENT = 0.72;
@@ -40,7 +40,7 @@ export const THEMES = {
     name: 'Dungeon',
     surfaces: {
       floor: floorTexture,
-      cap: rubbleTexture, // (past the level; its own walls' tops are laid per level)
+      cap: groundTexture, // (past the level; its own walls' tops are laid per level)
       sides: faceTexture,
       halfOffset: 1 / (1 + CONFIG.render.halfWallShare), // half-walls have a strip of their own
       wrapSides: true,
@@ -54,10 +54,10 @@ export const THEMES = {
       wallSide: tintFor(0x535d6b, M.wallFront),
       wallBack: tintFor(0x485260, M.wallFront),
     },
-    background: 0x1b202a,
+    background: 0x0e0c0c, // underground: the earth goes off into the dark
     dimBackground: true, // it goes dark with the room in the kill cam
-    ringEnd: tintFor(0x1b202a, M.rubble, DUNGEON_AMBIENT), // the rings past the level fade into the background
-    borderFade: 0.62,
+    ringEnd: tintFor(0x0e0c0c, M.earth, DUNGEON_AMBIENT), // the rings past the level fade into the background
+    borderFade: 0.89,
     ambient: DUNGEON_AMBIENT,
     ambientTint: [0.86, 0.98, 1.16], // moonlight
     vignette: 0.6,

@@ -1477,8 +1477,8 @@ export const CONFIG = {
       capJoint: 0x363c46, // the joints between coping stones
       wallFront: 0x656e7b, // wall faces (the theme shades side and back faces darker)
       faceMortar: 0x2c323c,
-      rubble: 0x565e6b, // the masonry past the level's edge
-      rubbleJoint: 0x20252e,
+      earth: 0x4a3f38, // the ground outside the walls
+      earthStone: 0x756c66, // the stones half buried in it
       moss: 0x596347,
       mossShadow: 0x414b36,
       mossLight: 0x6b7653,
@@ -1495,8 +1495,10 @@ export const CONFIG = {
       floorJoint: [0.012, 0.06], // joint widths, each corner of each stone its own
       floorMoss: 13, // joints moss spreads from, in the whole texture
       splitFrom: 0.46, // courses taller than this share of (shortest + tallest) are partly broken into smaller stones
-      rubbleTiles: 6,
-      rubblePx: 576,
+      earthTiles: 10, // tiles its texture covers each way
+      earthPx: 960,
+      earthStones: 26, // in the whole texture
+      outerFace: 0.26, // tiles: how much of the walls' outer face shows below them, over the earth
       sideTiles: 8, // the face texture is this many tiles long
       sidePxPerTile: 192,
       faceJoint: [0.008, 0.03],

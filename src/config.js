@@ -437,6 +437,7 @@ export const CONFIG = {
     chestCoinStagger: 0.035, // seconds between one coin and the next
     chestCoinFlash: 0.3, // fraction of the flight, at the end, spent flashing
     coinSpin: 1.6, // radians per second; every coin on the floor shares one angle
+    gearScale: 1.5, // swords and shields on the floor are drawn this much bigger, to spot them (the pickup's reach is unchanged)
     swordLean: 1.4, // radians a sword on the floor leans over from upright, its flat to the camera, so its whole shape sweeps round as it turns (upright, you mostly saw the blade's end)
     itemSpin: 1.6, // other pickups: every one of a kind shares one angle and bob
     collectHopHeight: 0.8, // a taken coin hops this high (tiles), flashes and vanishes

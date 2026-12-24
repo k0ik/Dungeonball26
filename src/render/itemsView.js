@@ -254,6 +254,8 @@ export function createItemsView(scene) {
         if (views.has(item)) continue;
         const g = itemMesh(item);
         if (item.kind === 'sword') leanSword(g);
+        // (Only on the floor: held, in the shop and in the inspector they keep their size.)
+        if (item.kind === 'sword' || item.kind === 'shield') g.scale.setScalar(CONFIG.loot.gearScale);
         g.position.set(item.x, 0, item.z);
         root.add(g);
         views.set(item, g);

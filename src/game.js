@@ -1691,7 +1691,6 @@ export function createGame(container, levels, startIndex = 0) {
    * greyed out. Gold carries over. Calls next() on Continue.
    */
   function openPeddler(next) {
-    state.phase = 'shop';
     const P = CONFIG.peddler;
     const heal = (it) => it.heal * (hero.potionScale ?? 1); // Doctor's Orders doubles these as it does potions
     const text = (it) =>
@@ -1707,6 +1706,14 @@ export function createGame(container, levels, startIndex = 0) {
       const stocked = it.heal ? potions-- > 0 : !useless(it);
       return { it, sold: false, stocked };
     });
+    // Nothing on the stall you could buy: no visit, straight on (once the
+    // screen has gone dark).
+    if (!slots.some(({ it, stocked }) => stocked && state.gold >= it.price)) {
+      const was = state.phase;
+      setTimeout(() => state.phase === was && next(), 200);
+      return;
+    }
+    state.phase = 'shop';
     const KIND = { smallHealth: 'potion', shield: 'shield', sword: 'sword' };
     // The merchant's advice: the next tip in the list, carried on from the
     // last visit (remembered in the browser, where it can be).

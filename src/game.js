@@ -2776,14 +2776,12 @@ export function createGame(container, levels, startIndex = 0) {
       if (perf.clock - perf.lastUp < R.adaptiveUpRetreat) perf.best = Math.max(R.minPixelRatio, perf.ratio - R.adaptiveStep);
       perf.ratio = Math.max(R.minPixelRatio, perf.ratio - R.adaptiveStep);
       perf.lastDown = perf.clock;
-      renderer.setPixelRatio(perf.ratio);
-      resize();
+      perf.resize = true;
     } else if (R.adaptive && rate >= R.adaptiveUpFps && perf.ratio < perf.best && perf.clock - perf.lastDown >= R.adaptiveUpWait && !document.hidden) {
       // Smooth again: sharpen back up a step.
       perf.ratio = Math.min(perf.best, perf.ratio + R.adaptiveStep);
       perf.lastUp = perf.clock;
-      renderer.setPixelRatio(perf.ratio);
-      resize();
+      perf.resize = true;
     }
     if (!perfView.hidden) {
       const c = renderer.domElement;
@@ -3332,6 +3330,13 @@ export function createGame(container, levels, startIndex = 0) {
       backdrop.set(beyond.background).multiplyScalar(lighting.level);
       if (bloom.on) backdrop.convertSRGBToLinear();
       renderer.setClearColor(backdrop);
+    }
+    if (perf.resize) {
+      // A new resolution (trackPerf) wipes the canvas, so it waits for the
+      // next picture: changed after drawing, it flashed black for a frame.
+      perf.resize = false;
+      renderer.setPixelRatio(perf.ratio);
+      resize();
     }
     if (state.shopFor < 0.5) bloom.render(view);
     overlay.setCamera(view); // your sword and shield stay beside you in the cut

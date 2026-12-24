@@ -1536,6 +1536,43 @@ export const CONFIG = {
       wallMossEvery: 2.3, // about how far apart moss grows along the walls
       capMossShare: 0.5, // share of it that also spills over the cap's edge
     },
+    // The Meadow's look ("Woodland & Red Clay", src/render/woodland.js), your
+    // comp and palette. Painted in these sRGB colours; sizes in tiles.
+    woodland: {
+      clay: 0x944d33, // terracotta
+      clayLight: 0xb26543,
+      clayDark: 0x773a28,
+      grass: 0x5a7826, // woodland green
+      grassLight: 0x88a43c, // leaf green
+      grassDark: 0x3f5a1f,
+      cliff: 0x50382c, // dark earth
+      topsoil: 0x896045, // ochre brown
+      root: 0x7a5740,
+      stone: 0x8f6c59, // stones in the clay and the cliffs
+      cream: 0xf2e6b2, // flowers
+      yellow: 0xe9c348,
+      flowerHeart: 0xd9982f,
+      clayTiles: 10, // the clay texture covers this many tiles each way
+      clayPx: 1024,
+      clayPlanes: [[80, 0.9, 2.4, 0.85, 0.44], [110, 0.4, 1.1, 0.8, 0.36]], // its planes: how many, sizes, how far toward the light or dark clay, how opaque
+      clayStones: 6, // in the whole texture
+      clayPebbles: 7,
+      turfTiles: 10,
+      turfPx: 1200,
+      tufts: 2300, // tried; each patch of turf keeps its own share
+      blade: [0.12, 0.24], // blade heights
+      clumps: 90,
+      flowerGroups: 15,
+      sideTiles: 8,
+      sidePxPerTile: 192,
+      cliffStones: 11,
+      roots: 5,
+      ragged: 0.08, // how deep the turf's edge is cut, where it faces up the screen
+      capPxPerTile: 96,
+      capMaxPx: 6e6,
+      fallEvery: 5, // about how far apart crumbs and pebbles lie along the cliffs' feet
+      contact: { soft: 0.6, softBlur: 0.36, fall: [0, 0], tight: 0.6, tightBlur: 0.1, pxPerTile: 32 }, // the shadow at the cliffs' feet (as moonlit.contact, gentler)
+    },
   },
 
   colors: {

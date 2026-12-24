@@ -20,14 +20,14 @@ import { rng, canvas, toTexture } from './textures.js';
 const M = CONFIG.textures.moonlit;
 const LIGHT = [-0.5, -0.87]; // toward the light, on the canvas (up, a little left)
 
-const rgb = (hex) => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
-const css = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`;
-const lum = (c, k) => c.map((v) => Math.max(0, Math.min(255, v * k)));
-const span = (R, a, b) => a + (b - a) * R();
-const mod = (v, m) => ((v % m) + m) % m;
+export const rgb = (hex) => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
+export const css = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`;
+export const lum = (c, k) => c.map((v) => Math.max(0, Math.min(255, v * k)));
+export const span = (R, a, b) => a + (b - a) * R();
+export const mod = (v, m) => ((v % m) + m) % m;
 
 /** Trace a closed polygon with straight edges. */
-function poly(g, pts, dx = 0, dy = 0) {
+export function poly(g, pts, dx = 0, dy = 0) {
   g.beginPath();
   pts.forEach((p, i) => (i ? g.lineTo(p[0] + dx, p[1] + dy) : g.moveTo(p[0] + dx, p[1] + dy)));
   g.closePath();
@@ -43,7 +43,7 @@ function area2(pts) {
   return a;
 }
 
-function boxOf(pts) {
+export function boxOf(pts) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const [x, y] of pts) {
     x0 = Math.min(x0, x); x1 = Math.max(x1, x);
@@ -124,7 +124,7 @@ function hewn(corners, R, u, rough = M.rough) {
  * Paint one stone. `R` is the stone's own random stream (the same for every
  * wrapped copy); `u` px per tile.
  */
-function slab(g, pts, col, R, u, { relief = 1, facet = M.facet, bright = 1, cracks = 0 } = {}) {
+export function slab(g, pts, col, R, u, { relief = 1, facet = M.facet, bright = 1, cracks = 0 } = {}) {
   const lip = facet / M.facet;
   const b = boxOf(pts);
   g.save();
@@ -240,7 +240,7 @@ function crack(g, b, col, R, u) {
 }
 
 /** Draw `fn(ox, oy)` at every wrap of a box that crosses the canvas edges, so it tiles. */
-function wrapped(W, H, box, fn, wrapY = true) {
+export function wrapped(W, H, box, fn, wrapY = true) {
   for (const ox of [-W, 0, W]) {
     for (const oy of wrapY ? [-H, 0, H] : [0]) {
       if (box.x + ox > W || box.x + box.w + ox < 0 || box.y + oy > H || box.y + box.h + oy < 0) continue;
@@ -250,7 +250,7 @@ function wrapped(W, H, box, fn, wrapY = true) {
 }
 
 /** Each stone its own tone, a little bluer or greyer. */
-function toned(base, R, tone = M.tone) {
+export function toned(base, R, tone = M.tone) {
   const k = 1 + (R() - 0.5) * 2 * tone;
   const hue = (R() - 0.5) * 0.05;
   return lum([base[0] * (1 - hue), base[1], base[2] * (1 + hue)], k);
@@ -606,7 +606,7 @@ export const floorCanvas = () =>
   paving(131, M.floorPx, M.floorTiles, M.floor, M.mortar, { cells: M.floorCells, sizes: M.floorSizes, joint: M.floorJoint, wander: 0.075 }, { moss: M.floorMoss, cracks: 0.07, facet: M.floorFacet, tone: M.floorTone, relief: M.floorRelief });
 
 /** An irregular flat-sided shape about (cx, cy). */
-function shard(R, cx, cy, rx, ry, turn, n = 4 + Math.floor(R() * 4)) {
+export function shard(R, cx, cy, rx, ry, turn, n = 4 + Math.floor(R() * 4)) {
   const c = Math.cos(turn);
   const t = Math.sin(turn);
   let a = R() * 6.28;
@@ -756,11 +756,11 @@ export function faceCanvas() {
   return c;
 }
 
-const cached = (make) => {
+export const cached = (make) => {
   let t = null;
   return () => (t ??= make());
 };
-const flat = (c, tiles) => {
+export const flat = (c, tiles) => {
   const t = toTexture(c, { color: true });
   t.flipY = false; // the canvas's top is north, up the screen
   t.userData.tiles = tiles;
@@ -781,7 +781,7 @@ export const faceTexture = cached(() => {
 const COPE = 1; // tiles: how deep the coping runs back from a wall's edge
 
 /** A closed wall outline (tiles) by distance along it; the wall is on its +normal side. */
-function outlineOf(pts) {
+export function outlineOf(pts) {
   const n = pts.length;
   const at = [0];
   for (let i = 0; i < n; i++) at.push(at[i] + Math.hypot(pts[(i + 1) % n].x - pts[i].x, pts[(i + 1) % n].z - pts[i].z));

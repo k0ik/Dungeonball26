@@ -84,6 +84,7 @@ export function createLighting(scene) {
   let torchPool = L.torchPool; // the theme can change these (setTorch)
   let poolScale = 1;
   let swordColor = L.itemPools.sword.color;
+  let objectLight = 1;
   const bright = torchCol.clone().multiplyScalar(torchPool);
   const dark = bright.clone();
   torchPool = 1;
@@ -115,7 +116,8 @@ export function createLighting(scene) {
      * floor, and a scale on every other pool (enemies, chests, lava...).
      * Under a brighter board the pools need less to read.
      */
-    setTorch({ color = L.torchColor, pool = L.torchPool, pools = 1, light = L.torchColor, gain = null, sword = L.itemPools.sword.color } = {}) {
+    setTorch({ color = L.torchColor, pool = L.torchPool, pools = 1, light = L.torchColor, gain = null, sword = L.itemPools.sword.color, lightScale = 1 } = {}) {
+      objectLight = lightScale; // (the torch on the round objects nearby)
       swordColor = sword;
       // `gain`: the pool's [r, g, b] outright, in linear light. A negative blue
       // soaks up the ambient's blue near the flame, so blue slate turns amber
@@ -159,7 +161,7 @@ export function createLighting(scene) {
       // Your torch, out while you're a skull (knocked out).
       add(hero.x, hero.z, L.torchPoolRadius, torchCol, hero.inert ? 0 : torchPool);
       torch.position.set(hero.x, L.torchHeight, hero.z);
-      torch.intensity = hero.inert ? 0 : L.torchLight;
+      torch.intensity = hero.inert ? 0 : L.torchLight * (objectLight + (1 - objectLight) * cut);
       for (const b of balls) {
         if (b.kind !== 'enemy' || b.dead) continue;
         const type = b.type && CONFIG.enemy.types[b.type];

@@ -1,4 +1,4 @@
-// The dungeon's raw canvas textures as PNGs, straight from the code that
+// A theme's raw canvas textures as PNGs (a level's own theme: the dungeon's or the Meadow's), straight from the code that
 // draws them (no renderer, no lighting): the floor, a level's wall caps (its
 // coping is laid per level), the wall faces, the earth outside and the wall moss.
 //

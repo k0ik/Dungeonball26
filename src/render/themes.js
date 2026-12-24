@@ -10,10 +10,11 @@
 
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { grassTexture, earthTexture, strataTexture } from './textures.js';
 import { floorTexture, earthTexture as groundTexture, faceTexture, levelMaps } from './moonlit.js';
+import * as woodland from './woodland.js';
 
 const M = CONFIG.textures.moonlit;
+const D = CONFIG.textures.woodland;
 const DUNGEON_AMBIENT = 0.72;
 
 /**
@@ -67,20 +68,31 @@ export const THEMES = {
     torch: { gain: [5.2, 1.45, -1.6], pools: 0.4, light: 0xffc078, sword: 0xfff0dc }, // amber on the stone (see lighting.setTorch); the palette's #FFC078 on objects
     bloom: 0.35, // the glow's strength, a share of render.bloom.strength
   },
-  // The meadow (your mockup): outdoors. Packed earth underfoot; the walls
-  // are banks of earth, grass on top with a ragged fringe hanging over
-  // bands of tan, orange and red-brown soil; grass and pebbles run on past
-  // the level; it's daylight (the board barely dims away from the pools).
+  // The meadow, "Woodland & Red Clay" (render/woodland.js): a clearing of
+  // red clay sunk in woodland turf, dark earth cliffs between them. Plain
+  // daylight: no torch pool, only a breath of warmth round your ball.
   meadow: {
     name: 'Meadow',
-    surfaces: { floor: earthTexture, cap: grassTexture, sides: strataTexture, halfOffset: 0.5 },
-    // (Near white: the textures carry the colour; the sides shade by which way they face.)
-    colors: { floor: 0xe7e7e7, wallTop: 0xe7e7e7, halfWallTop: 0xdcdcdc, wallFront: 0xd8d8d8, wallSide: 0xc6c6c6, wallBack: 0xb4b4b4 },
-    background: 0x45662a, // the grass past the last ring, a little darker
-    borderFade: 0.97,
-    ambient: 0.82,
-    vignette: 0.25,
-    bloom: 1,
+    surfaces: {
+      floor: woodland.clayTexture,
+      cap: woodland.turfTexture,
+      sides: woodland.cliffTexture,
+      halfOffset: 1 / (1 + CONFIG.render.halfWallShare), // half-walls have a strip of their own
+      wrapSides: true,
+      contact: D.contact,
+    },
+    levelMaps: woodland.levelMaps, // each level's turf edges, along its wall outlines
+    // (0xe7e7e7 shows a texture as painted; the sides shade by which way they face.)
+    colors: { floor: 0xe7e7e7, wallTop: 0xe7e7e7, halfWallTop: 0xdedede, wallFront: 0xe7e7e7, wallSide: 0xd2d2d2, wallBack: 0xc0c0c0 },
+    background: 0x2f3d1a, // the woods, off past the turf
+    dimBackground: true,
+    ringEnd: tintFor(0x2f3d1a, D.grass),
+    borderFade: 0.95,
+    ambient: 1,
+    vignette: 0.28,
+    vignetteColor: '16, 18, 8',
+    torch: { gain: [0.16, 0.13, 0.07], pools: 0.22, light: 0xfff0d8, lightScale: 0.35, sword: 0xb4d2ff },
+    bloom: 0.7,
   },
 };
 

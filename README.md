@@ -16,7 +16,7 @@ npm run dev     # then open the printed URL
 npm test        # physics, aim and level-loader unit tests
 npm run build:page -- out.html   # one self-contained HTML page, for sharing a playable snapshot
 npm run contact-sheet -- out/     # art reference: every enemy, object, wall and floor, one PNG per theme
-npm run export-textures -- out/   # the dungeon's raw canvas textures as PNGs (add a level name for its wall caps)
+npm run export-textures -- out/   # a theme's raw canvas textures as PNGs (add a level name, for its theme and wall caps)
 ```
 
 Controls: press on the ball, drag back away from where you want to go, release. Release close to the ball (where the preview disappears) to cancel. `d` toggles the debug overlay (or add `?debug` to the URL), `r` respawns the hero. Reaching the green exit loads the next level; `n` skips to it, and a level opens directly from its id in the URL hash (`#long-hall`, `#breakables`, `#one-key`, `#warrens`, `#untitled`).

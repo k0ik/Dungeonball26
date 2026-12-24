@@ -50,7 +50,7 @@ const LEVELS = [
   { id: 'enemytester01', name: 'The Hallway', text: enemytester01 },
   { id: 'spider-den', name: 'Spider Den', text: spiderDen },
   { id: 'the-onion', name: 'The Onion', text: theOnion },
-  { id: 'the-champ', name: 'The Champ', text: theChamp },
+  { id: 'the-champ', name: 'Hit and Run (The Champ)', text: theChamp },
   { id: 'hazardous-materials', name: 'Hazardous Materials', text: hazardousMaterials },
   { id: 'crawlspace', name: 'Crawlspace', text: crawlspace },
   { id: 'castle-claude', name: 'Castle Claude', text: castleClaude },

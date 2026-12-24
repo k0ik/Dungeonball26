@@ -3309,7 +3309,7 @@ export function createGame(container, levels, startIndex = 0) {
       if (state.returnBoost > 0) state.returnBoost = rig.settled ? 0 : state.returnBoost - dt;
     }
     rig.updateShake(realDt);
-    lighting.update(realDt, hero, world.balls, world.statics, level.exits, level.lavas ?? []);
+    lighting.update(realDt, hero, world.balls, world.statics, level.exits, level.lavas ?? [], world.items);
     // The kill cam's jump cut renders from its own camera; the HP bars and
     // labels (placed for the usual camera) hide meanwhile.
     const cutting = !!state.killCut?.cam;

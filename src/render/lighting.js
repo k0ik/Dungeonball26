@@ -83,6 +83,7 @@ export function createLighting(scene) {
   const torchCol = new THREE.Color(L.torchColor);
   let torchPool = L.torchPool; // the theme can change these (setTorch)
   let poolScale = 1;
+  let swordColor = L.itemPools.sword.color;
   const bright = torchCol.clone().multiplyScalar(torchPool);
   const dark = bright.clone();
   torchPool = 1;
@@ -114,7 +115,8 @@ export function createLighting(scene) {
      * floor, and a scale on every other pool (enemies, chests, lava...).
      * Under a brighter board the pools need less to read.
      */
-    setTorch({ color = L.torchColor, pool = L.torchPool, pools = 1, light = L.torchColor, gain = null } = {}) {
+    setTorch({ color = L.torchColor, pool = L.torchPool, pools = 1, light = L.torchColor, gain = null, sword = L.itemPools.sword.color } = {}) {
+      swordColor = sword;
       // `gain`: the pool's [r, g, b] outright, in linear light. A negative blue
       // soaks up the ambient's blue near the flame, so blue slate turns amber
       // under it instead of mauve.
@@ -142,7 +144,7 @@ export function createLighting(scene) {
       flashLight.position.set(x, 1.2, z);
       flashLight.intensity = L.flashLight;
     },
-    update(dt, hero, balls, statics, exits = [], lavas = []) {
+    update(dt, hero, balls, statics, exits = [], lavas = [], items = []) {
       candidates.length = 0;
       dt = Math.max(0, dt);
       cut = cutOn ? Math.min(1, cut + dt / L.cutDarkenSeconds) : Math.max(0, cut - dt / L.cutDarkenSeconds);
@@ -171,6 +173,12 @@ export function createLighting(scene) {
       if (L.exitPool > 0) for (const e of exits) add(e.col + 0.5, e.row + 0.5, L.exitPoolRadius, exitCol, L.exitPool * pulse);
       // Lava glows, flickering a little.
       for (const t of lavas) add(t.col + 0.5, t.row + 0.5, L.lavaPoolRadius, lavaCol, L.lavaPool * (0.85 + 0.15 * Math.sin(clock * 3.1 + t.col * 1.7 + t.row)));
+      // Swords and shields on the floor.
+      const breath = 1 - L.itemPulseDepth * 0.5 * (1 - Math.cos(clock * L.itemPulseHz * Math.PI * 2));
+      for (const it of items) {
+        const p = L.itemPools[it.kind];
+        if (p) add(it.x, it.z, L.itemPoolRadius, tmp.set(it.kind === 'sword' ? swordColor : p.color), (p.pool * breath) / poolScale);
+      }
       for (const s of statics) {
         if (s.kind === 'chest') {
           // An opened chest's light goes out, fading over chestFadeSeconds.

@@ -63,7 +63,7 @@ export const THEMES = {
     vignette: 0.6,
     vignetteFrom: '42%', // it starts further in than the usual 55%, to draw the eye to the room
     vignetteColor: '10, 13, 20', // a cool dark
-    torch: { gain: [5.2, 1.45, -1.6], pools: 0.4, light: 0xffc078 }, // amber on the stone (see lighting.setTorch); the palette's #FFC078 on objects
+    torch: { gain: [5.2, 1.45, -1.6], pools: 0.4, light: 0xffc078, sword: 0xfff0dc }, // amber on the stone (see lighting.setTorch); the palette's #FFC078 on objects
     bloom: 0.35, // the glow's strength, a share of render.bloom.strength
   },
   // The meadow (your mockup): outdoors. Packed earth underfoot; the walls

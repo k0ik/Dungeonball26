@@ -437,6 +437,7 @@ export const CONFIG = {
     chestCoinStagger: 0.035, // seconds between one coin and the next
     chestCoinFlash: 0.3, // fraction of the flight, at the end, spent flashing
     coinSpin: 1.6, // radians per second; every coin on the floor shares one angle
+    swordLean: 1.4, // radians a sword on the floor leans over from upright, its flat to the camera, so its whole shape sweeps round as it turns (upright, you mostly saw the blade's end)
     itemSpin: 1.6, // other pickups: every one of a kind shares one angle and bob
     collectHopHeight: 0.8, // a taken coin hops this high (tiles), flashes and vanishes
     collectHopTime: 0.4,
@@ -1336,6 +1337,12 @@ export const CONFIG = {
     chestPool: 1.8, // gold, while it's closed
     chestPoolRadius: 2.0,
     chestFadeSeconds: 0.6, // an opened chest's glow dies away over this
+    // Pickups that are easy to miss: a light under them, breathing slowly.
+    // (Strengths as they are: a theme's `pools` scale leaves these alone.)
+    itemPools: { sword: { color: 0xb4d2ff, pool: 3.4 }, shield: { color: 0x9accff, pool: 3 } }, // silvery on the Meadow's brown earth (the Dungeon's blue slate needs its own: `sword` in its theme's torch); pale blue
+    itemPoolRadius: 1.15,
+    itemPulseHz: 0.5,
+    itemPulseDepth: 0.3, // how far it dims between peaks
     explosivePool: 1.2, // a low red glow
     explosivePoolRadius: 1.8,
     exitColor: 0x4a78d8, // the exit's glow, from the stairwell: a muted blue (it was green)

@@ -56,6 +56,22 @@ const shadowGeo = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2);
 const shadowMaterial = new THREE.MeshBasicMaterial({ color: CONFIG.colors.shadow, transparent: true, opacity: 0.35, depthWrite: false });
 shadowMaterial.userData.keep = true; // shared: never disposed (dispose.js)
 
+/**
+ * A sword on the floor leans over (loot.swordLean), handle raised off the
+ * floor and point dropped, turning about its middle. Only there: held, in the
+ * shop and in the inspector it keeps its own stance.
+ */
+function leanSword(g) {
+  const pose = new THREE.Group();
+  const body = new THREE.Group();
+  body.add(...g.children.filter((c) => c !== g.userData.shadow));
+  body.position.y = -0.28; // its middle, from pommel to point
+  pose.add(body);
+  pose.rotation.x = CONFIG.loot.swordLean;
+  pose.position.y = 0.28;
+  g.add(pose);
+}
+
 export function itemMesh(item) {
   const { kind } = item;
   const g = new THREE.Group();
@@ -229,6 +245,7 @@ export function createItemsView(scene) {
       for (const item of items) {
         if (views.has(item)) continue;
         const g = itemMesh(item);
+        if (item.kind === 'sword') leanSword(g);
         g.position.set(item.x, 0, item.z);
         root.add(g);
         views.set(item, g);
@@ -298,6 +315,7 @@ export function createItemsView(scene) {
           sh.position.y = (0.006 - g.position.y) / g.scale.y;
           const lift = Math.max(0, g.position.y - 0.04);
           sh.scale.setScalar((SHADOW_RADIUS[item.kind] / (item.kind === 'key' ? 1.5 : 1)) * Math.max(0.5, 1 - lift * 0.8));
+          if (item.kind === 'sword') sh.scale.z *= 2; // (long, under the leaning blade)
         }
       }
     },

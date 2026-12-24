@@ -61,7 +61,7 @@ Every value below is a starting point to tune by feel. Distances are in tiles.
 | Friction | 1.246875 tiles/s² constant | About 8.3 s and 43 tiles to stop from full power on open floor. Halved from 3.5 after playtesting, then cut by another quarter (what the Athletic card used to give) to make play livelier and more chaotic, then by 5% more |
 | Barrel kick | +1.5 tiles/s | Barrels are pinball bumpers for every ball (you, enemies, tool balls): bouncing off one adds 1.5 tiles/s along the bounce (`physics.barrelKick`, never above the 10.35 tiles/s max launch speed), up to 3 times per barrel per ball each move (`physics.barrelKicksPerBumper`). Chests and enemies don't kick unless you hold Elasticity. The aim preview includes it |
 | Stop threshold | 0.25 tiles/s | Below this a ball counts as at rest |
-| Wall bounce | keeps 90% of speed | High bounce, as requested |
+| Wall bounce | keeps 90% of speed | High bounce, as requested. (Bug fixed, your report: on a flat wall just beside a square corner, a doorway's or a half-wall's, a fast ball could be thrown off at a wild angle: the corner's other side pushed on it too.) |
 | Barrel and chest bounce | keeps 70% of speed | Loses some speed on impact |
 | Ball-to-ball collision | by weight (a basic enemy weighs the same as you, a Brute 3 times as much), keeps 90% | Pool-style momentum transfer |
 | Enemy lunge speed | 6 tiles/s | Fixed for every enemy in the MVP |

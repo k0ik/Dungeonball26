@@ -268,8 +268,11 @@ export function wallContacts(geom, x, z, r) {
     const c = closestOn(p, x, z);
     if (c.d >= r) continue;
     // A clamped end is someone else's piece (the next arc or run), except
-    // at a sharp outside corner, which only the ends can touch.
-    if (!c.inRange && !c.cap) continue;
+    // at a sharp outside corner, which only the ends can touch, and only from
+    // out past it: with the centre behind this piece (sign < 0) the ball is
+    // over the corner's other side, whose own contact is the true one. (Counted
+    // too, it threw a ball off a flat wall by a doorway at a wild angle.)
+    if (!c.inRange && !(c.cap && c.sign > 0)) continue;
     out.push({ nx: c.nx, nz: c.nz, depth: c.sign > 0 ? r - c.d : r + c.d, prim: p });
   }
   return out;

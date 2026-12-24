@@ -219,3 +219,31 @@ test('in every level a ball can still roll to every exit and key', async () => {
     }
   }
 });
+
+test('a flat wall beside a square corner (a doorway) bounces true, right up to the corner', () => {
+  // (A bug report: the corner's other side pushed too, and threw the ball off at a wild angle.)
+  const level = parseLevel(`3##########
+#.........#
+#.........#
+#.........#
+#####B#####
+#.........#
+#S..b.....#
+###########`);
+  level.tiles[4][5] = 'floor'; // the door, open
+  for (const [x0, dx] of [[4, 0.21], [7, -0.21]]) {
+    for (let speed = 3; speed <= 14; speed += 0.5) {
+      for (let off = 0; off < 0.5; off += 0.03) {
+        const world = createWorld(level);
+        const b = createBall({ x: x0 + Math.sign(dx) * off, z: 2, kind: 'hero' });
+        b.vx = dx * speed;
+        b.vz = Math.sqrt(1 - dx * dx) * speed;
+        world.balls.push(b);
+        for (let i = 0; i < 400 && b.vz > 0 && b.z < 4; i++) stepWorld(world);
+        if (b.z >= 4 || Math.abs(b.x - 5.5) < 0.5) continue; // through the doorway, or off its very corner
+        const s = Math.hypot(b.vx, b.vz);
+        assert.ok(Math.abs(b.vx / s - dx) < 0.01, `speed ${speed}, x ${b.x.toFixed(2)}: heading ${(b.vx / s).toFixed(2)}, expected ${dx}`);
+      }
+    }
+  }
+});

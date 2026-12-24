@@ -1355,8 +1355,11 @@ function traceStones(lab, mw, mh, polys) {
     }
   }
   const out = [];
+  const rest = [];
+  const rings = [];
   for (const m of next.values()) {
     let ring = [];
+    const others = [];
     for (const start of m.keys()) {
       const path = [];
       let k = start;
@@ -1364,8 +1367,17 @@ function traceStones(lab, mw, mh, polys) {
         path.push(k);
         k = m.get(k).pop();
       }
-      if (path.length > ring.length) ring = path;
+      if (path.length > ring.length) {
+        others.push(ring);
+        ring = path;
+      } else others.push(path);
     }
+    rings.push(ring);
+    // A neighbour can cut a stone in two: every piece of it is a stone, or
+    // there'd be a hole in the wall. (Rings the other way round are holes in it.)
+    for (const o of others) if (o.length >= 8 && area2(o.map((k) => [k % w1, Math.floor(k / w1)])) >= 12) rest.push(o);
+  }
+  for (const ring of [...rings, ...rest]) {
     if (ring.length < 8) continue;
     out.push(
       ring.map((k) => {

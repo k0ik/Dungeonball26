@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { toonMaterial, outlineHullMaterial, outlineLineMaterial } from './materials.js';
+import { toonMaterial, outlineHullMaterial, outlineLineMaterial, fadeMaterial } from './materials.js';
 import { staveTexture, bombPlateTexture, chestTexture } from './textures.js';
 import { disposeTree } from './dispose.js';
 
@@ -279,14 +279,7 @@ export function createObjectsView(scene) {
         if (!near && v.opacity > 0.995) v.opacity = 1;
         const see = v.opacity < 1;
         if (v.hull) v.hull.visible = !see; // a barrel's dark outline shell would show through as a blob
-        for (const m of v.fadeMaterials) {
-          if (m.transparent !== see) {
-            m.transparent = see;
-            m.depthWrite = !see;
-            m.needsUpdate = true;
-          }
-          m.opacity = see ? v.opacity : 1;
-        }
+        for (const m of v.fadeMaterials) fadeMaterial(m, see ? v.opacity : 1, see);
       }
     },
     update(dt) {

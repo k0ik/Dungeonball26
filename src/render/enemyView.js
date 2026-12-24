@@ -7,7 +7,7 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createSquash } from './squash.js';
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { toonMaterial, outlineHullMaterial, clearOccluder, matteGradient } from './materials.js';
+import { toonMaterial, outlineHullMaterial, clearOccluder, matteGradient, fadeMaterial } from './materials.js';
 import { createBreather } from './breathe.js';
 import { createBlinker } from './blink.js';
 import { calmFace, angryFace, goblinCalmFace, goblinAngryFace, bruteCalmFace, bruteAngryFace, tarantulaCalmFace, tarantulaAngryFace, beachCoolFace, beachExcitedFace, beachHurtFace, ghostIdleFace, ghostAwareFace, ghostAttackFace, ghostHurtFace, golemIdleFace, golemAwareFace, golemAttackFace, golemHurtFace, lavaIdleFace, lavaSurprisedFace, lavaMeanFace, lavaOuchFace, jekyllSleepFace, jekyllWokenFace, jekyllAttackFace, ouchFace, deadFace, faceCap, faceRoller, blinkOf } from './faces.js';
@@ -948,10 +948,7 @@ export function createEnemyView(ball) {
         const see = opacity < 0.99;
         for (const m of [body.material, face?.material]) {
           if (!m) continue;
-          if (m.transparent !== see) {
-            m.transparent = see;
-            m.depthWrite = !see;
-            m.needsUpdate = true; // switching to see-through needs a recompile
+          if (fadeMaterial(m, opacity, see)) {
             // See-through, it draws in the transparent pass, where the walls
             // also draw (renderOrder 5) and would paint over it, your report
             // of walls clipping a faded Ghost: draw it after them, so only a
@@ -960,7 +957,6 @@ export function createEnemyView(ball) {
               if (o.material === m) o.renderOrder = see ? SEE_THROUGH_ORDER : 0;
             });
           }
-          m.opacity = opacity;
         }
         // The black outline is a shell behind the ball: through a see-through
         // body it would read as a dark blob, so it goes while faded.

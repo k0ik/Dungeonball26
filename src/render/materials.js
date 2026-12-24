@@ -242,3 +242,21 @@ export function silverMaterial(color = 0xffffff, extra = {}) {
   }
   return new THREE.MeshMatcapMaterial({ color, matcap: silverMatcap, ...extra });
 }
+
+/**
+ * Fade a material that's usually solid, and put it back as it was. Some are
+ * see-through to begin with (a face is a drawing on a clear sheet): coming
+ * back, those must stay so, or every soft edge in them turns hard and thick.
+ * Returns true when it has just switched, one way or the other.
+ */
+export function fadeMaterial(m, opacity, see) {
+  m.opacity = opacity;
+  if (!!m.userData.faded === see) return false;
+  if (see) m.userData.faded = { transparent: m.transparent, depthWrite: m.depthWrite };
+  const was = m.userData.faded;
+  m.transparent = see || was.transparent;
+  m.depthWrite = !see && was.depthWrite;
+  if (!see) m.userData.faded = null;
+  m.needsUpdate = true; // switching to see-through needs a recompile
+  return true;
+}

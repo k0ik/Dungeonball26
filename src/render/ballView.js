@@ -6,7 +6,7 @@
 import { createSquash } from './squash.js';
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { toonMaterial, silverMaterial, ivoryMaterial, outlineHullMaterial, clearOccluder } from './materials.js';
+import { toonMaterial, silverMaterial, ivoryMaterial, outlineHullMaterial, clearOccluder, fadeMaterial } from './materials.js';
 import { heroFaces, faceCap, faceRoller, skullTexture } from './faces.js';
 import { createBreather } from './breathe.js';
 import { createBlinker } from './blink.js';
@@ -173,13 +173,7 @@ export function createBallView(ball, { color, stripe, silver = false, finish = s
         if (seeThrough > 0.99 && !ball.passing) seeThrough = 1;
         const see = seeThrough < 1;
         for (const m of [body.material, face?.material]) {
-          if (!m) continue;
-          if (m.transparent !== see) {
-            m.transparent = see;
-            m.depthWrite = !see;
-            m.needsUpdate = true;
-          }
-          m.opacity = seeThrough;
+          if (m) fadeMaterial(m, seeThrough, see);
         }
         outline.visible = !see;
       }

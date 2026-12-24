@@ -1244,7 +1244,8 @@ export function faceCap(texture, r) {
   // alphaTest: the drawing's empty corners must not write depth, or a wall
   // drawn after it (walls are in the transparent pass) is cut away there.
   // (0.1, not 0.5: at 0.5 a small, zoomed-out face lost its thin strokes.
-  // The fat, blocky faces you saw came from the adaptive resolution, not this.)
+  // The fat, blocky faces you saw came from a face losing its transparency
+  // for good once its ball had faded and come back: see fadeMaterial.)
   const face = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: texture, transparent: true, alphaTest: 0.1 }));
   const pivot = new THREE.Group();
   pivot.position.y = r;

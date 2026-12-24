@@ -1525,11 +1525,14 @@ export const CONFIG = {
       sidePxPerTile: 192,
       faceJoint: [0.008, 0.03],
       faceMoss: 5, // runs of moss along the foot, in each strip
-      copeStones: [0.95, 1.7], // coping stones' lengths along a wall
+      copeStones: [0.95, 1.7], // coping stones' lengths along a wall...
+      copeVary: 0.35, // ...each this much longer or shorter than its neighbours
+      copeArms: [0.28, 0.5], // tiles a stone at a junction reaches into each arm
       leastCope: 0.5, // square tiles: a smaller scrap of coping joins its neighbours
       capPxPerTile: 96, // each level's cap map resolution...
       capMaxPx: 6e6, // ...lowered for big levels to stay under this many pixels
       capJointWidth: [0.02, 0.055],
+      nick: 0.04, // a joint opens up to this much wider at the wall's edge
       capCracks: 0.16, // share of coping stones with an old fracture
       capChips: 0.045, // chance of a flake gone, every 0.05 tiles of edge
       fineMoss: 0.55, // share of moss patches that are thin and finely branched
@@ -1572,6 +1575,42 @@ export const CONFIG = {
       capMaxPx: 6e6,
       fallEvery: 5, // about how far apart crumbs and pebbles lie along the cliffs' feet
       contact: { soft: 0.6, softBlur: 0.36, fall: [0, 0], tight: 0.6, tightBlur: 0.1, pxPerTile: 32 }, // the shadow at the cliffs' feet (as moonlit.contact, gentler)
+    },
+    // The Palace's look (src/render/palace.js, src/render/palaceProps.js), your
+    // brief and palette. Painted in these sRGB colours; sizes in tiles.
+    palace: {
+      wood: 0x603c27, // the floor: warm walnut...
+      woodLight: 0x86532f, // ...toward amber
+      woodDark: 0x40251a,
+      seam: 0x1d110c,
+      paper: 0x65185a, // wallpaper: royal aubergine
+      paperStripe: 0xb22a72, // wine magenta
+      board: 0x3d251a, // baseboards: dark walnut
+      stone: 0xd0c2b1, // wall caps: warm limestone
+      stoneJoint: 0x6e5d50,
+      beyond: 0x261d1a, // past the walls
+      floorTiles: 12, // the floor texture covers this many tiles each way
+      floorPx: 1152,
+      planks: 36, // rows of boards in it (three to a tile)
+      plankLength: [2, 4.6],
+      plankTone: 0.24, // each board this much lighter or darker
+      knots: 8, // in the whole texture
+      sideTiles: 8, // the wallpaper texture is this many tiles long...
+      stripeGroups: 13, // ...with this many groups of stripes
+      stripes: 4, // in each group...
+      stripeWidth: 0.026, // ...this wide...
+      stripePitch: 0.05, // ...this far apart, middle to middle
+      sidePxPerTile: 192,
+      lip: 0.1, // share of a wall's face: the cap's edge at the top...
+      baseboard: 0.26, // ...and the baseboard at its foot
+      outerFace: 0.36, // tiles of the walls' outer face showing below them
+      capPxPerTile: 96,
+      capMaxPx: 6e6,
+      // Its coping, against the dungeon's (textures.moonlit): cut square and even, whole and clean.
+      cope: { copeStones: [1.25, 1.55], copeVary: 0.08, copeArms: [0.4, 0.4], capJointWidth: [0.03, 0.036], nick: 0.006, rough: 0.002, tone: 0.035, over: 4 },
+      contact: { soft: 0.6, softBlur: 0.36, fall: [0, 0], tight: 0.66, tightBlur: 0.1, pxPerTile: 32 },
+      // Its barrels and chests (toon colours).
+      props: { purple: 0x78258b, purpleTop: 0x8e33a0, red: 0xc52b25, redTop: 0xe0352c, cross: 0x7d1015, gold: 0xdda332, rivet: 0xf6cf70, line: 0x1c0d12, inside: 0x2c0c2e, lining: 0x6a1a45 },
     },
   },
 

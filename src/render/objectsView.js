@@ -10,7 +10,7 @@ import { floorShadow } from './floorShadow.js';
 
 const C = CONFIG.colors;
 const O = CONFIG.objects;
-const BARREL_HEIGHT = 0.66;
+export const BARREL_HEIGHT = 0.66;
 const CHEST_HEIGHT = 0.4;
 
 // A barrel: bulging staves (a lathe) with two raised iron hoops and an inset
@@ -20,11 +20,11 @@ const CHEST_HEIGHT = 0.4;
 // split, chipped staves, darker, the lid knocked askew and the barrel leaning.
 const BARREL_END = 0.84; // the ends' radius, as a share of the bulge's
 
-function barrelProfile(R, H) {
+export function barrelProfile(R, H, end = BARREL_END) {
   const pts = [];
   for (let i = 0; i <= 12; i++) {
     const t = i / 12;
-    pts.push(new THREE.Vector2(R * (BARREL_END + (1 - BARREL_END) * Math.sin(Math.PI * t)), -H / 2 + H * t));
+    pts.push(new THREE.Vector2(R * (end + (1 - end) * Math.sin(Math.PI * t)), -H / 2 + H * t));
   }
   return pts;
 }
@@ -208,6 +208,13 @@ export function chestMesh() {
   return { group, hinge, hulls, fadeMaterials: [mat, lidMat, iron, gold, keyhole, lines, inner, seam], opacity: 1 };
 }
 
+/** A barrel, red barrel or chest, in its theme's own look (`props`, render/themes.js) or the usual one. */
+export function propMesh(kind, props = null) {
+  if (props?.[kind]) return props[kind]();
+  if (kind === 'chest') return chestMesh();
+  return kind === 'explosive' ? barrelMesh(C.explosive, C.explosiveTop, true) : barrelMesh(C.barrel, C.barrelTop);
+}
+
 export function createObjectsView(scene) {
   const root = new THREE.Group();
   scene.add(root);
@@ -216,8 +223,8 @@ export function createObjectsView(scene) {
   const blastGeo = new THREE.SphereGeometry(1, 20, 14);
 
   return {
-    /** Build meshes for a level's statics (replacing any previous level's). */
-    build(statics) {
+    /** Build meshes for a level's statics (replacing any previous level's), as its theme draws them. */
+    build(statics, props = null) {
       for (const v of views.values()) {
         root.remove(v.group, v.shadow);
         disposeTree(v.group);
@@ -225,10 +232,7 @@ export function createObjectsView(scene) {
       }
       views.clear();
       for (const s of statics) {
-        let v;
-        if (s.kind === 'barrel') v = { ...barrelMesh(C.barrel, C.barrelTop), kind: s.kind };
-        else if (s.kind === 'explosive') v = { ...barrelMesh(C.explosive, C.explosiveTop, true), kind: s.kind };
-        else v = { ...chestMesh(), kind: s.kind };
+        const v = { ...propMesh(s.kind, props), kind: s.kind };
         v.group.position.set(s.x, 0, s.z);
         v.shake = 0;
         v.pop = -1;

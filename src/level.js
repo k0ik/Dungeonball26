@@ -57,7 +57,7 @@ export const LEGEND = {
 export const SPECIES = { i: 'ice', l: 'sticky', p: 'rubber', m: 'brute', g: 'golem', d: 'bomb', j: 'jekyll', h: 'ghost', t: 'tarantula', D: 'dummy', e: 'eye', L: 'lavaGolem' };
 export const LEVELLESS = ['golem', 'lavaGolem', 'bomb', 'dummy'];
 // The themes a level can name (their artwork is in src/render/themes.js).
-export const THEME_IDS = ['dungeon', 'meadow'];
+export const THEME_IDS = ['dungeon', 'meadow', 'palace'];
 for (const ch of Object.keys(SPECIES)) LEGEND[ch] = 'enemy';
 
 import { CONFIG } from './config.js';

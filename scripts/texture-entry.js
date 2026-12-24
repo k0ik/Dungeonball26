@@ -1,19 +1,23 @@
-// Bundled by scripts/export-textures.mjs: draws the dungeon's raw canvas textures.
+// Bundled by scripts/export-textures.mjs: draws a theme's raw canvas textures.
 import { parseLevel } from '../src/level.js';
 import { floorCanvas, earthCanvas, faceCanvas, levelCanvases } from '../src/render/moonlit.js';
 import * as woodland from '../src/render/woodland.js';
+import * as palace from '../src/render/palace.js';
 import { wallOutlines } from '../src/render/wallOutlines.js';
 
 window.drawTextures = (text) => {
   const level = parseLevel(text, 'export');
   const url = (c) => c.toDataURL('image/png');
   const time = (f) => { const t = performance.now(); const v = f(); return [v, Math.round(performance.now() - t)]; };
-  const meadow = level.theme === 'meadow';
-  const [shared, a] = time(() => meadow
-    ? { 'floor': woodland.clayCanvas(), 'turf': woodland.turfCanvas(), 'wall-face': woodland.cliffCanvas() }
-    : { 'floor': floorCanvas(), 'earth': earthCanvas(), 'wall-face': faceCanvas() });
+  const themes = {
+    dungeon: [() => ({ 'floor': floorCanvas(), 'earth': earthCanvas(), 'wall-face': faceCanvas() }), levelCanvases],
+    meadow: [() => ({ 'floor': woodland.clayCanvas(), 'turf': woodland.turfCanvas(), 'wall-face': woodland.cliffCanvas() }), woodland.levelCanvases],
+    palace: [() => ({ 'floor': palace.woodCanvas(), 'wall-face': palace.paperCanvas() }), palace.levelCanvases],
+  };
+  const [draw, lay] = themes[level.theme];
+  const [shared, a] = time(draw);
   const { walls, solids } = wallOutlines(level);
-  const [own, b] = time(() => (meadow ? woodland.levelCanvases : levelCanvases)(level, walls, solids));
-  const all = { ...shared, 'wall-cap': own.cap, 'wall-moss': own.moss };
+  const [own, b] = time(() => lay(level, walls, solids));
+  const all = { ...shared, 'wall-cap': own.cap, ...(own.moss ? { 'wall-moss': own.moss } : {}) };
   return { ms: [a, b], images: Object.fromEntries(Object.entries(all).map(([k, c]) => [k, url(c)])) };
 };

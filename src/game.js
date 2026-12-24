@@ -42,7 +42,7 @@ import { createViewCam } from './render/viewCam.js';
 import { createAudio } from './audio.js';
 import { createObjects, resolveObjects, blastObjects } from './objects.js';
 import { rollLoot, rollEnemyDrops, canCollect, collect, swingSword, endSwordShot, coinStreakBonus, hurtGold, splitGold } from './loot.js';
-import { createObjectsView, barrelMesh, chestMesh } from './render/objectsView.js';
+import { createObjectsView, propMesh } from './render/objectsView.js';
 import { createInspector } from './render/inspectView.js';
 import { createShopView } from './render/shopView.js';
 import { createIceView } from './render/iceView.js';
@@ -431,7 +431,7 @@ export function createGame(container, levels, startIndex = 0) {
     for (const p of level.pickups ?? []) world.items.push({ kind: p.kind, ...tileCenter(p) }); // placed potions, swords and shields
     state.shotCoins = 0;
     state.keys = []; // unused keys don't carry over (and a game over takes them back)
-    objectsView.build(world.statics);
+    objectsView.build(world.statics, theme.props);
     effects.clear();
     doorsView.build(level);
     applyCards(); // hero-side card effects (Athletic)
@@ -962,11 +962,10 @@ export function createGame(container, levels, startIndex = 0) {
       };
     }
     const info = X[thing.kind] ?? { name: thing.kind, text: '' };
-    const C = CONFIG.colors;
     return {
       name: info.name,
       text: info.text,
-      build: () => ({ object: (thing.kind === 'chest' ? chestMesh() : thing.kind === 'explosive' ? barrelMesh(C.explosive, C.explosiveTop, true) : barrelMesh(C.barrel, C.barrelTop)).group }),
+      build: () => ({ object: propMesh(thing.kind, themeOf(level.theme).props).group }),
     };
   }
 

@@ -12,9 +12,13 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { floorTexture, earthTexture as groundTexture, faceTexture, levelMaps } from './moonlit.js';
 import * as woodland from './woodland.js';
+import * as palace from './palace.js';
+import { royalBarrel, royalChest } from './palaceProps.js';
 
 const M = CONFIG.textures.moonlit;
 const D = CONFIG.textures.woodland;
+const P = CONFIG.textures.palace;
+const PALACE_AMBIENT = 0.86;
 const DUNGEON_AMBIENT = 0.72;
 
 /**
@@ -93,6 +97,36 @@ export const THEMES = {
     vignetteColor: '16, 18, 8',
     torch: { gain: [0.16, 0.13, 0.07], pools: 0.22, light: 0xfff0d8, lightScale: 0.35, sword: 0xb4d2ff },
     bloom: 0.7,
+  },
+  // The palace of a rich and somewhat sinister monarch (render/palace.js):
+  // walnut boards, striped aubergine wallpaper over dark baseboards, caps of
+  // clean-cut limestone, and barrels and chests of its own
+  // (render/palaceProps.js). Candlelight: warm all over, golden round you.
+  palace: {
+    name: 'Palace',
+    surfaces: {
+      floor: palace.woodTexture,
+      cap: palace.beyondTexture, // (past the level: warm darkness)
+      sides: palace.paperTexture,
+      halfOffset: 1 / (1 + CONFIG.render.halfWallShare),
+      wrapSides: true,
+      sidePeriod: P.sideTiles / P.stripeGroups, // so the stripes keep their spacing right round a pillar
+      contact: P.contact,
+    },
+    levelMaps: palace.levelMaps,
+    props: { barrel: () => royalBarrel(), explosive: () => royalBarrel(true), chest: royalChest },
+    colors: { floor: 0xe7e7e7, wallTop: 0xe7e7e7, halfWallTop: 0xd6d6d6, wallFront: 0xe7e7e7, wallSide: 0xd0d0d0, wallBack: 0xbcbcbc },
+    background: 0x201917,
+    dimBackground: true,
+    ringEnd: tintFor(0x201917, P.beyond, PALACE_AMBIENT),
+    borderFade: 0.8,
+    ambient: PALACE_AMBIENT,
+    ambientTint: [1.06, 0.98, 0.94],
+    vignette: 0.5,
+    vignetteFrom: '45%',
+    vignetteColor: '22, 12, 8',
+    torch: { gain: [1.75, 1.35, 0.6], pools: 0.4, light: 0xffcf85, sword: 0xfff0dc },
+    bloom: 0.45,
   },
 };
 

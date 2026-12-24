@@ -4,7 +4,7 @@
 // game's camera. One PNG per theme, for art reference (e.g. briefing an image
 // model on new looks).
 //
-// Usage: npm run contact-sheet -- [output folder]   (default: dist/)
+// Usage: npm run contact-sheet -- [output folder] [theme]   (default: dist/, every theme)
 // Needs Playwright and its Chromium installed (globally is fine).
 
 import { execSync } from 'node:child_process';
@@ -18,6 +18,7 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const outDir = resolve(process.argv[2] ?? 'dist');
+const THEMES = process.argv[3] ? [process.argv[3]] : ['dungeon', 'meadow', 'palace'];
 mkdirSync(outDir, { recursive: true });
 const page = join(tmpdir(), `dungeonball-sheet-${process.pid}.html`);
 execSync(`node scripts/build-web-page.mjs "${page}"`, { stdio: 'inherit' });
@@ -27,7 +28,7 @@ execSync(`node scripts/build-web-page.mjs "${page}"`, { stdio: 'inherit' });
 const ITEMS = [
   ['S', 'Player'], ['1', 'Goblin'], ['m', 'Brute'], ['i', 'Ice Ball'], ['l', 'Sticky Icky'], ['p', 'Rubber'], ['t', 'Tarantula'],
   ['g', 'Golem'], ['L', 'Lava Golem'], ['j', 'Jekyll'], ['h', 'Ghost'], ['e', 'All-Seeing Eye'], ['D', 'Training Dummy'], ['$', 'Gold Ball'],
-  ['d', 'Bomb'], ['O', 'Barrel'], ['E', 'Red Barrel'], ['C', 'Chest'], ['*', 'Coin'], ['+', 'Potion'], ['/', 'Sword'],
+  ['d', 'Bomb'], ['O', 'Barrel'], ['E', 'Red Barrel'], ['C', 'Chest'], ['C', 'Open Chest'], ['*', 'Coin'], ['+', 'Potion'], ['/', 'Sword'],
   [']', 'Shield'], ['r', 'Red Key'], ['b', 'Blue Key'], ['y', 'Yellow Key'], ['R', 'Red Door'], ['B', 'Blue Door'], ['Y', 'Yellow Door'],
   ['X', 'Exit'], ['#', 'Wall Block'], ['=', 'Half Wall'], ['_', 'Pit'], ['~', 'Lava'], ['u', 'Divot'], ['n', 'Bump'],
   ['>', 'Arrow Tile'], ['@', 'Blue Portal'], ['&', 'Green Portal'], ['.', 'Floor'], ['W', 'Outer Wall'],
@@ -45,7 +46,7 @@ ITEMS.forEach(([ch, label], k) => {
   if (ch === 'W') { spots.push({ label, x: 2 + SP_ * 1.5 + 1, z: 1.0, wall: true }); return; } // (a straight stretch of the top wall, between two columns)
   grid[row][col] = ch;
   if ('RBY'.includes(ch)) { grid[row][col - 1] = '#'; grid[row][col + 1] = '#'; }
-  spots.push({ label, x: col + 0.5, z: row + 0.5 });
+  spots.push({ label, x: col + 0.5, z: row + 0.5, open: label === 'Open Chest' });
 });
 // The portals' twins, out of the way in the bottom row.
 grid[H - 2][2] = '@';
@@ -53,11 +54,11 @@ grid[H - 2][W - 3] = '&';
 
 
 
-const textFor = (theme) => '3' + grid.map((r) => r.join('')).join('\n').slice(1) + (theme === 'meadow' ? '\ntheme: meadow' : '');
+const textFor = (theme) => '3' + grid.map((r) => r.join('')).join('\n').slice(1) + `\ntheme: ${theme}`;
 
 const exe = ['/opt/pw-browsers/chromium'].find((p) => existsSync(p));
 const browser = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
-for (const theme of ['dungeon', 'meadow']) {
+for (const theme of THEMES) {
   const page_ = await browser.newPage({ viewport: { width: 900, height: 900 } });
   const errors = [];
   page_.on('pageerror', (e) => errors.push(String(e)));
@@ -68,7 +69,8 @@ for (const theme of ['dungeon', 'meadow']) {
   await page_.waitForTimeout(4000);
   const data = await page_.evaluate(async ({ spots }) => {
   const g = window.game;
-  // Everything visible and still: ghosts solid, the loop stopped.
+  // Everything visible and still: ghosts solid, the loop stopped, one chest open.
+  for (const s of spots) if (s.open) g.objectsView.openChest(g.world.statics.find((o) => o.x === s.x && o.z === s.z));
   for (const b of g.world.balls) { b.phased = false; b.vx = 0; b.vz = 0; }
   await new Promise((r) => setTimeout(r, 800));
   window.requestAnimationFrame = () => 0;

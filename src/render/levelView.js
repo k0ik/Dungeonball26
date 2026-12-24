@@ -19,6 +19,7 @@ import portalGreenUrl from '../textures/portal-green.jpg?inline';
 
 // The colours of the level being built: its theme's (themes.js), set by buildLevelView.
 let C = themeOf('dungeon').colors;
+let sidePeriod = 0; // tiles a patterned side texture (wallpaper) repeats in, or 0 (a theme's surfaces.sidePeriod)
 const W = CONFIG.walls;
 
 function pushQuad(pos, col, a, b, c, d, color) {
@@ -555,6 +556,7 @@ export function buildLevelView(level) {
   // The level's theme: its surfaces and colours.
   const theme = themeOf(level.theme);
   C = theme.colors;
+  sidePeriod = theme.surfaces.sidePeriod ?? 0;
   setSurfaceTheme(theme.surfaces);
   // A theme can lay this level's wall tops (and what grows by its walls) to fit its outlines.
   const lines = theme.levelMaps && wallOutlines(level);
@@ -753,7 +755,10 @@ function addOutlineWalls(group, level, h, geom = level.geometry, outsideWalls = 
       own.push([p, s]);
       s += Math.hypot(q.x - p.x, q.z - p.z);
     }
-    for (const [p, d] of own) along.set(place(p.x, p.z), { d, round: s, from: k * 2.7 });
+    // A repeating pattern is eased a touch wider or closer to go round a whole
+    // number of times, so it meets itself with its spacing unbroken.
+    const fit = sidePeriod ? (Math.max(1, Math.round(s / sidePeriod)) * sidePeriod) / s : 1;
+    for (const [p, d] of own) along.set(place(p.x, p.z), { d: d * fit, round: s * fit, from: sidePeriod ? 0 : k * 2.7 });
   });
   const toPath = (poly, path) => {
     // Shape space (x, -z), so rotating -90° about x stands it on the ground.

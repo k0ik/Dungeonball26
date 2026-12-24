@@ -53,7 +53,7 @@ export function boxOf(pts) {
 }
 
 /** Points along a path every `step` px, each with its outward normal. */
-function walk(pts, step, closed = true) {
+export function walk(pts, step, closed = true) {
   const sign = closed ? Math.sign(area2(pts)) || 1 : 1;
   const out = [];
   const n = pts.length;
@@ -817,9 +817,10 @@ export function outlineOf(pts) {
  * Where the coping's joints fall along an outline. A corner tighter than the
  * coping is deep gets one stone all round it (joints there would meet inside
  * the wall): a square quoin, the rounded end of a wall, or, when that's all
- * there is, a whole pillar (no joints at all).
+ * there is, a whole pillar (no joints at all). `Y` is the masonry's style:
+ * textures.moonlit, or another theme's changes to it (as textures.palace.cope).
  */
-function copeJoints(o, R) {
+function copeJoints(o, R, Y) {
   const { pts, at, S, n } = o;
   const bans = [];
   const nooks = []; // sharp room corners: no joint right at them
@@ -839,8 +840,8 @@ function copeJoints(o, R) {
     // Joints between two fixed ones: stones of clearly different lengths.
     const L = to - from;
     const out = [];
-    const k = Math.max(1, Math.round(L / span(R, M.copeStones[0], M.copeStones[1])));
-    const ws = Array.from({ length: k }, () => span(R, 0.65, 1.35));
+    const k = Math.max(1, Math.round(L / span(R, Y.copeStones[0], Y.copeStones[1])));
+    const ws = Array.from({ length: k }, () => span(R, 1 - Y.copeVary, 1 + Y.copeVary));
     const sum = ws.reduce((a, v) => a + v, 0);
     let s = from;
     for (let i = 0; i < k - 1; i++) out.push((s += (ws[i] / sum) * L));
@@ -929,7 +930,7 @@ const MARGIN = 1; // tiles of it round the level
  * shared joints, so nothing shows between them. Returns
  * each stone's outline: [x, z, on] points, `on` where it's the wall's edge.
  */
-function layCoping(polys, width, height, R, isWall) {
+export function layCoping(polys, width, height, R, isWall, Y = M) {
   const mw = (width + MARGIN * 2) * K;
   const mh = (height + MARGIN * 2) * K;
   const [, mg] = canvas(mw, mh);
@@ -963,14 +964,14 @@ function layCoping(polys, width, height, R, isWall) {
       if (!((n || d) && (e || w))) continue;
       const block = (dc, dr) => isWall(c + dc, r) && isWall(c, r + dr) && isWall(c + dc, r + dr);
       if (block(1, 1) || block(1, -1) || block(-1, 1) || block(-1, -1)) continue; // (part of a thicker mass)
-      const a = () => span(R, 0.28, 0.5);
+      const a = () => span(R, Y.copeArms[0], Y.copeArms[1]);
       const x0 = c - (w ? a() : 0.02), x1 = c + 1 + (e ? a() : 0.02), z0 = r - (n ? a() : 0.02), z1 = r + 1 + (d ? a() : 0.02);
       stones.push({ edge: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], back: [], rank: -1 });
     }
   }
   for (const p of polys) {
     const o = outlineOf(p);
-    const joints = copeJoints(o, R);
+    const joints = copeJoints(o, R, Y);
     if (joints.length < 2) {
       // (One stone, or a ring with a single joint: a whole pillar's cap.)
       stones.push({ edge: p.map((q) => [q.x, q.z]), back: [], rank: 0 });
@@ -1134,7 +1135,7 @@ function layCoping(polys, width, height, R, isWall) {
       pieces.set(own, cells);
     } else for (const j of cells) lab[j] = FREE;
   }
-  for (const cells of pieces.values()) if (cells.length < M.leastCope * K * K && cells.some((i) => lab[i + 1] === FREE || lab[i - 1] === FREE || lab[i + mw] === FREE || lab[i - mw] === FREE || lab[i + 1] > 0 && lab[i + 1] !== lab[i])) for (const j of cells) lab[j] = FREE;
+  for (const cells of pieces.values()) if (cells.length < Y.leastCope * K * K && cells.some((i) => lab[i + 1] === FREE || lab[i - 1] === FREE || lab[i + mw] === FREE || lab[i - mw] === FREE || lab[i + 1] > 0 && lab[i + 1] !== lab[i])) for (const j of cells) lab[j] = FREE;
   // Share out every gap that's left between the stones beside it. (An island
   // too small to have kept a stone of its own gets one.)
   const grow = () => {
@@ -1178,7 +1179,18 @@ function layCoping(polys, width, height, R, isWall) {
     }
     for (const [i, to] of turn) lab[i] = to;
   }
-  return traceStones(lab, mw, mh, polys);
+  if (!Y.over) return traceStones(lab, mw, mh, polys);
+  // The style trims the walls' outer edge itself (smoothly): it gets where
+  // they end, as a mask, and stones running `over` (cells) past it.
+  const out = Uint8Array.from(lab, (l) => (l === OUT ? 1 : 0));
+  let ring = [];
+  for (let i = 0; i < lab.length; i++) if (lab[i] > 0) ring.push(i);
+  for (let k = 0; k < Y.over; k++) {
+    const next = [];
+    for (const i of ring) for (const j of [i % mw ? i - 1 : -1, (i + 1) % mw ? i + 1 : -1, i - mw, i + mw]) if (lab[j] === OUT) { lab[j] = lab[i]; next.push(j); }
+    ring = next;
+  }
+  return Object.assign(traceStones(lab, mw, mh, polys), { out: { cells: out, w: mw, h: mh, perTile: K, margin: MARGIN } });
 }
 
 /** Each stone's outline off the fitted map, put back exactly on the wall's edge where it follows it. */
@@ -1276,9 +1288,12 @@ function simplify(pts, eps) {
   return [...simplify(pts.slice(0, at + 1), eps).slice(0, -1), ...simplify(pts.slice(at), eps)];
 }
 
-/** Paint fitted coping stones, `u` px per tile, tile (0, 0) at (off, off) px. */
-function paintCoping(g, stones, R, u, off, base, faced = true) {
-  const bed = rgb(M.capJoint);
+/**
+ * Paint fitted coping stones, `u` px per tile, tile (0, 0) at (off, off) px.
+ * A style can bring its own way of finishing a stone (`Y.stone`).
+ */
+export function paintCoping(g, stones, R, u, off, base, faced = true, Y = M) {
+  const bed = rgb(Y.capJoint);
   const shapes = stones.map((ring) => {
     const Q = rng(Math.floor(R() * 1e6) + 1);
     const n = ring.length;
@@ -1296,15 +1311,15 @@ function paintCoping(g, stones, R, u, off, base, faced = true) {
     }
     const shape = [];
     const edges = [];
-    const gap = () => span(Q, M.capJointWidth[0], M.capJointWidth[1]) * 0.5 * u;
+    const gap = () => span(Q, Y.capJointWidth[0], Y.capJointWidth[1]) * 0.5 * u;
     runs.forEach((run, i) => {
       const whole = runs.length === 1;
       if (run.on) {
         // The true outline, stopping short of each joint (a nick in the arris).
         const a = run.pts[0];
         const b = run.pts[run.pts.length - 1];
-        const ga = gap() + span(Q, 0, 0.04) * u;
-        const gb = gap() + span(Q, 0, 0.04) * u;
+        const ga = gap() + span(Q, 0, Y.nick) * u;
+        const gb = gap() + span(Q, 0, Y.nick) * u;
         const keep = whole ? run.pts : run.pts.filter((p) => Math.hypot(p[0] - a[0], p[1] - a[1]) >= ga && Math.hypot(p[0] - b[0], p[1] - b[1]) >= gb);
         const tidy = whole ? keep : simplify(keep, 0.004 * u);
         shape.push(...tidy);
@@ -1326,7 +1341,7 @@ function paintCoping(g, stones, R, u, off, base, faced = true) {
       const nip = (k, to) => {
         // Step the joint's ends in off the wall's edge, past the nick.
         const l = Math.hypot(inset[to][0] - inset[k][0], inset[to][1] - inset[k][1]) || 1;
-        const d = Math.min(l * 0.3, span(Q, 0.02, 0.09) * u);
+        const d = Math.min(l * 0.3, span(Q, 0.02, 0.02 + 1.75 * Y.nick) * u);
         return [inset[k][0] + ((inset[to][0] - inset[k][0]) / l) * d, inset[k][1] + ((inset[to][1] - inset[k][1]) / l) * d];
       };
       if (!whole) {
@@ -1338,15 +1353,15 @@ function paintCoping(g, stones, R, u, off, base, faced = true) {
       inset.forEach((p, k) => {
         shape.push(p);
         const q = inset[k + 1] ?? (whole ? inset[0] : null);
-        if (q) shape.push(...roughEdge(p, q, Q, u, M.rough * 0.8));
+        if (q) shape.push(...roughEdge(p, q, Q, u, Y.rough * 0.8));
       });
     });
-    return { pts, shape, edges, Q, tone: 1 + (Q() - 0.5) * M.tone * 2 };
+    return { pts, shape, edges, Q, tone: 1 + (Q() - 0.5) * Y.tone * 2 };
   });
   // The wall's outer face, where its back looks down the screen: each stone
   // drawn down, over the earth it stands in, with a dark line at its foot and
   // a soft shadow round it. (Hidden by the stones everywhere else.)
-  const drop = M.outerFace * u;
+  const drop = Y.outerFace * u;
   const sweep = (color, by, grow) => {
     g.fillStyle = g.strokeStyle = color;
     g.lineWidth = grow;
@@ -1370,7 +1385,7 @@ function paintCoping(g, stones, R, u, off, base, faced = true) {
       if (shape.length < 3) continue;
       for (let y = drop; y > 0; y -= 2) {
         poly(g, shape, 0, y);
-        g.fillStyle = css(lum(rgb(M.wallFront), tone * (0.62 + 0.38 * (1 - y / drop))));
+        g.fillStyle = css(lum(rgb(Y.wallFront), tone * (0.62 + 0.38 * (1 - y / drop))));
         g.fill();
       }
     }
@@ -1386,7 +1401,7 @@ function paintCoping(g, stones, R, u, off, base, faced = true) {
   }
   for (const { shape, edges, Q } of shapes) {
     if (shape.length < 3) continue;
-    const col = toned(base, Q, M.tone * 0.8);
+    const col = toned(base, Q, Y.tone * 0.8);
     // Past the outline by a hair, so filtering never pulls in what's behind it.
     g.strokeStyle = css(lum(col, 0.85));
     g.lineWidth = 0.02 * u;
@@ -1395,11 +1410,15 @@ function paintCoping(g, stones, R, u, off, base, faced = true) {
       e.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])));
       g.stroke();
     }
-    slab(g, shape, col, Q, u, { relief: 1.8, bright: M.capBright, cracks: M.capCracks });
+    if (Y.stone) {
+      Y.stone(g, shape, col, Q, u);
+      continue;
+    }
+    slab(g, shape, col, Q, u, { relief: 1.8, bright: Y.capBright, cracks: Y.capCracks });
     // Flakes gone from the arris: small angular bites showing the face below.
     for (const edge of edges) {
       for (const [x, y, ex, ey] of walk(edge, 0.05 * u, false)) {
-        if (Q() > M.capChips) continue;
+        if (Q() > Y.capChips) continue;
         const w = span(Q, 0.05, 0.13) * u;
         const d = span(Q, 0.03, 0.08) * u;
         const nn = [-ex, -ey]; // into the stone

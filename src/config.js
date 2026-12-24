@@ -22,12 +22,11 @@ export const CONFIG = {
     boostShare: 0.25 / 3,
     boostMaxSpeed: 20, // tiles/s: no ball goes faster than this from arrows (about twice full power)
     // A ball whose centre comes portalRadius from a portal's middle goes
-    // through (about half on its disc: it reads as falling in), and each
-    // portal pulls rolling balls near it in: together, anything passing
-    // within about 0.8 tiles of its middle goes in, at any speed, and
-    // nothing from 1 tile out (your note: the first, gentler pull, with a
-    // 0.32 catch, let near misses roll by).
-    portalRadius: 0.5,
+    // through (a good part of it is over the disc: it reads as falling in),
+    // and each portal pulls rolling balls near it in a little. A fast ball
+    // hardly bends, so the radius is what counts: it was 0.5, and a shot
+    // that rolled over the swirl's edge at 0.51 went by (your report).
+    portalRadius: 0.6,
     portalPull: 3, // tiles/s² (a divot pulls 6), strongest close in...
     portalPullRadius: 1, // ...and nothing from this far (tiles) from its middle
     wallRestitution: 0.9, // fraction of speed kept after a wall bounce
@@ -1125,7 +1124,7 @@ export const CONFIG = {
     },
     // Portals (levelView portalDecal): a swirling disc in a glowing ring.
     portal: {
-      radius: 0.44, // tiles (the ball goes through at portalRadius, 0.32, from its middle)
+      radius: 0.44, // tiles (a ball goes through a little sooner, at portalRadius from its middle)
       spin: 0.9, // radians a second, the rim
       innerSpin: 2.2, // the middle turns this many times as fast
       ringGlow: 1.6, // the ring's colour past white, so it blooms

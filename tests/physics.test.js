@@ -549,3 +549,22 @@ test('portals pull gently: a ball rolling past just outside one is drawn in; one
   const clear = run(3.5 + 1.1, 8);
   assert.ok(!clear.jumped, 'well clear: no');
 });
+
+test('a fast ball that rolls visibly over a portal goes in; one that clears it does not', () => {
+  const level = parseLevel('1##########\n#.........#\n#.........#\n#....&....#\n#.........#\n#.........#\n#S......&.#\n###########');
+  const goesIn = (off, speed) => {
+    const world = createWorld(level);
+    const b = createBall({ x: 1.6, z: 3.5 + off, kind: 'hero' });
+    b.vx = speed;
+    world.balls.push(b);
+    for (let i = 0; i < 200 && b.x < 7; i++) {
+      stepWorld(world);
+      if (world.events.some((e) => e.type === 'portal')) return true;
+    }
+    return false;
+  };
+  for (const speed of [4, 7, 10]) {
+    assert.ok(goesIn(0.52, speed), `half a tile off, at ${speed}`);
+    assert.ok(!goesIn(0.77, speed), `clear of the disc, at ${speed}`); // (disc 0.44 + ball 0.325)
+  }
+});

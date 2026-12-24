@@ -9,6 +9,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CONFIG } from '../config.js';
 import { toonMaterial, outlineHullMaterial, outlineLineMaterial, strokeParts } from './materials.js';
 import { staveTexture, bombPlateTexture, chestTexture } from './textures.js';
+import { hoopGold, plateGold } from './palace.js';
 import { BARREL_HEIGHT, barrelProfile } from './objectsView.js';
 
 const O = CONFIG.objects;
@@ -46,7 +47,7 @@ export function royalBarrel(explosive = false) {
       ...turned([[at(H - B), H - B], [at(H - B) + D, H - B], [rim, H - 0.012], [rim - 0.012, H], [lidR, H], [lidR, H - 0.04]]),
       ...turned([[at(0), 0], [at(0) + D, 0.004], [at(B) + D, B - 0.008], [at(B) + D - 0.008, B], [at(B) - 0.004, B]]),
     ]),
-    toonMaterial(P.gold),
+    toonMaterial(0xffffff, { map: hoopGold() }),
   );
   // A dark line where the wood meets them.
   const line = new THREE.Mesh(
@@ -144,7 +145,7 @@ export function royalChest() {
   const T = 0.045; // the walls' thickness
   const wood = toonMaterial(P.purple, { map: chestTexture() });
   const lidWood = toonMaterial(P.purpleTop, { map: chestTexture() });
-  const gold = toonMaterial(P.gold);
+  const gold = toonMaterial(0xffffff, { map: plateGold() });
   const rivet = toonMaterial(P.rivet);
   const inner = toonMaterial(P.inside, { side: THREE.BackSide });
   const lining = toonMaterial(P.lining);

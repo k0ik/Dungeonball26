@@ -301,12 +301,13 @@ Dropped: Drop Shot and Long Drop (enemies into bottomless pits), and Double Kill
 - **Palace** (your brief, comp and asset sheet: [docs/concept/palace-comp.webp](concept/palace-comp.webp), [palace-assets.webp](concept/palace-assets.webp); `src/render/palace.js`, `src/render/palaceProps.js`, colours and sizes in `textures.palace`; first shown on Long Hall): the home of a rich, somewhat sinister monarch. Where the dungeon is ancient and dug out and the Meadow is natural, the Palace is made: exact, expensive, showing off. No carpets, furniture or other clutter.
   - **Floor:** long, narrow walnut boards (three to a tile, 2 to 4.6 tiles long) running across the table, their ends staggered, each board its own tone, with a quiet grain, a rare knot, dark fine seams and eased edges; no gloss. It measures #593520 away from the torch (your target #593522).
   - **Walls:** aubergine wallpaper with groups of four narrow wine-magenta stripes and wide plain stretches between; a layered dark walnut baseboard over the lowest quarter; the cap's edge and its shadow at the top. The groups are eased a touch wider or closer so a whole number go round every wall and pillar, with no odd gap (`surfaces.sidePeriod`).
-  - **Wall caps:** warm limestone, laid by the dungeon's coping but cut clean and even (`textures.palace.cope`): joints one width, softly bevelled edges, faint broad facets; no moss, chips or cracks.
+  - **Wall caps:** warm limestone, cut clean and even (`textures.palace.cope`; `squareJoints` in `src/render/moonlit.js`): every joint square across the wall, evenly spaced along straights and round bends, one width; where walls meet, one whole stone. Softly bevelled edges, faint broad facets; no moss, chips or cracks. (They first kept some of the dungeon's odd angles at junctions.)
   - **Outside:** the walls' outer edge is a smooth curve with a papered and boarded outer face below it, then warm darkness (#201917).
   - **Barrels:** purple staves and plank lid, a broad gold hoop at the very top and very bottom only, ten round rivets on each. The red barrel is the same in vermilion, with its X and bomb plate.
   - **Chest:** the royal chest: purple, a domed lid with gold bands at both ends and a riveted strap over the middle, ending in a lock plate with a black keyhole; gold posts, rail and feet. Open, it shows a wine lining and a dark inside framed by the gold rail.
   - **Light:** candlelight: warm ambient 0.86 (the dungeon's is 0.72 and blue), a golden pool round your ball, a warm vignette.
-  - The exit, doors, pits, characters and HUD are the same as everywhere.
+  - **Gold** runs from deep amber to a bright band over each fitting; the barrels' hoops have flat angled planes too, like beaten metal.
+  - The exit, doors, pits, characters and HUD are the same as everywhere. Doors (A to D) and exits (1 to 3) of its own are sketched, waiting for your pick: [docs/concept/palace-doors.jpg](concept/palace-doors.jpg).
 
 ### Biomes as dials (idea, yours; sketched, not built)
 

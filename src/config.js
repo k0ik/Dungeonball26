@@ -1606,11 +1606,12 @@ export const CONFIG = {
       outerFace: 0.36, // tiles of the walls' outer face showing below them
       capPxPerTile: 96,
       capMaxPx: 6e6,
-      // Its coping, against the dungeon's (textures.moonlit): cut square and even, whole and clean.
-      cope: { copeStones: [1.25, 1.55], copeVary: 0.08, copeArms: [0.4, 0.4], capJointWidth: [0.03, 0.036], nick: 0.006, rough: 0.002, tone: 0.035, over: 4 },
+      // Its coping, against the dungeon's (textures.moonlit): stones about `square` tiles long, cut
+      // square across the wall, whole and clean.
+      cope: { square: 1.4, capJointWidth: [0.03, 0.036], nick: 0.006, rough: 0.002, tone: 0.035, over: 4 },
       contact: { soft: 0.6, softBlur: 0.36, fall: [0, 0], tight: 0.66, tightBlur: 0.1, pxPerTile: 32 },
       // Its barrels and chests (toon colours).
-      props: { purple: 0x78258b, purpleTop: 0x8e33a0, red: 0xc52b25, redTop: 0xe0352c, cross: 0x7d1015, gold: 0xdda332, rivet: 0xf6cf70, line: 0x1c0d12, inside: 0x2c0c2e, lining: 0x6a1a45 },
+      props: { purple: 0x78258b, purpleTop: 0x8e33a0, red: 0xc52b25, redTop: 0xe0352c, cross: 0x7d1015, gold: 0xdda332, goldLight: 0xffdc7c, goldDark: 0x9c5a14, rivet: 0xf6cf70, line: 0x1c0d12, inside: 0x2c0c2e, lining: 0x6a1a45 },
     },
   },
 

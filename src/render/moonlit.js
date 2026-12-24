@@ -921,6 +921,75 @@ function distances(w, h, is) {
   return d;
 }
 
+/**
+ * Where a precise mason would cut the caps (a style with `square`): joints
+ * square to the wall's edge and right across it, in even lengths along each
+ * straight and round each bend, mirrored where the wall is. Near a junction
+ * nothing crosses squarely, so it stays one whole stone. `ends(x, z)` says
+ * what a point is: 0 wall, else what the wall ends at. Returns
+ * [x0, z0, x1, z1] lines.
+ */
+function squareJoints(polys, ends, Y) {
+  const tries = [[], [], []]; // [x, z, normal x, normal z], the ones that matter most first
+  for (const p of polys) {
+    const o = outlineOf(p);
+    const n = o.n;
+    const bend = p.map((q, i) => {
+      const a = p[(i + n - 1) % n];
+      const b = p[(i + 1) % n];
+      return Math.atan2((q.x - a.x) * (b.z - q.z) - (q.z - a.z) * (b.x - q.x), (q.x - a.x) * (b.x - q.x) + (q.z - a.z) * (b.z - q.z));
+    });
+    // The outline as runs: straights, and bends made of short chords.
+    const start = Math.max(0, bend.findIndex((t) => Math.abs(t) > 0.02));
+    const runs = [];
+    for (let k = 0; k < n; k++) {
+      const i = (start + k) % n;
+      const len = o.at[i + 1] - o.at[i];
+      const [t0, t1] = [bend[i], bend[(i + 1) % n]];
+      const arc = len < 0.45 && Math.abs(t0) > 0.02 && Math.abs(t1) > 0.02 && Math.max(Math.abs(t0), Math.abs(t1)) < 0.7 ? Math.sign(t0 + t1) : 0;
+      const last = runs[runs.length - 1];
+      if (last && last.arc === arc && (arc || Math.abs(t0) <= 0.02)) { last.len += len; last.turn += t1; }
+      else runs.push({ arc, from: o.at[i], len, turn: arc ? t0 / 2 + t1 : 0 });
+    }
+    const at = (list, s) => list.push([...o.point(s), ...o.normal(s)]);
+    for (const r of runs) {
+      if (r.arc > 0) continue; // (the round end of a wall, or a pillar: whole)
+      if (!r.arc) {
+        if (r.len < 0.6) continue;
+        const k = r.len < 1.7 ? 0 : Math.max(1, Math.round(r.len / Y.square));
+        if (!k) at(tries[0], r.from + r.len / 2);
+        // (A hair in from its ends, so the normal is the straight's own.)
+        for (let i = 0; k && i <= k; i++) at(tries[i % k ? 1 : 0], r.from + 0.06 + ((r.len - 0.12) * i) / k);
+      } else {
+        const out = r.len + Math.abs(r.turn) * COPE; // along its outer edge
+        const k = Math.max(1, Math.round((r.len + out) / 2 / Y.square));
+        for (let i = 0; i <= k; i++) at(tries[i % k ? 1 : 2], r.from + (r.len * i) / k);
+      }
+    }
+  }
+  const cast = (x, z, nx, nz) => {
+    for (let d = 0.1; d < 2.2; d += 0.02) if (ends(x + nx * d, z + nz * d)) return d;
+    return Infinity;
+  };
+  const lines = [];
+  for (const [x, z, nx, nz] of tries.flat()) {
+    const d = cast(x, z, nx, nz);
+    if (d < 0.4) continue;
+    // Square on the far side too: leaning either way must not find a shorter way across.
+    const lean = (a) => cast(x, z, nx * Math.cos(a) - nz * Math.sin(a), nx * Math.sin(a) + nz * Math.cos(a));
+    if (d < Infinity && Math.min(lean(0.26), lean(-0.26)) < d - 0.05) continue;
+    const l = d < Infinity ? d : COPE; // (a thick mass: a ring of stones round its middle)
+    const line = [x - nx * 0.04, z - nz * 0.04, x + nx * l, z + nz * l];
+    const spot = (q, f) => [q[0] + (q[2] - q[0]) * f, q[1] + (q[3] - q[1]) * f];
+    const clear = lines.every((q) => [0, 0.5, 1].every((f) => [0, 0.25, 0.5, 0.75, 1].every((e) => {
+      const [a, b] = [spot(line, f), spot(q, e)];
+      return Math.hypot(a[0] - b[0], a[1] - b[1]) > Y.square * (f === 0.5 && e === 0.5 ? 0.6 : 0.45);
+    })));
+    if (clear) lines.push(line);
+  }
+  return lines;
+}
+
 const K = 16; // cells per tile on the map the coping is fitted on
 const MARGIN = 1; // tiles of it round the level
 
@@ -1049,6 +1118,45 @@ export function layCoping(polys, width, height, R, isWall, Y = M) {
     else if (deep(i) && fromFar[i] <= (NOOK * K) ** 2) lab[i] = OUT;
   }
   let count = 0;
+  let joints = null;
+  if (Y.square) {
+    const cell = (x, z) => lab[Math.floor((z + MARGIN) * K) * mw + Math.floor((x + MARGIN) * K)] ?? OUT;
+    joints = squareJoints(polys, (x, z) => cell(x, z) < 0, Y);
+    // The wall tops, cut along the joints; each piece is a stone.
+    const CUT = -3;
+    for (const [x0, z0, x1, z1] of joints) {
+      const l = Math.hypot(x1 - x0, z1 - z0);
+      for (let d = -0.1; d < l + 0.12; d += 0.01) {
+        const x = x0 + ((x1 - x0) * d) / l;
+        const z = z0 + ((z1 - z0) * d) / l;
+        for (const [a, b] of [[0, 0], [0.5 / K, 0], [0, 0.5 / K]]) {
+          const i = Math.floor((z + b + MARGIN) * K) * mw + Math.floor((x + a + MARGIN) * K);
+          if (lab[i] === FREE) lab[i] = CUT;
+        }
+      }
+    }
+    // (The middle of a thick mass is a stone of its own, if there's enough of it.)
+    const middle = new Uint8Array(lab.length);
+    for (let i = 0; i < lab.length; i++) {
+      if (middle[i] || lab[i] !== FREE || !deep(i)) continue;
+      const cells = [i];
+      middle[i] = 1;
+      for (let k = 0; k < cells.length; k++) for (const j of [cells[k] - 1, cells[k] + 1, cells[k] - mw, cells[k] + mw]) if (lab[j] === FREE && !middle[j] && deep(j)) { middle[j] = 1; cells.push(j); }
+      if (cells.length < 0.6 * K * K) for (const j of cells) middle[j] = 2;
+    }
+    const inner = (i) => middle[i] === 1;
+    for (let i = 0; i < lab.length; i++) {
+      if (lab[i] !== FREE) continue;
+      const own = inner(i);
+      lab[i] = ++count;
+      const queue = [i];
+      while (queue.length) {
+        const q = queue.pop();
+        for (const j of [q - 1, q + 1, q - mw, q + mw]) if (lab[j] === FREE && inner(j) === own) { lab[j] = count; queue.push(j); }
+      }
+    }
+    for (let i = 0; i < lab.length; i++) if (lab[i] === CUT) lab[i] = FREE;
+  }
   const claim = (pts, need) => {
     const b = boxOf(pts);
     const cells = [];
@@ -1065,7 +1173,7 @@ export function layCoping(polys, width, height, R, isWall, Y = M) {
     count++;
     for (const i of cells) lab[i] = count;
   };
-  for (const s of stones) claim([...s.edge, ...s.back], 0.45);
+  if (!Y.square) for (const s of stones) claim([...s.edge, ...s.back], 0.45);
 
   // Steps (in cells) from the nearest cell that isn't `of`, up to `most`.
   const depth = (of, most) => {
@@ -1150,7 +1258,7 @@ export function layCoping(polys, width, height, R, isWall, Y = M) {
     spread([i], (j) => lab[j] === FREE, (j) => { lab[j] = lab[i]; });
   }
   // Take the spikes and crooks out of the joints: a cell sides with most of those round it.
-  for (let pass = 0; pass < 7; pass++) {
+  for (let pass = 0; pass < (Y.square ? 0 : 7); pass++) {
     const turn = [];
     for (let r = 3; r < mh - 3; r++) {
       for (let c = 3; c < mw - 3; c++) {
@@ -1190,7 +1298,7 @@ export function layCoping(polys, width, height, R, isWall, Y = M) {
     for (const i of ring) for (const j of [i % mw ? i - 1 : -1, (i + 1) % mw ? i + 1 : -1, i - mw, i + mw]) if (lab[j] === OUT) { lab[j] = lab[i]; next.push(j); }
     ring = next;
   }
-  return Object.assign(traceStones(lab, mw, mh, polys), { out: { cells: out, w: mw, h: mh, perTile: K, margin: MARGIN } });
+  return Object.assign(traceStones(lab, mw, mh, polys), { out: { cells: out, w: mw, h: mh, perTile: K, margin: MARGIN }, joints });
 }
 
 /** Each stone's outline off the fitted map, put back exactly on the wall's edge where it follows it. */
@@ -1294,6 +1402,21 @@ function simplify(pts, eps) {
  */
 export function paintCoping(g, stones, R, u, off, base, faced = true, Y = M) {
   const bed = rgb(Y.capJoint);
+  // A joint's points put exactly on the line it was cut along (px), if it has one.
+  const cuts = (stones.joints ?? []).map((q) => q.map((v) => v * u + off));
+  const onCut = ([x, y]) => {
+    let best = 0.16 * u;
+    let to = [x, y];
+    for (const [ax, ay, bx, by] of cuts) {
+      const l = Math.hypot(bx - ax, by - ay);
+      const t = ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / l;
+      if (t < -0.15 * u || t > l + 0.5 * u) continue;
+      const q = [ax + ((bx - ax) * t) / l, ay + ((by - ay) * t) / l];
+      const d = Math.hypot(q[0] - x, q[1] - y);
+      if (d < best) { best = d; to = q; }
+    }
+    return to;
+  };
   const shapes = stones.map((ring) => {
     const Q = rng(Math.floor(R() * 1e6) + 1);
     const n = ring.length;
@@ -1329,7 +1452,7 @@ export function paintCoping(g, stones, R, u, off, base, faced = true, Y = M) {
       // A joint: straightened, drawn back by its share of the gap, then rough.
       const before = whole ? null : runs[(i + runs.length - 1) % runs.length].pts.at(-1);
       const after = whole ? null : runs[(i + 1) % runs.length].pts[0];
-      const path = simplify(whole ? [...run.pts, run.pts[0]] : [before, ...run.pts, after], 0.1 * u);
+      const path = simplify(whole ? [...run.pts, run.pts[0]] : [before, ...run.pts, after], 0.1 * u).map(onCut);
       const inset = path.map((p, k) => {
         const q0 = path[Math.max(0, k - 1)];
         const q1 = path[Math.min(path.length - 1, k + 1)];

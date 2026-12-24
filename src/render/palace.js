@@ -220,6 +220,45 @@ export const paperTexture = cached(() => {
   return t;
 });
 
+/**
+ * Gold for the props' fittings: deep amber below, rising to a bright band and
+ * easing off again, wrapped once over each face (v up it), so every fitting
+ * has its own shine. A hoop's also has flat angled planes round it, like
+ * hand-beaten metal; a flat fitting's, one broad slanting sheen.
+ */
+const gilt = (beaten) => {
+  const [c, g] = canvas(256, 128);
+  const R = rng(677);
+  const { gold, goldLight, goldDark } = P.props;
+  const ramp = g.createLinearGradient(0, 128, 0, 0);
+  for (const [at, col] of [[0, goldDark], [0.3, gold], [0.52, gold], [0.66, goldLight], [0.78, goldLight], [0.9, gold], [1, gold]]) ramp.addColorStop(at, css(rgb(col)));
+  g.fillStyle = ramp;
+  g.fillRect(0, 0, 256, 128);
+  let x = beaten ? 0 : 256;
+  let lit = false;
+  if (!beaten) {
+    for (const [a, b, alpha] of [[70, 120, 0.3], [132, 146, 0.22]]) {
+      poly(g, [[a + 40, 0], [b + 40, 0], [b, 128], [a, 128]]);
+      g.fillStyle = css(rgb(goldLight), alpha);
+      g.fill();
+    }
+  }
+  while (x < 256) {
+    const w = Math.min(256 - x, span(R, 14, 34));
+    const k = x + w >= 255 ? 0 : (R() - 0.5) * 10;
+    poly(g, [[x, 0], [x + w, 0], [x + w + k, 128], [x, 128]]);
+    g.fillStyle = css(rgb(lit ? goldLight : goldDark), span(R, 0.1, 0.24));
+    g.fill();
+    lit = !lit;
+    x += w;
+  }
+  const t = toTexture(c, { color: true });
+  t.wrapT = THREE.ClampToEdgeWrapping;
+  return t;
+};
+export const hoopGold = cached(() => gilt(true));
+export const plateGold = cached(() => gilt(false));
+
 /** One dressed stone: broad faint planes, and an even, softly eased edge all round. */
 function dressed(g, pts, col, R, u) {
   slab(g, pts, col, R, u, { relief: 0, facet: 0.028 });

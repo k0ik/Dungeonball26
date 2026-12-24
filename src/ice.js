@@ -8,7 +8,7 @@
 
 import { CONFIG } from './config.js';
 import { speedOf } from './physics.js';
-import { isSolid } from './level.js';
+import { isSolid, isHazard, tileAt } from './level.js';
 
 const ICE = CONFIG.enemy.types.ice;
 const STICKY = CONFIG.enemy.types.sticky;
@@ -67,7 +67,8 @@ export function stepIce(world, level, ice, move, dt = CONFIG.physics.step) {
       b.vz *= next / speed;
     }
     const kind = b.hp > 0 && LAYS[b.type];
-    if (kind && !isSolid(level, col, row)) {
+    // (Never on lava or a pit, not even the bit of floor at a rounded corner of one: the puddle would lie over it.)
+    if (kind && !isSolid(level, col, row) && !isHazard(tileAt(level, col, row))) {
       if (!p || p.kind !== kind) {
         p = { col, row, move, kind, boosted: new Set() };
         ice.set(key, p);

@@ -115,7 +115,9 @@ export function createGame(container, levels, startIndex = 0) {
   /** Plain floor at (x, z): no pit, lava or wall (where a splat can land). */
   const onFloor = (x, z) => {
     const t = tileAt(level, Math.floor(x), Math.floor(z));
-    return t !== 'wall' && t !== 'half' && !isHazard(t);
+    if (t === 'wall' || t === 'half') return false;
+    // Clear of lava and pits by a stain's width, so it doesn't lap over the edge.
+    return ![[0, 0], [0.2, 0], [-0.2, 0], [0, 0.2], [0, -0.2]].some(([dx, dz]) => isHazard(tileAt(level, Math.floor(x + dx), Math.floor(z + dz))));
   };
   /**
    * The nearest wall a ball at (x, z) moving along (dx, dz) would meet within

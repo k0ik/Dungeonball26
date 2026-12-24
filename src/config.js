@@ -1599,19 +1599,21 @@ export const CONFIG = {
       gathers: 0.05, // loose gatherings of it
       rock: 0x968a94, // rock: silver violet
       crack: 0x282129,
-      shade: [0.34, 1.14, 0.64, 0.48], // a facet's light: least, most, facing neither way, and how much its facing matters
+      shade: [0.36, 1.08, 0.68, 0.38], // a facet's light: least, most, facing neither way, and how much its facing matters
       earth: 0x2c2530, // past the walls: dark rocky earth
       earthStone: 0x463d4a,
       earthTiles: 10,
       earthPx: 960,
       earthStones: 40,
       blocks: 1.12, // about how far apart the rock's blocks lie (much closer in some places than others)
-      heights: [0.9, 1.12], // their heights, as shares of the wall's
-      lean: 0.2, // how steeply their tops can tip (rise over run)
-      plane: 0.045, // square tiles: a top's plane bigger than this breaks into smaller ones
-      spill: [0.03, 0.095], // tiles the rock's foot strays past the wall it stands for
-      seams: 0.45, // share of the cracks that are shallow: there the blocks run together
-      bank: [0.24, 0.085], // the dirt banked against it: tiles wide and high, at most
+      rim: 0.03, // tiles the rock's rim stands in from the collision outline its face is set exactly on
+      heights: [0.02, 0.2], // how far the tops rise above the rim behind it, as shares of a wall's height
+      lean: 0.14, // how steeply they can tip (rise over run)
+      plane: 0.05, // square tiles: a top's plane bigger than this breaks into smaller ones
+      groove: 0.13, // tiles: the fractures across the tops, at their deepest (they die out toward the rim)
+      seams: 0.45, // share of them that are only shallow
+      facetTone: 0.07, // how much neighbouring planes differ at random
+      bank: [0.17, 0.06], // the dirt banked against it: tiles wide and high, at most
       falls: 1.5, // about how far apart falls of loose stones lie along it
       sideTiles: 8,
       sidePxPerTile: 128,

@@ -450,7 +450,8 @@ ${
     vec3 tiled = texture2D(uCapTex, p.xz * uCapScale).rgb;
     // The level's own coping, where its map reaches (both sampled always, so their mip levels hold at the border).
     vec2 at = (p.xz - uMapRect.xy) * uMapRect.zw;
-    vec3 laid = texture2D(uCapMap, at).rgb;
+    vec4 lay = texture2D(uCapMap, at);
+    vec3 laid = lay.rgb${kind === 'rock' ? '' : ' * lay.a' /* (see-through there is shadow, on the ground under a theme's own rock) */};
     bool on = uMapRect.z > 0.0 && all(greaterThan(at, vec2(0.0))) && all(lessThan(at, vec2(1.0)));
     return (on ? laid : tiled) * 1.25;
   }

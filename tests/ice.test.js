@@ -85,3 +85,21 @@ test('a moving Sticky Icky lays goop, replacing ice', () => {
   assert.equal(ice.get('2,1').kind, 'goop');
   assert.ok([...ice.values()].every((p) => p.kind === 'goop'));
 });
+
+test('no ice or goop is laid on lava or a pit, only on the floor beside them', () => {
+  const level = parseLevel('########\n#S~_..X#\n########');
+  for (const type of ['ice', 'sticky']) {
+    const world = createWorld(level);
+    const ball = createEnemy({ x: 0, z: 0, level: 1, type });
+    world.balls.push(ball);
+    const ice = createIce();
+    ball.vx = 1;
+    // (Carried across tile by tile, as over a hole's rounded corner.)
+    for (const col of [2, 3, 4]) {
+      ball.x = col + 0.5;
+      ball.z = 1.5;
+      stepIce(world, level, ice, 1);
+    }
+    assert.deepEqual([...ice.keys()], ['4,1'], type);
+  }
+});

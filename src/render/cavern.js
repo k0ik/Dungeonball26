@@ -1,10 +1,12 @@
 // The Caverns' look, "Spider's Lair" (design doc: Themes): a natural cavern,
 // the roughest place in the game. Nothing in it is built:
-//   - the rock is real geometry, not the walls' smooth outline extruded: it's
-//     broken into blocks of uneven size (layRock), each its own faceted boulder
-//     with a crooked foot, a leaning top at its own height, broken shoulders
-//     and gaps cut down between it and the next (rockwork). It only strays a
-//     few hundredths of a tile from the walls the balls really bounce off;
+//   - the rock is real geometry, one mass of fractured bedrock. Where balls
+//     play it is honest: a continuous face standing exactly on the collision
+//     outline, straight or curved, up to an unbroken rim (playingFace), with
+//     no facets, gaps or bumps that could pass for something to bounce off.
+//     Its roughness is all where no ball goes: on top (blocks of uneven size
+//     and height, shallow fractures that die out before the rim) and down the
+//     outer side, toward the earth (rockTops);
 //   - the floor: the Meadow's packed earth (woodland.clayCanvas) in dusky
 //     plum, with a level's own dust, bedrock and gravel over it (groundCanvas),
 //     dirt banked against the rock and low rubble lying in it (all scenery);
@@ -55,7 +57,23 @@ function grit(g, W, H, u, R, wrapY = true) {
 export function rockFaceCanvas() {
   const u = V.sidePxPerTile;
   const [c, g] = canvas(V.sideTiles * u, Math.round(CONFIG.render.wallHeight * u * (1 + CONFIG.render.halfWallShare)));
-  grit(g, c.width, c.height, u, rng(1013));
+  const R = rng(1013);
+  grit(g, c.width, c.height, u, R);
+  // Fine fractures wandering down it, and damp stains: surface, not shape.
+  for (let i = 0; i < V.sideTiles * 2.2; i++) {
+    let [x, y] = [R() * c.width, R() * c.height * 0.4];
+    const line = [[x, y]];
+    const n = 3 + Math.floor(R() * 4);
+    for (let k = 0; k < n; k++) line.push([(x += (R() - 0.5) * 0.24 * u), (y += span(R, 0.06, 0.18) * u)]);
+    const w = span(R, 0.006, 0.014) * u;
+    for (const ox of [-c.width, 0, c.width]) {
+      for (const [d, color, a] of [[w, lum(ROCK, 1.16), 0.45], [0, rgb(V.crack), 0.6]]) {
+        poly(g, [...line.map(([a1, b1], k) => [a1 + ox + d, b1 + d * 0.4]), ...line.slice().reverse().map(([a1, b1], k) => [a1 + ox + d + w * (k / n), b1 + d * 0.4])]);
+        g.fillStyle = css(color, a);
+        g.fill();
+      }
+    }
+  }
   return c;
 }
 
@@ -265,75 +283,156 @@ const SUN = new THREE.Vector3(-0.46, 0.78, -0.42).normalize();
 
 /**
  * The rock as geometry: { rock, ground }, each { pos, col } triangles. `rock`
- * holds the boulders and loose stones, `ground` the dirt banked round their
- * feet (it wears the floor's own texture).
+ * holds the bedrock and loose stones, `ground` the dirt banked round its
+ * foot (it wears the floor's own texture).
  */
 function rockwork(level, walls, solids, plan, R) {
   const rock = { pos: [], col: [] };
   const ground = { pos: [], col: [] };
   const [a, b, n] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
-  /** One flat facet, lit by which way it faces; `dim(y)` darkens it by height. */
+  const shade = (d) => Math.max(V.shade[0], Math.min(V.shade[1], V.shade[2] + V.shade[3] * d));
+  const paint = (k, tone) => {
+    for (let i = 0; i < 3; i++) rock.col.push(0.8 * Math.max(0, k * tone[i]) ** 2.2);
+  };
+  /** One flat facet, lit by which way it faces; `dim(p)` darkens each corner. */
   const facet = (P, Q, S, tone, dim) => {
     a.set(Q[0] - P[0], Q[1] - P[1], Q[2] - P[2]);
     b.set(S[0] - P[0], S[1] - P[1], S[2] - P[2]);
     n.crossVectors(a, b);
-    if (n.lengthSq() < 1e-9) return;
+    if (n.lengthSq() < 1e-10) return;
     n.normalize();
-    const lit = Math.max(V.shade[0], Math.min(V.shade[1], V.shade[2] + V.shade[3] * n.dot(SUN) + (R() - 0.5) * 0.11)) * tone[3];
+    const lit = (shade(n.dot(SUN)) + (R() - 0.5) * V.facetTone) * tone[3];
     for (const p of [P, Q, S]) {
       rock.pos.push(...p);
-      const k = lit * dim(p[1]);
-      for (let i = 0; i < 3; i++) rock.col.push(0.8 * Math.max(0, k * tone[i]) ** 2.2);
+      paint(lit * dim(p), tone);
     }
   };
-  // The true wall edges, by tile, to set the rock's feet on.
-  const lines = solids ? [...solids, ...walls] : walls;
+  const full = CONFIG.render.wallHeight;
+  const half = full * CONFIG.render.halfWallShare;
+
+  // The true wall outlines, with how far round each one every place on them
+  // is; found by tile.
+  const lines = (solids ? [...solids, ...walls] : walls).map((p, k) => ({ ...outlineOf(p), full: !solids || k >= solids.length }));
   const edges = new Map();
-  for (const p of lines) {
-    p.forEach((q, i) => {
-      const r = p[(i + 1) % p.length];
-      for (let z = Math.floor(Math.min(q.z, r.z) - 0.15); z <= Math.floor(Math.max(q.z, r.z) + 0.15); z++) {
-        for (let x = Math.floor(Math.min(q.x, r.x) - 0.15); x <= Math.floor(Math.max(q.x, r.x) + 0.15); x++) {
+  const NEAR = 0.4;
+  lines.forEach((o) => {
+    o.pts.forEach((q, i) => {
+      const r = o.pts[(i + 1) % o.n];
+      for (let z = Math.floor(Math.min(q.z, r.z) - NEAR); z <= Math.floor(Math.max(q.z, r.z) + NEAR); z++) {
+        for (let x = Math.floor(Math.min(q.x, r.x) - NEAR); x <= Math.floor(Math.max(q.x, r.x) + NEAR); x++) {
           const k = z * 10000 + x;
           if (!edges.has(k)) edges.set(k, []);
-          edges.get(k).push([q.x, q.z, r.x, r.z]);
+          edges.get(k).push([q.x, q.z, r.x, r.z, o, o.at[i]]);
         }
       }
     });
-  }
-  const onEdge = (x, z) => {
-    let best = 0.14;
+  });
+  /** The nearest place on an outline within `most` tiles: { x, z, o, s, d }. (`which`: only a full wall's, true, or one round the half-walls too, false.) */
+  const onEdge = (x, z, most = 0.14, which = null) => {
     let at = null;
-    for (const [ax, az, bx, bz] of edges.get(Math.floor(z) * 10000 + Math.floor(x)) ?? []) {
+    for (const [ax, az, bx, bz, o, s] of edges.get(Math.floor(z) * 10000 + Math.floor(x)) ?? []) {
+      if (which !== null && o.full !== which) continue;
       const l = Math.hypot(bx - ax, bz - az);
       if (l < 1e-6) continue;
       const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / (l * l)));
       const [qx, qz] = [ax + (bx - ax) * t, az + (bz - az) * t];
       const d = Math.hypot(x - qx, z - qz);
-      if (d < best) { best = d; at = [qx, qz, (bz - az) / l, -(bx - ax) / l]; } // (and which way the floor is)
+      if (d < most) { most = d; at = { x: qx, z: qz, o, s: s + t * l, d }; }
     }
     return at;
   };
-  /** A place on the plan as the rock really has it: feet on the walls' edge, spilling a little past it. */
-  const settle = (x, z, floor) => {
-    const e = floor && onEdge(x, z);
-    if (!e) return [x + (chance(x, z, 1) - 0.5) * 0.07, z + (chance(x, z, 2) - 0.5) * 0.07];
-    const o = V.spill[0] + (V.spill[1] - V.spill[0]) * chance(e[0], e[1], 3) ** 1.3;
-    return [e[0] + e[2] * o, e[1] + e[3] * o];
+  const lowAt = (x, z) => {
+    const l = plan.lab[Math.floor((z + PAD) * K) * plan.w + Math.floor((x + PAD) * K)];
+    return l > 0 ? plan.half[l - 1] : null;
   };
 
-  const full = CONFIG.render.wallHeight;
+  // --- The playing face: the outline itself, stood up. ---
+  // Its shading runs smoothly round it, so a straight wall reads as straight
+  // and a curve as a curve. Only its upper edge is worn: a narrow chamfer
+  // whose lower line wavers, with a chip out of it here and there.
+  for (const o of lines) {
+    const h = o.full ? full : half;
+    const m = o.n;
+    const dir = o.pts.map((p, i) => {
+      const q = o.pts[(i + 1) % m];
+      const l = Math.hypot(q.x - p.x, q.z - p.z) || 1;
+      return [(q.z - p.z) / l, -(q.x - p.x) / l]; // out over the floor
+    });
+    const [f1, f2, f3] = [R() * 6, R() * 6, R() * 6];
+    const worn = (s) => {
+      // (The same whichever segment asks: it depends only on the place.)
+      const k = Math.round((s % o.S) * 40);
+      const chip = chance(k, 7, 1) < 0.09 ? 0.14 * chance(k, 9, 2) : 0;
+      return h * (0.9 - 0.07 * chance(k, 3, 3) - chip);
+    };
+    for (let i = 0; i < m; i++) {
+      const [p, q] = [o.pts[i], o.pts[(i + 1) % m]];
+      const l = o.at[i + 1] - o.at[i];
+      if (l < 1e-6) continue;
+      if (!o.full && lowAt((p.x + q.x) / 2 - dir[i][0] * 0.09, (p.z + q.z) / 2 - dir[i][1] * 0.09) === false) continue; // (a full wall's face stands here)
+      const [before, after] = [dir[(i + m - 1) % m], dir[(i + 1) % m]];
+      const soft = (u, v) => (u[0] * v[0] + u[1] * v[1] > 0.8 ? [(u[0] + v[0]) / 2, (u[1] + v[1]) / 2] : u);
+      const [n0, n1] = [soft(dir[i], before), soft(dir[i], after)];
+      const cuts = Math.max(1, Math.round(l / 0.13));
+      const post = (k) => {
+        const t = k / cuts;
+        const s = o.at[i] + l * t;
+        const nx = n0[0] + (n1[0] - n0[0]) * t;
+        const nz = n0[1] + (n1[1] - n0[1]) * t;
+        let [x, z] = [p.x + (q.x - p.x) * t, p.z + (q.z - p.z) * t];
+        if (solids && o.full) {
+          // Where a half-wall joins it, balls meet the two as one shape, rounded a little differently: follow that.
+          const e = onEdge(x, z, 0.09, false);
+          const m = e?.o.normal(e.s);
+          if (e && (x - e.x) * m[0] + (z - e.z) * m[1] < 0) [x, z] = [e.x, e.z];
+        }
+        const L = shade((nx * SUN.x + nz * SUN.z) * 0.95);
+        const drift = 1 + 0.045 * Math.sin(s * 1.9 + f1) + 0.04 * Math.sin(s * 4.3 + f2) + 0.03 * Math.sin(s * 9.1 + f3);
+        const rim = V.rim;
+        const y = worn(s);
+        return {
+          pts: [[x + nx * 0.004, 0, z + nz * 0.004], [x + nx * 0.004, h * 0.42, z + nz * 0.004], [x + nx * 0.004, y, z + nz * 0.004], [x - nx * rim, h, z - nz * rim]],
+          tone: [L * 0.58 * drift, L * 0.86 * drift, L * drift, shade(nx * SUN.x * 0.6 + nz * SUN.z * 0.6 + SUN.y * 0.7) * drift],
+        };
+      };
+      let was = post(0);
+      for (let k = 1; k <= cuts; k++) {
+        const now = post(k);
+        for (let y = 0; y < 3; y++) {
+          for (const [e, c] of [[now, y], [was, y], [was, y + 1], [now, y], [was, y + 1], [now, y + 1]]) {
+            rock.pos.push(...e.pts[c]);
+            // (The chamfer is a plane of its own: its lower edge takes its light too.)
+            paint(y === 2 ? e.tone[3] : e.tone[c], [1, 1, 1]);
+          }
+        }
+        was = now;
+      }
+    }
+  }
+
+  // --- The tops, block by block, and the outer sides. ---
   const rings = blockRings(plan);
   const w1 = plan.w + 1;
-  // Corners of the plan that touch floor (every block there must agree).
-  const touches = new Set();
-  for (const { ring } of rings) ring.forEach((p, i) => { if (p.across === OPEN) for (const q of [p, ring[(i + 1) % ring.length]]) touches.add(Math.round((q.z + PAD) * K) * w1 + Math.round((q.x + PAD) * K)); });
-  const onFloor = (p) => touches.has(Math.round((p.z + PAD) * K) * w1 + Math.round((p.x + PAD) * K));
+  // Corners of the plan on a playing edge (every block there must agree), or on the earth.
+  const [touches, outside] = [new Set(), new Set()];
+  const key = (p) => Math.round((p.z + PAD) * K) * w1 + Math.round((p.x + PAD) * K);
+  const plays = (across, low) => across === OPEN || (!low && across > 0 && plan.half[across - 1]); // (a full wall's edge above a half-wall is a face too)
+  for (const { label, ring } of rings) {
+    ring.forEach((p, i) => {
+      const set = plays(p.across, plan.half[label - 1]) ? touches : p.across === OUT ? outside : null;
+      if (set) for (const q of [p, ring[(i + 1) % ring.length]]) set.add(key(q));
+    });
+  }
+  /** A corner of the plan as the rock really has it: exactly on the outline if it touches it. */
+  const settle = (p) => {
+    const e = touches.has(key(p)) && onEdge(p.x, p.z);
+    if (e) return [e.x, e.z];
+    return [p.x + (chance(p.x, p.z, 1) - 0.5) * 0.07, p.z + (chance(p.x, p.z, 2) - 0.5) * 0.07];
+  };
 
   for (const { label, ring } of rings) {
     const low = plan.half[label - 1];
-    // Runs of the outline with one neighbour across: straightened into crooked,
-    // angular lines, the same whichever block of the two asks.
+    const base = low ? half : full;
     let from = ring.findIndex((p, i) => p.across !== ring[(i + ring.length - 1) % ring.length].across);
     if (from < 0) from = 0;
     const runs = [];
@@ -343,53 +442,68 @@ function rockwork(level, walls, solids, plan, R) {
       if (last && last.across === p.across) last.pts.push(p);
       else runs.push({ across: p.across, pts: [p] });
     }
-    const verts = []; // [x, z, kind of the edge leaving it]
+    const verts = []; // [x, z, kind of the edge leaving it, how deep its crack is]
     runs.forEach((run, i) => {
       const end = runs[(i + 1) % runs.length].pts[0];
-      const floor = run.across === OPEN;
-      const kind = floor ? 'floor' : run.across === OUT ? 'out' : plan.half[run.across - 1] !== low ? 'step' : 'crack';
-      let path = [...run.pts, end].map((p) => [p.x, p.z]);
-      const flip = !floor && run.across > 0 && run.across < label;
-      if (flip) path.reverse();
-      if (floor) path = path.map(([x, z]) => onEdge(x, z)?.slice(0, 2) ?? [x, z]);
-      let line = runs.length === 1 ? [...simplify(path.slice(0, (path.length >> 1) + 1), 0.045).slice(0, -1), ...simplify(path.slice(path.length >> 1), 0.045)] : simplify(path, floor ? 0.045 : 0.07);
-      // No long clean stretches.
-      line = line.flatMap((p, k) => {
-        const q = line[k + 1];
-        if (!q) return [p];
-        const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
-        const m = Math.floor(l / span(() => chance(p[0], q[1], 4), 0.2, 0.42));
-        return [p, ...Array.from({ length: m }, (_, j) => {
-          const f = (j + 0.5 + chance(p[0], q[0], 5 + j) * 0.8) / (m + 0.8);
-          const o = floor ? 0 : (chance(p[1], q[1], 9 + j) - 0.5) * 0.13;
-          return [p[0] + (q[0] - p[0]) * f - ((q[1] - p[1]) / l) * o, p[1] + (q[1] - p[1]) * f + ((q[0] - p[0]) / l) * o];
-        })];
-      });
-      const last = line.length - 1;
-      const placed = line.map(([x, z], k) => (k === 0 || k === last ? settle(x, z, floor || onFloor({ x, z })) : floor ? settle(x, z, true) : [x, z]));
-      if (floor) {
-        // (Its ends are shared corners: the same as the plan's own, snapped.)
-        placed[0] = settle(run.pts[0].x, run.pts[0].z, true);
-        placed[last] = settle(end.x, end.z, true);
+      const kind = plays(run.across, low) ? 'face' : run.across === OUT ? 'out' : run.across > 0 && plan.half[run.across - 1] !== low ? 'step' : 'crack';
+      let placed;
+      if (kind === 'face') {
+        // The outline's own points, from where this block meets it to where it leaves.
+        const whole = runs.length === 1;
+        const [e0, e1] = [onEdge(run.pts[0].x, run.pts[0].z), onEdge(end.x, end.z)];
+        const o = e0?.o;
+        const len = o && e1?.o === o ? (whole ? o.S : (((e1.s - e0.s) % o.S) + o.S) % o.S) : -1;
+        if (len >= 0 && len < run.pts.length / K + 0.3) {
+          const at = [];
+          for (let k = 0; k < o.n * 2; k++) {
+            const s = o.at[k % o.n] + (k >= o.n ? o.S : 0) - e0.s;
+            if (s > 0.02 && s < len - 0.02) at.push(s);
+          }
+          const cuts = [0, ...at, len];
+          const more = cuts.flatMap((s, k) => {
+            const g = (cuts[k + 1] ?? s) - s;
+            const m = Math.max(1, Math.round(g / 0.24));
+            return g > 0 ? Array.from({ length: m }, (_, q) => s + (g * q) / m) : [];
+          });
+          placed = [...more.map((s) => o.point(e0.s + s)), [e1.x, e1.z]];
+        } else placed = [...run.pts, end].map((p) => { const e = onEdge(p.x, p.z); return e ? [e.x, e.z] : [p.x, p.z]; });
+      } else {
+        let path = [...run.pts, end].map((p) => [p.x, p.z]);
+        const flip = run.across > 0 && run.across < label;
+        if (flip) path.reverse();
+        let line = simplify(path, 0.07);
+        line = line.flatMap((p, k) => {
+          const q = line[k + 1];
+          if (!q) return [p];
+          const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+          const m = Math.floor(l / span(() => chance(p[0], q[1], 4), 0.2, 0.42));
+          return [p, ...Array.from({ length: m }, (_, j) => {
+            const f = (j + 0.5 + chance(p[0], q[0], 5 + j) * 0.8) / (m + 0.8);
+            const w = (chance(p[1], q[1], 9 + j) - 0.5) * 0.13;
+            return [p[0] + (q[0] - p[0]) * f - ((q[1] - p[1]) / l) * w, p[1] + (q[1] - p[1]) * f + ((q[0] - p[0]) / l) * w];
+          })];
+        });
+        placed = line;
+        const ends = flip ? [end, run.pts[0]] : [run.pts[0], end];
+        placed[0] = settle(ends[0]);
+        placed[placed.length - 1] = settle(ends[1]);
+        if (flip) placed.reverse();
       }
-      if (flip) placed.reverse();
       placed.pop();
-      // How deep the crack between these two is.
       const pair = kind === 'crack' ? chance(Math.min(label, run.across), Math.max(label, run.across), 6) : 1;
-      const cut = pair < V.seams ? 0.12 + pair * 0.4 : 1;
-      for (const p of placed) verts.push([p[0], p[1], kind, cut]);
+      for (const p of placed) verts.push([p[0], p[1], kind, pair < V.seams ? 0.1 + pair * 0.5 : 0.55 + 0.45 * pair]);
     });
     // No thin splinters sticking out over the earth.
     for (let i = 0; i < verts.length && verts.length > 4; i++) {
       const [o, p, q] = [verts[(i + verts.length - 1) % verts.length], verts[i], verts[(i + 1) % verts.length]];
-      if (p[2] !== 'out' && o[2] !== 'out') continue;
+      if (p[2] !== 'out' || o[2] !== 'out') continue;
       const [ax, az, bx, bz] = [o[0] - p[0], o[1] - p[1], q[0] - p[0], q[1] - p[1]];
       if ((ax * bx + az * bz) / (Math.hypot(ax, az) * Math.hypot(bx, bz) || 1) > 0.45) {
         verts.splice(i, 1);
         i = Math.max(-1, i - 2);
       }
     }
-    const foot = verts.filter((p, i) => Math.hypot(p[0] - verts[(i + 1) % verts.length][0], p[1] - verts[(i + 1) % verts.length][1]) > 0.035);
+    const foot = verts.filter((p, i) => Math.hypot(p[0] - verts[(i + 1) % verts.length][0], p[1] - verts[(i + 1) % verts.length][1]) > 0.015);
     if (foot.length < 3) continue;
     let area = 0;
     let around = 0;
@@ -401,51 +515,70 @@ function rockwork(level, walls, solids, plan, R) {
       cx += p[0] / foot.length;
       cz += p[1] / foot.length;
     });
-    if (area < 0.012) continue;
-    const ease = Math.min(1, (area * 2) / around / 0.24); // small blocks have small shoulders
-    const base = full * (low ? CONFIG.render.halfWallShare : 1);
-    const H = base * span(R, V.heights[0], V.heights[1]);
+    if (area < 0.004) continue;
+    const ease = Math.min(1, (area * 2) / around / 0.24);
+    const H = base + full * span(R, V.heights[0], V.heights[1]) * (low ? 0.6 : 1) * ease;
     const lean = [(R() - 0.5) * V.lean, (R() - 0.5) * V.lean];
-    const topAt = (x, z) => Math.max(base * 0.78, Math.min(base * 1.2, H + (x - cx) * lean[0] + (z - cz) * lean[1]));
-    const hue = (R() - 0.5) * 0.07;
-    const tone = [1 + hue, 1, 1 - hue * 0.6, 1 + (R() - 0.5) * 0.16];
+    const topAt = (x, z) => Math.max(base * 0.98, Math.min(base + full * V.heights[1] * 1.3, H + (x - cx) * lean[0] + (z - cz) * lean[1]));
+    const hue = (R() - 0.5) * 0.06;
+    const tone = [1 + hue, 1, 1 - hue * 0.6, 1 + (R() - 0.5) * 0.1];
     const N = foot.length;
-    // A ring drawn in from the foot by its own amount at each corner.
-    const draw = (by) => foot.map((p, i) => {
+    const kinds = foot.map((p, i) => [p[2], foot[(i + N - 1) % N][2]]);
+    const on = (i, k) => kinds[i][0] === k || kinds[i][1] === k;
+    // How the outer side is drawn in going up; inward at each corner.
+    const inward = foot.map((p, i) => {
       const o = foot[(i + N - 1) % N];
       const q = foot[(i + 1) % N];
       const l1 = Math.hypot(p[0] - o[0], p[1] - o[1]) || 1;
       const l2 = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
       const m = [-(p[1] - o[1]) / l1 - (q[1] - p[1]) / l2, (p[0] - o[0]) / l1 + (q[0] - p[0]) / l2];
       const l = Math.hypot(...m) || 1;
-      const d = by(p[2], o[2], i) * ease * Math.min(1.35, 2 / l);
-      return [p[0] + (m[0] / l) * d, p[1] + (m[1] / l) * d];
+      const k = Math.min(1.3, 2 / l) / l;
+      return [m[0] * k, m[1] * k];
     });
-    const cut = (i) => Math.min(foot[i][3], foot[(i + N - 1) % N][3]);
-    const open = (k, o) => k !== 'crack' || o !== 'crack';
-    const g = Array.from({ length: N }, () => [R(), R(), R(), R()]);
-    const waist = draw((k, o, i) => (open(k, o) ? 0.015 + 0.055 * g[i][0] : 0));
-    const shoulder = draw((k, o, i) => (open(k, o) ? 0.04 + 0.085 * g[i][1] : (0.012 + 0.045 * g[i][1]) * cut(i)));
-    const rim = draw((k, o, i) => (open(k, o) ? 0.1 + 0.19 * g[i][2] : (0.05 + 0.13 * g[i][2]) * cut(i)));
-    const ys = foot.map((p, i) => {
-      const t = topAt(rim[i][0], rim[i][1]);
-      const free = open(p[2], foot[(i + N - 1) % N][2]);
-      return [
-        free ? 0 : base * 0.3,
-        base * (free ? 0.3 + 0.32 * g[i][3] : 0.52),
-        t - base * (free ? 0.08 + 0.26 * g[i][0] : (0.1 + 0.18 * g[i][0]) * cut(i)),
-        t + (g[i][1] - 0.5) * 0.03,
-      ];
+    const levels = [[], [], [], []];
+    const dark = new Map(); // a crack's bottom, darker
+    foot.forEach((p, i) => {
+      const g = [R(), R(), R(), R()];
+      const at = (d, y) => [p[0] + inward[i][0] * d, y, p[1] + inward[i][1] * d];
+      let ring4;
+      if (on(i, 'face')) {
+        // The rim: level, and just inside the outline all along it. The top starts there.
+        // (Drawn in along the outline's own normal, so the blocks either side of a fracture share it: no gap.)
+        const e = onEdge(p[0], p[1], 0.05);
+        if (e) inward[i] = e.o.normal(e.s);
+        const rim = at(V.rim, base);
+        ring4 = [rim, rim, rim, at(V.rim + (0.05 + 0.1 * g[0]) * ease, base + (topAt(p[0], p[1]) - base) * (0.25 + 0.4 * g[1]) + 0.012 * g[2])];
+      } else if (on(i, 'out')) {
+        const t = topAt(p[0], p[1]);
+        ring4 = [at(0, 0), at((0.015 + 0.055 * g[0]) * ease, base * (0.3 + 0.32 * g[3])), at((0.085 + 0.08 * g[1]) * ease, t - base * (0.08 + 0.26 * g[0])), at((0.17 + 0.14 * g[2]) * ease, t)];
+      } else {
+        // A fracture: a shallow groove, gone before it reaches the playing edge.
+        const e = onEdge(p[0], p[1], NEAR);
+        const away = e ? Math.max(0, Math.min(1, (e.d - 0.1) / 0.24)) : 1;
+        const t = topAt(p[0], p[1]);
+        const deep = kinds[i].includes('step') ? 0 : V.groove * p[3] * away;
+        const floor = base + 0.02 * away - deep; // (the same for both blocks along it: it doesn't depend on either)
+        const lowest = [p[0], floor, p[1]];
+        dark.set(lowest, 1 - 0.62 * away * Math.min(1, p[3] * 1.3));
+        ring4 = [lowest, lowest, at((0.014 + 0.03 * g[0] * away) * ease, floor + Math.max(0, t - floor) * (0.55 + 0.3 * g[1]) * Math.max(0.2, away)), at((0.05 + 0.1 * g[2]) * ease, base + (t - base) * Math.max(0.3, away))];
+      }
+      // Nothing of the tops may stand out past the rim, over the floor.
+      for (const q of new Set(ring4)) {
+        const m = onEdge(q[0], q[2], NEAR, solids ? !low : null);
+        if (!m) continue;
+        const [nx, nz] = m.o.normal(m.s);
+        if ((q[0] - m.x) * nx + (q[2] - m.z) * nz >= V.rim * 0.98) continue;
+        q[0] = m.x + nx * V.rim;
+        q[2] = m.z + nz * V.rim;
+      }
+      ring4.forEach((q, k) => levels[k].push(q));
     });
-    const at = (ringOf, k) => ringOf.map((p, i) => [p[0], ys[i][k], p[1]]);
-    const levels = [at(foot, 0), at(waist, 1), at(shoulder, 2), at(rim, 3)];
+    const dim = (p) => dark.get(p) ?? (p[1] < base * 0.8 ? 0.56 + 0.44 * Math.max(0, p[1] / (base * 0.8)) : 1);
     for (let k = 0; k < 3; k++) {
       for (let i = 0; i < N; i++) {
         const j = (i + 1) % N;
-        const crack = foot[i][2] === 'crack';
         const [l0, l1, u0, u1] = [levels[k][i], levels[k][j], levels[k + 1][i], levels[k + 1][j]];
-        // Down in a gap, or toward the foot, it's dark.
-        const dim = crack ? (y) => 0.22 + 0.78 * Math.max(0, Math.min(1, (y / base - 0.6) / 0.42)) ** 1.2 : (y) => 0.56 + 0.44 * Math.min(1, y / (base * 0.8));
         if (R() < 0.5) {
           facet(l1, l0, u0, tone, dim);
           facet(l1, u0, u1, tone, dim);
@@ -455,27 +588,28 @@ function rockwork(level, walls, solids, plan, R) {
         }
       }
     }
-    // The top: not a flat, a few uneven planes.
-    const top = levels[3].slice();
+    // The middle of the top: a few uneven planes.
+    const top = levels[3];
     const plain = () => 1;
     const lay = (p, q, r, deep) => {
       const size = Math.abs((q[0] - p[0]) * (r[2] - p[2]) - (r[0] - p[0]) * (q[2] - p[2])) / 2;
       if (size > V.plane && deep < 3) {
         const [f, k] = [span(R, 0.22, 0.45), span(R, 0.22, 0.45)];
         const m = [0, 1, 2].map((i) => p[i] * f + q[i] * k + r[i] * (1 - f - k));
-        m[1] = Math.min(base * 1.24, m[1] + span(R, -0.022, 0.05) * Math.min(1, size / 0.12));
+        m[1] = Math.min(base + full * V.heights[1] * 1.5, m[1] + span(R, -0.012, 0.03) * Math.min(1, size / 0.12));
         lay(p, q, m, deep + 1);
         lay(q, r, m, deep + 1);
         lay(r, p, m, deep + 1);
       } else facet(p, q, r, tone, plain);
     };
-    for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(rim.map(([x, z]) => new THREE.Vector2(x, z)), [])) {
+    for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(top.map(([x, , z]) => new THREE.Vector2(x, z)), [])) {
       const [p, q, r] = [top[i], top[j], top[k]];
       const up = (q[2] - p[2]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[2] - p[2]) > 0;
       if (up) lay(p, q, r, 0);
       else lay(p, r, q, 0);
     }
   }
+  rock.bedrock = rock.pos.length; // (what follows is loose stones)
 
   // Dirt banked against the rock, and stones fallen from it, half sunk.
   const clear = (x, z) => ['floor', 'divot', 'bump'].includes(tileAt(level, Math.floor(x), Math.floor(z)));
@@ -502,7 +636,7 @@ function rockwork(level, walls, solids, plan, R) {
       const e = d * span(R, 0.4, 0.68);
       highRing.push([x + tip[0] + Math.cos(t) * e, tall * span(R, 0.75, 1.1), z + tip[1] + Math.sin(t) * e * 0.85]);
     }
-    const dim = (y) => 0.6 + 0.4 * Math.min(1, y / tall);
+    const dim = (p) => 0.6 + 0.4 * Math.min(1, p[1] / tall);
     for (let i = 0; i < m; i++) {
       const j = (i + 1) % m;
       facet(lowRing[j], lowRing[i], highRing[i], tone, dim);
@@ -700,9 +834,7 @@ export function levelCanvases(level, walls, solids = null) {
   // The earth past the rock, in its shadow by it.
   const [m, mg] = canvas(plan.w, plan.h);
   const img = mg.createImageData(plan.w, plan.h);
-  // (Carried a little way in under the rock, whose feet hide where it stops.)
-  const reach = [-1, 1, -plan.w, plan.w];
-  plan.lab.forEach((l, i) => (img.data[i * 4 + 3] = l === OUT || (l > 0 && reach.some((d) => plan.lab[i + d] === OUT)) ? 255 : 0));
+  plan.lab.forEach((l, i) => (img.data[i * 4 + 3] = l === OUT ? 255 : 0));
   mg.putImageData(img, 0, 0);
   const [under, ug] = canvas(W, H);
   ug.drawImage(m, 0, 0, W, H);
@@ -718,6 +850,16 @@ export function levelCanvases(level, walls, solids = null) {
   for (let i = 0; i < 2; i++) sg.drawImage(m, -K, -K, plan.w + 2 * K, plan.h + 2 * K); // (over the edges, or they'd darken too)
   ug.globalCompositeOperation = 'source-atop';
   ug.drawImage(sh, 0, 0, W, H);
+  // Under the rock's outer edge the ground is dark, where its broken foot shows it (its alpha: the rock itself doesn't see that).
+  const [rim, ri] = canvas(plan.w, plan.h);
+  ri.fillStyle = '#000';
+  const near = [-1, 0, 1, -2, 2].flatMap((x) => [-1, 0, 1, -2, 2].map((y) => y * plan.w + x));
+  plan.lab.forEach((l, i) => { if (l > 0 && near.some((d) => plan.lab[i + d] === OUT)) ri.fillRect(i % plan.w, Math.floor(i / plan.w), 1, 1); });
+  g.globalCompositeOperation = 'destination-out';
+  g.globalAlpha = 0.8;
+  g.drawImage(rim, 0, 0, W, H);
+  g.globalAlpha = 1;
+  g.globalCompositeOperation = 'source-over';
   g.drawImage(under, 0, 0);
 
   return { cap, moss: groundCanvas(level, solids ?? walls, u, R), rock: rockwork(level, walls, solids, plan, R), pad: PAD, pxPerTile: u };

@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { toonMaterial, outlineHullMaterial, onOccluder } from './materials.js';
 import { disposeTree } from './dispose.js';
+import { floorShadow } from './floorShadow.js';
 
 const C = CONFIG.colors;
 
@@ -50,11 +51,18 @@ function outlined(geo, color, scale = 1.12) {
   return g;
 }
 
-// Shadow radius per kind, in tiles (coins have none).
-const SHADOW_RADIUS = { potion: 0.2, superPotion: 0.24, shield: 0.18, sword: 0.12, key: 0.2, oneUp: 0.14 };
-const shadowGeo = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2);
-const shadowMaterial = new THREE.MeshBasicMaterial({ color: CONFIG.colors.shadow, transparent: true, opacity: 0.35, depthWrite: false });
-shadowMaterial.userData.keep = true; // shared: never disposed (dispose.js)
+// What each kind's shadow is cast by: an oval this big (half-sizes, tiles),
+// floating this high.
+const K = CONFIG.loot.itemScale;
+const SHADOWS = {
+  coin: { hx: 0.1 * K, hz: 0.045 * K, y: 0.16 * K },
+  potion: { hx: 0.1 * K, hz: 0.1 * K, y: 0.12 * K },
+  superPotion: { hx: 0.13 * K, hz: 0.13 * K, y: 0.15 * K },
+  shield: { hx: 0.14, hz: 0.06, y: 0.2 },
+  sword: { hx: 0.07, hz: 0.27, y: 0.28 },
+  key: { hx: 0.12, hz: 0.06, y: 0.3 },
+  oneUp: { hx: 0.12, hz: 0.12, y: 0.14 },
+};
 
 /**
  * A sword on the floor leans over (loot.swordLean), handle raised off the
@@ -169,16 +177,10 @@ export function itemMesh(item) {
       break;
     }
   }
-  // A soft shadow on the floor under it (not coins: there are too many), so
-  // you can tell which tile it sits on. It stays on the ground as the item
-  // bobs (see update).
-  const shadowR = SHADOW_RADIUS[kind];
-  if (shadowR) {
-    const shadow = new THREE.Mesh(shadowGeo, shadowMaterial);
-    shadow.scale.setScalar(shadowR / (kind === 'key' ? 1.5 : 1)); // the key group is scaled 1.5
-    shadow.renderOrder = 1;
-    g.add(shadow);
-    g.userData.shadow = shadow;
+  // Its shadow on the floor, which stays there as the item bobs (see update).
+  if (SHADOWS[kind]) {
+    g.userData.shadow = floorShadow('oval', SHADOWS[kind]);
+    g.add(g.userData.shadow);
   }
   return g;
 }
@@ -208,6 +210,7 @@ export function createItemsView(scene) {
   /** One show-only coin on an arc from `from` to `to`, starting after `delay` s (t < 0 waits). */
   function spark(from, to, height, dur, t0, drop = 0) {
     const g = itemMesh({ kind: 'coin' });
+    g.remove(g.userData.shadow); // (it's in the air throughout)
     g.visible = false;
     root.add(g);
     sparks.push({ g, body: g.children[0].children[1], from, to, height, dur, t: t0, drop }); // body: the coin's toon mesh (hull, body, x-ray)
@@ -312,10 +315,16 @@ export function createItemsView(scene) {
         // fainter the higher the item is.
         const sh = g.userData.shadow;
         if (sh) {
-          sh.position.y = (0.006 - g.position.y) / g.scale.y;
+          const size = g.scale.y;
           const lift = Math.max(0, g.position.y - 0.04);
-          sh.scale.setScalar((SHADOW_RADIUS[item.kind] / (item.kind === 'key' ? 1.5 : 1)) * Math.max(0.5, 1 - lift * 0.8));
-          if (item.kind === 'sword') sh.scale.z *= 2; // (long, under the leaning blade)
+          // It falls away from the sun (however the item is turned), further
+          // the higher the item is, and spreads and shrinks from sight as it flies.
+          const { fall } = CONFIG.render.floorShadow;
+          const up = (SHADOWS[item.kind].y + lift) / size;
+          const cos = Math.cos(g.rotation.y);
+          const sin = Math.sin(g.rotation.y);
+          sh.position.set((fall[0] * cos - fall[1] * sin) * up, (0.006 - g.position.y) / size, (fall[0] * sin + fall[1] * cos) * up);
+          sh.scale.setScalar(Math.max(0.5, 1 - lift * 0.8) / (item.kind === 'key' ? 1.5 : 1));
         }
       }
     },

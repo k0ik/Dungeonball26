@@ -12,7 +12,7 @@ import { createBreather } from './breathe.js';
 import { createBlinker } from './blink.js';
 import { calmFace, angryFace, goblinCalmFace, goblinAngryFace, bruteCalmFace, bruteAngryFace, tarantulaCalmFace, tarantulaAngryFace, beachCoolFace, beachExcitedFace, beachHurtFace, ghostIdleFace, ghostAwareFace, ghostAttackFace, ghostHurtFace, golemIdleFace, golemAwareFace, golemAttackFace, golemHurtFace, lavaIdleFace, lavaSurprisedFace, lavaMeanFace, lavaOuchFace, jekyllSleepFace, jekyllWokenFace, jekyllAttackFace, ouchFace, deadFace, faceCap, faceRoller, blinkOf } from './faces.js';
 import { disposeTree } from './dispose.js';
-import { ballShadow } from './contactShadow.js';
+import { floorShadow } from './floorShadow.js';
 
 // A faded (see-through) enemy draws after the walls (levelView's WALL_ORDER, 5).
 const SEE_THROUGH_ORDER = 6;
@@ -449,7 +449,7 @@ export function createEnemyView(ball) {
   let angry = false;
   const rollFace = cap ? faceRoller(cap.pivot, r, ball.x, ball.z, { walk: spider || ghost }) : null; // (spiders walk and ghosts glide: they turn to face the way they go, never rolling)
 
-  const shadow = ballShadow(r, ghost ? CONFIG.render.contactShadow.ghostSpread : undefined);
+  const shadow = ghost ? floorShadow('drum', { r: r * 1.05, h: r * 1.7 }) : floorShadow('ball', { r });
 
   // A Ghost (your mockup): the ball under a white sheet, a rounded dome
   // falling in soft folds to a wavy hem on the floor.

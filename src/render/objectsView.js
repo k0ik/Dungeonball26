@@ -6,7 +6,7 @@ import { CONFIG } from '../config.js';
 import { toonMaterial, outlineHullMaterial, outlineLineMaterial, fadeMaterial } from './materials.js';
 import { staveTexture, bombPlateTexture, chestTexture } from './textures.js';
 import { disposeTree } from './dispose.js';
-import { contactShadow } from './contactShadow.js';
+import { floorShadow } from './floorShadow.js';
 
 const C = CONFIG.colors;
 const O = CONFIG.objects;
@@ -219,7 +219,7 @@ export function createObjectsView(scene) {
         v.pop = -1;
         v.open = 0;
         // (Its own mesh, flat on the floor: a cracked barrel leans.)
-        v.shadow = s.kind === 'chest' ? contactShadow(O.chestHalfX, O.chestHalfZ, 0.05) : contactShadow(O.barrelRadius + CONFIG.render.contactShadow.barrelSpread);
+        v.shadow = s.kind === 'chest' ? floorShadow('box', { hx: O.chestHalfX, hz: O.chestHalfZ, h: CHEST_HEIGHT }) : floorShadow('drum', { r: O.barrelRadius * 0.94, h: BARREL_HEIGHT });
         v.shadow.position.x = s.x;
         v.shadow.position.z = s.z;
         root.add(v.shadow, v.group);

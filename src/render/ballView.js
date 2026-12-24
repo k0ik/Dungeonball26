@@ -10,7 +10,7 @@ import { toonMaterial, silverMaterial, ivoryMaterial, outlineHullMaterial, clear
 import { heroFaces, faceCap, faceRoller, skullTexture } from './faces.js';
 import { createBreather } from './breathe.js';
 import { createBlinker } from './blink.js';
-import { ballShadow } from './contactShadow.js';
+import { floorShadow } from './floorShadow.js';
 
 
 function stripedSphere(radius, base, stripe) {
@@ -45,7 +45,7 @@ export function createBallView(ball, { color, stripe, silver = false, finish = s
   outline.scale.setScalar(stroke?.scale ?? CONFIG.render.outlineScale);
   outline.position.y = r;
 
-  const shadow = ballShadow(r * (stroke?.scale ?? 1));
+  const shadow = floorShadow('ball', { r });
 
   group.add(shadow, outline, body);
 

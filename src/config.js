@@ -871,12 +871,18 @@ export const CONFIG = {
     // way down the stairs, sinking, shrinking and darkening, over
     // exitDescendSeconds.
     fallSeconds: 0.5, // a ball falling in a pit or lava drops out of sight over this
-    // The shadow under balls, enemies, barrels and chests, like the walls'
-    // (textures.moonlit.contact). Depths 0 to 1, widths in tiles.
-    // `spread`: where it starts, past the thing's own radius (seen from above,
-    // a round thing hides its own foot). A ghost's hem and your ball's
-    // green outline are wider than the ball, so theirs start further out.
-    contactShadow: { tight: 0.9, tightWidth: 0.14, soft: 0.68, softWidth: 0.46, fall: [0.06, 0.14], reach: 0.66, spread: 0.02, barrelSpread: 0.06, ghostSpread: 0.1 },
+    // The shadows things cast on the floor (src/render/floorShadow.js): a
+    // soft sun, and the open sky a thing hides near its foot. `sun` and `sky`
+    // are how much each darkens the floor when fully hidden (0 to 1).
+    floorShadow: {
+      color: 0x080a12,
+      sun: 0.52,
+      sky: 0.4,
+      fall: [0.55, 0.72], // tiles a shadow falls, right and down the screen, per tile of height
+      sunSize: 0.2, // the sun's width, the same way: wider is softer
+      sunRays: 48,
+      skyRays: 64,
+    },
     halfWallShare: 0.5, // a half-wall's height as a share of a wall's: one course of stone
     pitDepth: 1.4, // how far a bottomless pit's walls are drawn down before the black
     lavaDepth: 0.35, // how far below the floor the lava lies

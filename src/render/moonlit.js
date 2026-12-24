@@ -123,7 +123,8 @@ function hewn(corners, R, u, rough = M.rough) {
  * Paint one stone. `R` is the stone's own random stream (the same for every
  * wrapped copy); `u` px per tile.
  */
-function slab(g, pts, col, R, u, { relief = 1, facet = M.facet, cracks = 0 } = {}) {
+function slab(g, pts, col, R, u, { relief = 1, facet = M.facet, bright = 1, cracks = 0 } = {}) {
+  const lip = facet / M.facet;
   const b = boxOf(pts);
   g.save();
   poly(g, pts);
@@ -156,7 +157,7 @@ function slab(g, pts, col, R, u, { relief = 1, facet = M.facet, cracks = 0 } = {
     // (Planes nearer the light side of the stone lean brighter.)
     const lean = ((cx - b.x) / b.w - 0.5) * LIGHT[0] + ((cy - b.y) / b.h - 0.5) * LIGHT[1];
     const up = R() < 0.5 + lean * 0.7;
-    const t = up ? 1 + facet * span(R, 0.5, 1.3) : 1 - facet * span(R, 0.5, 1.4);
+    const t = up ? 1 + facet * bright * span(R, 0.5, 1.3) : 1 - facet * span(R, 0.5, 1.4);
     const hue = (R() - 0.5) * 0.05;
     poly(g, f);
     g.fillStyle = css([col[0] * t * (1 + hue), col[1] * t, col[2] * t * (1 - hue)], span(R, 0.4, 0.8));
@@ -168,7 +169,7 @@ function slab(g, pts, col, R, u, { relief = 1, facet = M.facet, cracks = 0 } = {
       const q = f[(j + 1) % n];
       const w = span(R, 0.008, 0.022) * u;
       poly(g, [p, q, [q[0] + w * 0.2, q[1] + w * 0.3], [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2 + w]]);
-      g.fillStyle = css(lum(col, up ? 1.26 : 0.68), 0.6);
+      g.fillStyle = css(lum(col, up ? 1 + 0.26 * lip * bright : 1 - 0.32 * lip), 0.6);
       g.fill();
     }
   }
@@ -418,6 +419,42 @@ function creep(g, line, R, u, out, into, spurs = true) {
   }
 }
 
+/**
+ * A finer growth along a line: a thread hugging it, with slender twigs that
+ * fork as they creep away over the stone (and a little into the joint).
+ */
+function sprig(g, line, R, u, out, into) {
+  const n = line.length;
+  if (n < 4) return;
+  creep(g, line, R, u, out * 0.5, into * 0.45, false);
+  const twig = (x, y, a, len, w, depth) => {
+    // Two or three straight, narrowing pieces, bending a little at each.
+    const k = 2 + Math.floor(R() * 2);
+    for (let i = 0; i < k; i++) {
+      const x2 = x + Math.cos(a) * (len / k);
+      const y2 = y + Math.sin(a) * (len / k);
+      const w2 = w * 0.62;
+      const px = -Math.sin(a);
+      const py = Math.cos(a);
+      poly(g, [[x + px * w, y + py * w], [x2 + px * w2, y2 + py * w2], [x2 - px * w2, y2 - py * w2], [x - px * w, y - py * w]]);
+      g.fillStyle = css(rgb(R() < 0.45 ? M.moss : M.mossShadow), 0.92);
+      g.fill();
+      if (depth && R() < 0.75) twig(x2, y2, a + (R() < 0.5 ? -1 : 1) * span(R, 0.5, 1.1), len * span(R, 0.35, 0.6), w2, depth - 1);
+      x = x2;
+      y = y2;
+      w = w2;
+      a += (R() - 0.5) * 0.7;
+    }
+  };
+  for (let i = 1 + Math.floor(R() * 3); i < n - 1; i += 2 + Math.floor(R() * 5)) {
+    const [x, y, nx, ny] = line[i];
+    const side = out > into ? 1 : R() < 0.25 ? 1 : -1;
+    // Leaning along the line, so it hugs rather than sticks straight out.
+    const a = Math.atan2(ny * side, nx * side) + (R() < 0.5 ? -1 : 1) * span(R, 0.35, 1.15);
+    twig(x, y, a, span(R, 0.07, 0.2) * u, span(R, 0.009, 0.018) * u, 1);
+  }
+}
+
 /** Moss on paving: from a joint, along the edges of the stones that meet there. */
 function jointMoss(g, stones, R, u, W, H, count) {
   const lines = stones.map((s) => walk(s.pts, 0.04 * u));
@@ -426,6 +463,7 @@ function jointMoss(g, stones, R, u, W, H, count) {
     const line = lines[s];
     const k = Math.floor(R() * line.length);
     const [px, py] = line[k];
+    const grow = R() < M.fineMoss ? sprig : creep;
     lines.forEach((l, j) => {
       // Every stone touching this spot (its nearest edge point, across the wrap).
       let best = -1;
@@ -444,7 +482,7 @@ function jointMoss(g, stones, R, u, W, H, count) {
       const seed = Math.floor(R() * 1e6) + 1;
       const w = span(R, 0.03, 0.08) * u;
       const into = span(R, 0.05, 0.15) * u;
-      wrapped(W, H, { x: b.x - m, y: b.y - m, w: b.w + m * 2, h: b.h + m * 2 }, (ox, oy) => creep(g, run.map(([x, y, nx, ny]) => [x + ox, y + oy, nx, ny]), rng(seed), u, w, into));
+      wrapped(W, H, { x: b.x - m, y: b.y - m, w: b.w + m * 2, h: b.h + m * 2 }, (ox, oy) => grow(g, run.map(([x, y, nx, ny]) => [x + ox, y + oy, nx, ny]), rng(seed), u, w, into));
     });
   }
 }
@@ -452,7 +490,7 @@ function jointMoss(g, stones, R, u, W, H, count) {
 // --- The tiling textures ----------------------------------------------------
 
 /** Paving: dark bedding, the stones, then moss along some joints. */
-function paving(seed, px, tiles, base, bed, laid, { moss = 0, relief = 1, cracks = 0, tone } = {}) {
+function paving(seed, px, tiles, base, bed, laid, { moss = 0, relief = 1, cracks = 0, tone, facet } = {}) {
   const u = px / tiles;
   const [c, g] = canvas(px, px);
   const R = rng(seed);
@@ -469,7 +507,7 @@ function paving(seed, px, tiles, base, bed, laid, { moss = 0, relief = 1, cracks
       poly(g, at, 0.012 * u, 0.022 * u);
       g.fillStyle = css(lum(rgb(bed), 0.55), 0.8);
       g.fill();
-      slab(g, at, s.col, rng(s.seed), u, { relief, cracks });
+      slab(g, at, s.col, rng(s.seed), u, { relief, cracks, facet });
     });
   }
   jointMoss(g, stones, R, u, px, px, moss);
@@ -478,7 +516,7 @@ function paving(seed, px, tiles, base, bed, laid, { moss = 0, relief = 1, cracks
 
 /** The floor: slate paving. */
 export const floorCanvas = () =>
-  paving(131, M.floorPx, M.floorTiles, M.floor, M.mortar, { bands: M.floorBands, wide: M.floorStones, joint: M.floorJoint, wander: 0.06, split: 0.4 }, { moss: M.floorMoss, cracks: 0.07 });
+  paving(131, M.floorPx, M.floorTiles, M.floor, M.mortar, { bands: M.floorBands, wide: M.floorStones, joint: M.floorJoint, wander: 0.06, split: 0.4 }, { moss: M.floorMoss, cracks: 0.07, facet: M.floorFacet });
 
 /** The rubble behind the coping and past the level, painted dark. */
 export const rubbleCanvas = () =>
@@ -847,7 +885,7 @@ function paintCoping(g, stones, R, u, off, base) {
     g.lineWidth = 0.02 * u;
     poly(g, pts);
     g.stroke();
-    slab(g, pts, col, Q, u, { relief: 1.8, cracks: M.capCracks });
+    slab(g, pts, col, Q, u, { relief: 1.8, bright: M.capBright, cracks: M.capCracks });
     // Flakes gone from the arris: small angular bites showing the face below.
     const e = walk(edge, 0.05 * u, false);
     for (let i = 0; i < e.length; i++) {
@@ -920,8 +958,9 @@ export function levelCanvases({ width, height }, walls, solids = null) {
         }
         return out;
       };
-      creep(mg, line(mu), R, mu, span(R, 0.12, 0.3) * mu, 0.06 * mu);
-      if (R() < M.capMossShare) creep(g, line(u), R, u, 0.03 * u, span(R, 0.08, 0.2) * u);
+      const grow = R() < M.fineMoss ? sprig : creep;
+      grow(mg, line(mu), R, mu, span(R, 0.12, 0.3) * mu, 0.06 * mu);
+      if (R() < M.capMossShare) grow(g, line(u), R, u, 0.03 * u, span(R, 0.08, 0.2) * u);
       s += len + span(R, 0.4, 1.6) * M.wallMossEvery;
     }
   }

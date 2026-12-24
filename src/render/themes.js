@@ -60,7 +60,8 @@ export const THEMES = {
     borderFade: 0.62,
     ambient: DUNGEON_AMBIENT,
     ambientTint: [0.86, 0.98, 1.16], // moonlight
-    vignette: 0.4,
+    vignette: 0.6,
+    vignetteFrom: '42%', // it starts further in than the usual 55%, to draw the eye to the room
     vignetteColor: '10, 13, 20', // a cool dark
     torch: { gain: [5.2, 1.45, -1.6], pools: 0.4, light: 0xffc078 }, // amber on the stone (see lighting.setTorch); the palette's #FFC078 on objects
     bloom: 0.35, // the glow's strength, a share of render.bloom.strength

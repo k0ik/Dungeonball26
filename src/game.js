@@ -417,6 +417,7 @@ export function createGame(container, levels, startIndex = 0) {
     bloom.setStrength(theme.bloom ?? 1);
     container.querySelector('.vignette')?.style.setProperty('--vignette', theme.vignette);
     container.querySelector('.vignette')?.style.setProperty('--vignette-color', theme.vignetteColor ?? '12, 8, 6');
+    container.querySelector('.vignette')?.style.setProperty('--vignette-from', theme.vignetteFrom ?? '55%');
     scene.add(levelView);
     world = createWorld(level);
     ice = createIce();

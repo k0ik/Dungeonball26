@@ -1477,6 +1477,8 @@ export const CONFIG = {
       mossLight: 0x6b7653,
       tone: 0.11, // each stone's brightness varies this much either side
       facet: 0.13, // how far a stone's cleaved planes differ from its own tone
+      floorFacet: 0.0975, // ...on the floor: quieter, it's what you play on
+      capBright: 0.55, // wall caps: their brighter planes at this share of that (full strength looked crystalline)
       rough: 0.026, // how far a stone's edges wander in and out
       brokenCorners: 0.36, // share of corners with a real piece knocked off
       floorTiles: 8, // the floor texture covers this many tiles each way
@@ -1484,7 +1486,7 @@ export const CONFIG = {
       floorBands: [0.58, 1.5], // course heights
       floorStones: [1.0, 2.5], // stone lengths
       floorJoint: [0.012, 0.06], // joint widths, each corner of each stone its own
-      floorMoss: 9, // joints moss spreads from, in the whole texture
+      floorMoss: 13, // joints moss spreads from, in the whole texture
       splitFrom: 0.46, // courses taller than this share of (shortest + tallest) are partly broken into smaller stones
       rubbleTiles: 6,
       rubblePx: 576,
@@ -1498,7 +1500,8 @@ export const CONFIG = {
       capJointWidth: [0.02, 0.055],
       capCracks: 0.16, // share of coping stones with an old fracture
       capChips: 0.045, // chance of a flake gone, every 0.05 tiles of edge
-      wallMossEvery: 3.2, // about how far apart moss grows along the walls
+      fineMoss: 0.55, // share of moss patches that are thin and finely branched
+      wallMossEvery: 2.3, // about how far apart moss grows along the walls
       capMossShare: 0.5, // share of it that also spills over the cap's edge
     },
   },

@@ -88,7 +88,7 @@ function cast(kind, shape) {
       const dark = S.sun * hidden(rays, x, z) + S.sky * hidden(sky, x, z);
       // (Faded out before the texture's edge, which the sky's part reaches.)
       const rim = Math.min(1, (1 - Math.max(Math.abs(x), Math.abs(z)) / half) * 5);
-      img.data[(r * px + c) * 4 + 3] = 255 * Math.min(0.85, dark) * rim;
+      img.data[(r * px + c) * 4 + 3] = 255 * Math.min(0.85, dark * (floats ? S.itemDark : 1)) * rim;
     }
   }
   g.putImageData(img, 0, 0);

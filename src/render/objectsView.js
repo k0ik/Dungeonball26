@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { toonMaterial, outlineHullMaterial, outlineLineMaterial, fadeMaterial } from './materials.js';
+import { toonMaterial, outlineHullMaterial, outlineLineMaterial, fadeMaterial, strokeParts } from './materials.js';
 import { staveTexture, bombPlateTexture, chestTexture } from './textures.js';
 import { disposeTree } from './dispose.js';
 import { floorShadow } from './floorShadow.js';
@@ -38,7 +38,7 @@ export function barrelMesh(side, top, explosive = false) {
   const body = new THREE.Mesh(geo, sideMat);
   body.position.y = H / 2;
   const hull = new THREE.Mesh(geo, outlineHullMaterial);
-  hull.scale.setScalar(1.06);
+  hull.scale.setScalar(1.025);
   hull.position.y = H / 2;
   group.add(hull, body);
   // Iron hoops, standing proud of the staves.
@@ -186,11 +186,26 @@ export function chestMesh() {
   hinge.add(lid);
 
   group.add(base, hinge);
+  // Its stroke: the base and the lid as plain shapes (the lines above only draw their edges).
+  const strokes = [new THREE.Mesh(new THREE.BoxGeometry(w + 2 * P, H, d + 2 * P), mat), new THREE.Mesh(slabGeo, mat)];
+  strokes[0].position.y = H / 2;
+  base.add(strokes[0]);
+  lid.add(strokes[1]);
+  strokeParts(strokes[0]);
+  strokeParts(strokes[1]);
+  const hulls = strokes.map((o) => {
+    // (Only their hulls are wanted.)
+    const hull = o.children[0];
+    hull.position.copy(o.position);
+    o.parent.add(hull);
+    o.parent.remove(o);
+    return hull;
+  });
   // After the walls (renderOrder 5, see-through while aiming, see levelView):
   // a faded chest doesn't write depth, so a wall drawn after it would paint
   // over the parts of it that stand in front of that wall.
   group.traverse((o) => (o.renderOrder = 6));
-  return { group, hinge, fadeMaterials: [mat, lidMat, iron, gold, keyhole, lines, inner, seam], opacity: 1 };
+  return { group, hinge, hulls, fadeMaterials: [mat, lidMat, iron, gold, keyhole, lines, inner, seam], opacity: 1 };
 }
 
 export function createObjectsView(scene) {
@@ -284,6 +299,7 @@ export function createObjectsView(scene) {
         v.opacity = Math.min(1, v.opacity + ((near ? O.chestFadeOpacity : 1) - v.opacity) * k);
         if (!near && v.opacity > 0.995) v.opacity = 1;
         const see = v.opacity < 1;
+        for (const h of v.hulls ?? []) h.visible = !see;
         if (v.hull) v.hull.visible = !see; // a barrel's dark outline shell would show through as a blob
         for (const m of v.fadeMaterials) fadeMaterial(m, see ? v.opacity : 1, see);
       }

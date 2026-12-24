@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { toonMaterial, outlineHullMaterial, onOccluder } from './materials.js';
+import { toonMaterial, outlineHullMaterial, onOccluder, strokeParts } from './materials.js';
 import { disposeTree } from './dispose.js';
 import { floorShadow } from './floorShadow.js';
 
@@ -128,9 +128,11 @@ export function itemMesh(item) {
       const body = outlined(geo, C.shieldItem, 1.08);
       const rimGeo = new THREE.ShapeGeometry(sh, 10);
       const rim = new THREE.Mesh(rimGeo, toonMaterial(C.shieldRim));
+      rim.userData.noStroke = true;
       rim.scale.setScalar(1.08);
       rim.position.z = -0.033; // the steel edge showing round it, behind
       const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.3, 0.01), toonMaterial(C.shieldStripe));
+      stripe.userData.noStroke = true;
       stripe.position.set(0, -0.005, 0.034);
       const plate = new THREE.Group();
       plate.add(rim, body, stripe);
@@ -177,6 +179,7 @@ export function itemMesh(item) {
       break;
     }
   }
+  strokeParts(g);
   // Its shadow on the floor, which stays there as the item bobs (see update).
   if (SHADOWS[kind]) {
     const { hx, hz, y } = SHADOWS[kind];

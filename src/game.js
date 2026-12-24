@@ -30,7 +30,7 @@ import { lungeVelocity, lungeSafe, patrolMove, pickPatrollers, walkDistances, se
 import { shotFromDrag, previewPath, heldShot } from './aim.js';
 import { buildLevelView, tickLevelView } from './render/levelView.js';
 import { themeOf } from './render/themes.js';
-import { setSeeThrough } from './render/materials.js';
+import { setSeeThrough, setStrokeView } from './render/materials.js';
 import { createBallView } from './render/ballView.js';
 import { createEnemyView } from './render/enemyView.js';
 import { createTurnRing } from './render/turnRing.js';
@@ -2742,6 +2742,7 @@ export function createGame(container, levels, startIndex = 0) {
     const h = container.clientHeight;
     if (!w || !h) return;
     renderer.setSize(w, h);
+    setStrokeView(w, h);
     bloom.setSize(w, h);
     rig.setAspect(w / h);
     // killCutFov is the angle across the screen: the vertical one follows from the shape.

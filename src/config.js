@@ -883,6 +883,7 @@ export const CONFIG = {
       sunRays: 48,
       skyRays: 64,
       itemSoft: 0.2, // the sun's width for the small floating pickups, a share of that (or theirs would blur away)
+      itemDark: 0.6, // how dark theirs get, a share of the rest's
       itemGrow: 1.3, // and their shadows are this much bigger than they are, to show round them
     },
     halfWallShare: 0.5, // a half-wall's height as a share of a wall's: one course of stone
@@ -1286,7 +1287,8 @@ export const CONFIG = {
     helmetTiltMax: 1.35, // ...and at most
     helmetRockRate: 10, // 1/s: how fast it rocks to follow the face (a wobble, not a snap)
     wallOutlines: false, // the mockup's walls read by shading alone
-    outlineScale: 1.08, // inverted-hull outline thickness for balls
+    strokePx: 1.4, // the thin black stroke round every ball, object and pickup: this many screen pixels, at any zoom, on top of its hull's own scale
+    outlineScale: 1.04, // inverted-hull outline thickness for balls
     // Your ball's outline: green and thicker, at all times (testers lost track
     // of their ball in fast, busy shots). The turn ring's green.
     heroStroke: { color: 0x6fd14b, scale: 1.16 },
@@ -1505,7 +1507,7 @@ export const CONFIG = {
       // The shadow where the floor meets a wall, exaggerated: a wide soft one
       // and a tight, nearly black one hugging the wall's foot. Depths 0 to 1,
       // blurs in tiles; `fall` slides the soft one sideways.
-      contact: { soft: 0.72, softBlur: 0.36, fall: [0, 0], tight: 0.94, tightBlur: 0.1, pxPerTile: 32 },
+      contact: { soft: 0.62, softBlur: 0.36, fall: [0, 0], tight: 0.72, tightBlur: 0.11, pxPerTile: 32 },
       floorTiles: 8, // the floor texture covers this many tiles each way
       floorPx: 1024,
       floorBands: [0.58, 1.5], // course heights
@@ -1544,7 +1546,7 @@ export const CONFIG = {
     wallFront: 0x6c6e72, // faces pointing down-left on screen
     wallSide: 0x626468, // faces pointing down-right on screen
     wallBack: 0x57595d, // faces pointing away from the camera
-    outline: 0x1e1f21,
+    outline: 0x08080a, // near black
     exit: 0x5fd08a,
     enemy: 0x5fa83a, // goblin green (it was the mockup's magenta, 0xc8005f)
     enemyFace: 0x111111,

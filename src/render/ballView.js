@@ -44,6 +44,7 @@ export function createBallView(ball, { color, stripe, silver = false, finish = s
   const outline = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), stroke ? new THREE.MeshBasicMaterial({ color: stroke.color, side: THREE.BackSide }) : outlineHullMaterial);
   outline.scale.setScalar(stroke?.scale ?? CONFIG.render.outlineScale);
   outline.position.y = r;
+  if (stroke) outline.add(new THREE.Mesh(outline.geometry, outlineHullMaterial)); // a thin black line round the coloured one
 
   const shadow = floorShadow('ball', { r });
 

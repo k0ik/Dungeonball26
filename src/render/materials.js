@@ -146,6 +146,83 @@ export const outlineHullMaterial = new THREE.MeshBasicMaterial({
   side: THREE.BackSide,
 });
 outlineHullMaterial.userData.keep = true; // shared: never disposed (dispose.js)
+// ...and pushed out by a fixed width on screen (render.strokePx) on top of its
+// scale, so the stroke never thins away as the camera pulls out.
+const strokeStep = { value: new THREE.Vector2() }; // that width, in clip space
+outlineHullMaterial.onBeforeCompile = (shader) => {
+  shader.uniforms.uStroke = strokeStep;
+  shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform vec2 uStroke;').replace(
+    '#include <project_vertex>',
+    `#include <project_vertex>
+  vec4 strokeN = vec4(normal, 0.0);
+  #ifdef USE_INSTANCING
+    strokeN = instanceMatrix * strokeN;
+  #endif
+  strokeN = projectionMatrix * modelViewMatrix * strokeN;
+  // Which way the normal points on screen, in pixels' proportions.
+  vec2 strokeD = (strokeN.xy * gl_Position.w - gl_Position.xy * strokeN.w) / uStroke;
+  float strokeL = length(strokeD);
+  if (strokeL > 1e-6) gl_Position.xy += strokeD / strokeL * uStroke * gl_Position.w;`,
+  );
+};
+/** Tell the stroke the view's size, in CSS pixels. */
+export function setStrokeView(w, h) {
+  strokeStep.value.set((CONFIG.render.strokePx * 2) / w, (CONFIG.render.strokePx * 2) / h);
+}
+setStrokeView(400, 700);
+
+const strokeGeos = new WeakMap();
+/** A copy of `geo` for a stroke: its corners' normals averaged, so the pushed-out hull has no gaps there. */
+function strokeGeo(geo) {
+  if (strokeGeos.has(geo)) return strokeGeos.get(geo);
+  const g = new THREE.BufferGeometry();
+  const pos = geo.attributes.position;
+  g.setAttribute('position', pos.clone());
+  if (geo.index) g.setIndex(geo.index.clone());
+  const from = geo.attributes.normal;
+  const sums = new Map();
+  const key = (i) => `${Math.round(pos.getX(i) * 1e4)},${Math.round(pos.getY(i) * 1e4)},${Math.round(pos.getZ(i) * 1e4)}`;
+  for (let i = 0; i < pos.count; i++) {
+    const k = key(i);
+    if (!sums.has(k)) sums.set(k, new THREE.Vector3());
+    const s = sums.get(k);
+    s.x += from.getX(i);
+    s.y += from.getY(i);
+    s.z += from.getZ(i);
+  }
+  const out = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) sums.get(key(i)).clone().normalize().toArray(out, i * 3);
+  g.setAttribute('normal', new THREE.BufferAttribute(out, 3));
+  strokeGeos.set(geo, g);
+  return g;
+}
+
+/**
+ * Give every solid part of a model that has no outline of its own a thin
+ * black stroke. Parts smaller than `least` (rivets, nails) go without.
+ */
+export function strokeParts(root, least = 0.05) {
+  const has = new Set();
+  const parts = [];
+  root.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh) return;
+    if (o.material === outlineHullMaterial) {
+      has.add(o.geometry);
+      // (A hull already there: close its corners. Not one whose shape is animated.)
+      if (o.geometry.type !== 'BufferGeometry') o.geometry = strokeGeo(o.geometry);
+    }
+    else parts.push(o);
+  });
+  for (const o of parts) {
+    const m = o.material;
+    if (Array.isArray(m) || m.transparent || m.side === THREE.BackSide || o.userData.noStroke || has.has(o.geometry) || !o.geometry.attributes.normal) continue;
+    o.geometry.computeBoundingSphere();
+    if (o.geometry.boundingSphere.radius * Math.max(o.scale.x, o.scale.y, o.scale.z) < least) continue;
+    const hull = new THREE.Mesh(strokeGeo(o.geometry), outlineHullMaterial);
+    hull.renderOrder = o.renderOrder;
+    o.add(hull);
+  }
+}
 
 let silverMatcap = null;
 let ivoryMatcap = null;

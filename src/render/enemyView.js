@@ -7,7 +7,7 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createSquash } from './squash.js';
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { toonMaterial, outlineHullMaterial, clearOccluder, matteGradient, fadeMaterial } from './materials.js';
+import { toonMaterial, outlineHullMaterial, clearOccluder, matteGradient, fadeMaterial, strokeParts } from './materials.js';
 import { createBreather } from './breathe.js';
 import { createBlinker } from './blink.js';
 import { calmFace, angryFace, goblinCalmFace, goblinAngryFace, bruteCalmFace, bruteAngryFace, tarantulaCalmFace, tarantulaAngryFace, beachCoolFace, beachExcitedFace, beachHurtFace, ghostIdleFace, ghostAwareFace, ghostAttackFace, ghostHurtFace, golemIdleFace, golemAwareFace, golemAttackFace, golemHurtFace, lavaIdleFace, lavaSurprisedFace, lavaMeanFace, lavaOuchFace, jekyllSleepFace, jekyllWokenFace, jekyllAttackFace, ouchFace, deadFace, faceCap, faceRoller, blinkOf } from './faces.js';
@@ -766,6 +766,7 @@ export function createEnemyView(ball) {
     tumbler.add(inner);
     breath.add(tumbler);
   }
+  strokeParts(group); // whatever it wears that has no outline of its own
   let tumble = 'no'; // 'no', 'rolling', 'righting'
   let tumbleT = 0;
   let landT = -1;

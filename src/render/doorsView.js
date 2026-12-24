@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { toonMaterial, outlineHullMaterial, markOccluder, seeThrough } from './materials.js';
+import { toonMaterial, outlineHullMaterial, markOccluder, seeThrough, strokeParts } from './materials.js';
 import { disposeTree } from './dispose.js';
 
 const H = CONFIG.render.wallHeight * 0.92;
@@ -65,6 +65,7 @@ export function createDoorsView(scene) {
         hull.scale.setScalar(1.03);
         const group = new THREE.Group();
         group.add(hull, body);
+        strokeParts(group);
         group.position.set(door.col + 0.5, H / 2, door.row + 0.5);
         root.add(group);
         views.set(door, { group, t: -1 });

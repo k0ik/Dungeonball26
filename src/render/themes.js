@@ -13,7 +13,7 @@ import { CONFIG } from '../config.js';
 import { floorTexture, earthTexture as groundTexture, faceTexture, levelMaps } from './moonlit.js';
 import * as woodland from './woodland.js';
 import * as palace from './palace.js';
-import { royalBarrel, royalChest, royalGate } from './palaceProps.js';
+import { royalBarrel, royalChest, royalGate, royalExit } from './palaceProps.js';
 
 const M = CONFIG.textures.moonlit;
 const D = CONFIG.textures.woodland;
@@ -114,7 +114,7 @@ export const THEMES = {
       contact: P.contact,
     },
     levelMaps: palace.levelMaps,
-    props: { barrel: () => royalBarrel(), explosive: () => royalBarrel(true), chest: royalChest, door: royalGate },
+    props: { barrel: () => royalBarrel(), explosive: () => royalBarrel(true), chest: royalChest, door: royalGate, exit: royalExit },
     colors: { floor: 0xe7e7e7, wallTop: 0xe7e7e7, halfWallTop: 0xd6d6d6, wallFront: 0xe7e7e7, wallSide: 0xd0d0d0, wallBack: 0xbcbcbc },
     background: 0x201917,
     dimBackground: true,

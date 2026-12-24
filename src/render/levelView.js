@@ -584,7 +584,16 @@ export function buildLevelView(level) {
         continue;
       }
       if (tile === 'exit') {
-        group.add(stairsExit(col, row)); // no floor there: the stairs go down
+        // No floor there: the stairs go down. (A theme's own exit says where the floor stops.)
+        const own = theme.props?.exit?.();
+        if (own) {
+          own.group.position.set(col + 0.5, 0, row + 0.5);
+          group.add(own.group);
+          const square = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]].map(([x, z]) => new THREE.Vector2(x, z));
+          const hole = own.outline.map(([x, z]) => new THREE.Vector2(x, z));
+          const all = [...square, ...hole];
+          pushTris(floorPos, floorCol, THREE.ShapeUtils.triangulateShape(square, [hole]).map((t) => t.map((i) => ({ x: col + 0.5 + all[i].x, z: row + 0.5 + all[i].y }))), color);
+        } else group.add(stairsExit(col, row));
         continue;
       }
       if ([0, 1, 2, 3].some((i) => fill(i))) {

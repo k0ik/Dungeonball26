@@ -308,7 +308,7 @@ Dropped: Drop Shot and Long Drop (enemies into bottomless pits), and Double Kill
   - **Light:** candlelight: warm ambient 0.86 (the dungeon's is 0.72 and blue), a golden pool round your ball, a warm vignette.
   - **Gold** runs from deep amber to a bright band over each fitting; the barrels' hoops have flat angled planes too, like beaten metal.
   - **Doors** (your pick from [docs/concept/palace-doors.jpg](concept/palace-doors.jpg): D's gate with B's lock): a gilded gate, spiked bars between two posts, locked by an enamel crest in the key's colour, on both sides and leaning back to face the high view, with an inlay of the colour along the top rail so a gate seen edge-on shows it too.
-  - **Exit** (to do): the pale limestone surrounds weren't right; four gold and dark ones are sketched, waiting for your pick: [docs/concept/palace-exits.jpg](concept/palace-exits.jpg).
+  - **Exit** (your pick, 3 of [docs/concept/palace-exits.jpg](concept/palace-exits.jpg), rounded): gold-edged aubergine steps going down into the dark, in a round-cornered frame of aubergine lacquer with a gold lip and four studs (`textures.palace.exit`).
   - Pits, characters and HUD are the same as everywhere.
 
 ### Biomes as dials (idea, yours; sketched, not built)

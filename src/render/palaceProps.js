@@ -305,3 +305,79 @@ export function royalGate(color, h, halfDepth) {
   group.traverse((o) => { if (o.material === outlineHullMaterial) o.material = stroke; });
   return group;
 }
+
+/** A square with round corners, `half` across each way and corner radius `r`, as [x, z] points. */
+function roundSquare(half, r, n = 10) {
+  const pts = [];
+  for (const [sx, sz, a0] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) {
+    for (let i = 0; i <= n; i++) {
+      const a = (a0 + i / n) * (Math.PI / 2);
+      pts.push([sx * (half - r) + Math.cos(a) * r, sz * (half - r) + Math.sin(a) * r]);
+    }
+  }
+  return pts;
+}
+
+/**
+ * The way out of the Palace: gold-edged steps going down (away from the
+ * camera) into the dark, in a round-cornered frame of aubergine lacquer with
+ * a gold lip and four studs. Centred on its tile. `outline` is where the
+ * frame ends: the floor runs up to it (levelView).
+ */
+export function royalExit() {
+  const X = CONFIG.render.stairs;
+  const E = CONFIG.textures.palace.exit;
+  const group = new THREE.Group();
+  const outer = roundSquare(E.half, E.corner);
+  const ring = (a, ra, b, rb, h) => {
+    const shape = new THREE.Shape(roundSquare(a, ra).map(([x, z]) => new THREE.Vector2(x, z)));
+    shape.holes.push(new THREE.Path(roundSquare(b, rb).reverse().map(([x, z]) => new THREE.Vector2(x, z))));
+    // (Turned to lie flat, its thickness upward.)
+    return new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false }).rotateX(-Math.PI / 2);
+  };
+  const add = (geo, material) => {
+    const m = new THREE.Mesh(geo, material);
+    group.add(m);
+    return m;
+  };
+  const r = (half) => Math.max(0.02, E.corner - (E.half - half)); // corners all round one centre
+  const inner = E.half - E.width;
+  const lip = inner + E.lip;
+  add(ring(E.half, r(E.half), lip - 0.004, r(lip - 0.004), E.height), toonMaterial(E.lacquer));
+  add(ring(lip, r(lip), inner, r(inner), E.height + 0.012), toonMaterial(P.gold));
+  add(ring(lip - 0.007, r(lip - 0.007), inner + 0.007, r(inner + 0.007), E.height + 0.016), toonMaterial(P.goldLight)).userData.noStroke = true; // the light along it
+  const at = E.half - E.corner * (1 - Math.SQRT1_2) - (E.width - E.lip) * 0.5 * Math.SQRT1_2;
+  add(merged([[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => new THREE.SphereGeometry(0.026, 12, 8).scale(1, 0.7, 1).translate(x * at, E.height, z * at))), toonMaterial(P.gold));
+  strokeParts(group, 0.02);
+
+  // The steps and the shaft, unlit, falling off into black (as levelView's stairs).
+  const pos = [];
+  const col = [];
+  const quad = (a, b, c, d, near, far) => {
+    for (const [p, k] of [[a, near], [b, near], [c, far], [a, near], [c, far], [d, far]]) {
+      pos.push(...p);
+      col.push(k.r, k.g, k.b);
+    }
+  };
+  const tone = (hex, k) => new THREE.Color(hex).multiplyScalar(Math.max(0, k));
+  const n = X.steps;
+  const w = (2 * inner) / n;
+  for (let i = 0; i < n; i++) {
+    const y = -(i / n) * X.depth;
+    const z = inner - i * w;
+    const k = 1 - (i / n) * 1.2;
+    const nose = z - w + E.nose; // each step's gold edge is its far one: that's the one you see
+    quad([-inner, y, z], [inner, y, z], [inner, y, nose], [-inner, y, nose], tone(E.step, k * 0.45), tone(E.step, k));
+    quad([-inner, y, nose], [inner, y, nose], [inner, y, z - w], [-inner, y, z - w], tone(P.gold, k), tone(P.goldLight, k));
+  }
+  const wall = roundSquare(inner, r(inner));
+  wall.forEach(([x, z], i) => {
+    const [x2, z2] = wall[(i + 1) % wall.length];
+    quad([x, 0, z], [x2, 0, z2], [x2, -X.depth * 1.4, z2], [x, -X.depth * 1.4, z], tone(E.step, 0.3), tone(E.step, 0));
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  add(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  return { group, outline: outer };
+}

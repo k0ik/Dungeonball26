@@ -1610,7 +1610,9 @@ export const CONFIG = {
       // square across the wall, whole and clean.
       cope: { square: 1.4, capJointWidth: [0.03, 0.036], nick: 0.006, rough: 0.002, tone: 0.035, over: 4 },
       contact: { soft: 0.6, softBlur: 0.36, fall: [0, 0], tight: 0.66, tightBlur: 0.1, pxPerTile: 32 },
-      // Its barrels and chests (toon colours).
+      // Its exit: a round-cornered lacquer frame with a gold lip, and gold-edged steps (sizes in tiles).
+      exit: { half: 0.49, corner: 0.3, width: 0.115, lip: 0.035, height: 0.055, nose: 0.022, lacquer: 0x6b1d7d, step: 0x6a1f5f },
+      // Its barrels, chests and gates (toon colours).
       props: { purple: 0x78258b, purpleTop: 0x8e33a0, red: 0xc52b25, redTop: 0xe0352c, cross: 0x7d1015, gold: 0xdda332, goldLight: 0xffdc7c, goldDark: 0x9c5a14, rivet: 0xf6cf70, line: 0x1c0d12, inside: 0x2c0c2e, lining: 0x6a1a45 },
     },
   },

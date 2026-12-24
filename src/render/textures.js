@@ -373,8 +373,6 @@ const surfaceUniforms = {
   uCapMap: { value: null }, // a level's own wall tops (setLevelMaps), or clear
   uMossMap: { value: null }, // and what grows on its floor along the walls
   uMapRect: { value: new THREE.Vector4(0, 0, 0, 0) },
-  uFold: { value: 0 }, // over 0: wall sides carry on the level's own cap pattern, folded over the edge, this many tiles of it per tile down (cracks run from top to side)
-  uCapTone: { value: new THREE.Vector3(1, 1, 1) }, // that cap's plain colour (linear)
   uHalfOffset: { value: 0 }, // half-walls show their sides' texture from this far up (0: the bottom half; 0.5: the top half, a grass fringe and all)
   uShadeTex: { value: null },
   uShadeRect: { value: new THREE.Vector4(0, 0, 1, 1) },
@@ -413,7 +411,7 @@ export function stoneSurface(material, kind) {
   if (!surfaceUniforms.uShadeTex.value) setCornerShade(null);
   const prev = material.onBeforeCompile;
   const prevKey = material.customProgramCacheKey.bind(material);
-  const wall = kind === 'wall' || kind === 'half';
+  const wall = kind === 'wall' || kind === 'half' || kind === 'rock'; // ('rock': rough geometry of a theme's own; anything not steep is top)
   const half = kind === 'half';
   material.onBeforeCompile = (shader, renderer) => {
     prev?.call(material, shader, renderer);
@@ -430,8 +428,6 @@ uniform sampler2D uStoneTex;
 uniform sampler2D uCapTex;
 uniform sampler2D uCourseTex;
 uniform float uHalfOffset;
-uniform float uFold;
-uniform vec3 uCapTone;
 uniform float uFloorScale;
 uniform float uCapScale;
 uniform float uSideScale;
@@ -450,7 +446,7 @@ vec3 surfaceTone() {
 ${
   wall
     ? `  vec3 n = normalize(cross(dFdx(p), dFdy(p)));
-  if (abs(n.y) > 0.5) {
+  if (abs(n.y) > ${kind === 'rock' ? '0.45' : '0.5'}) {
     vec3 tiled = texture2D(uCapTex, p.xz * uCapScale).rgb;
     // The level's own coping, where its map reaches (both sampled always, so their mip levels hold at the border).
     vec2 at = (p.xz - uMapRect.xy) * uMapRect.zw;
@@ -460,12 +456,7 @@ ${
   }
   float u = abs(n.x) > abs(n.z) ? p.z : p.x;
   u = mix(u, vSide.x, vSide.y * uSideWrap);
-  vec3 face = texture2D(uCourseTex, vec2(u * uSideScale, clamp(p.y / ${CONFIG.render.wallHeight.toFixed(3)}, 0.02, 0.985) * uSideRise${half ? ' + uHalfOffset' : ''})).rgb * 1.25;
-  if (uFold > 0.0 && uMapRect.z > 0.0) {
-    vec2 inward = p.xz - normalize(n.xz) * (0.02 + (${(CONFIG.render.wallHeight * (half ? CONFIG.render.halfWallShare : 1)).toFixed(3)} - p.y) * uFold);
-    face *= clamp(texture2D(uCapMap, (inward - uMapRect.xy) * uMapRect.zw).rgb / uCapTone, 0.0, 2.4);
-  }
-  return face;`
+  return texture2D(uCourseTex, vec2(u * uSideScale, clamp(p.y / ${CONFIG.render.wallHeight.toFixed(3)}, 0.02, 0.985) * uSideRise${half ? ' + uHalfOffset' : ''})).rgb * 1.25;`
     : `  vec3 stone = texture2D(uStoneTex, p.xz * uFloorScale).rgb * 1.25;
   vec3 shades = texture2D(uShadeTex, (p.xz - uShadeRect.xy) * uShadeRect.zw).rgb;
   float shade = shades.r;
@@ -494,7 +485,7 @@ ${
  * tops) and `sides` (wall sides) are texture makers; `halfOffset` is where
  * half-walls' sides start up the side texture.
  */
-export function setSurfaceTheme({ floor, cap, sides, halfOffset = 0, wrapSides = false, contact = null, fold = null }) {
+export function setSurfaceTheme({ floor, cap, sides, halfOffset = 0, wrapSides = false, contact = null }) {
   const U = surfaceUniforms;
   U.uContact.value.set(contact?.soft ?? 0, contact?.tight ?? 0);
   U.uStoneTex.value = floor();
@@ -507,11 +498,6 @@ export function setSurfaceTheme({ floor, cap, sides, halfOffset = 0, wrapSides =
   U.uSideRise.value = 1 / (U.uCourseTex.value.userData.walls ?? 1);
   U.uSideWrap.value = wrapSides ? 1 : 0;
   U.uHalfOffset.value = halfOffset;
-  U.uFold.value = fold?.reach ?? 0;
-  if (fold) {
-    const c = new THREE.Color(fold.tone);
-    U.uCapTone.value.set(c.r, c.g, c.b);
-  }
 }
 
 let clearMap = null;

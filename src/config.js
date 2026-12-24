@@ -1582,35 +1582,42 @@ export const CONFIG = {
       clay: 0x4c3e45, // the floor: packed plum-brown earth...
       clayLight: 0x625159,
       clayDark: 0x392c32,
+      dust: 0x74626a, // ...with paler dust drifted over it
       stone: 0x807684, // stones sunk in it
       clayTiles: 10,
       clayPx: 1024,
-      clayPlanes: [[80, 0.9, 2.4, 0.85, 0.44], [110, 0.4, 1.1, 0.8, 0.36]], // as woodland.clayPlanes
-      clayStones: 5,
-      clayPebbles: 9,
-      rock: 0x8d848f, // rock tops: silver violet
-      rockLight: 0xb0a7b1,
-      rockFace: 0x4b434e, // rock sides: violet slate...
-      rockShadow: 0x282129, // ...darkening to this, and the cracks
+      clayPlanes: [[2200, 0.04, 0.17, 1, 0.42], [80, 0.9, 2.4, 0.85, 0.36], [110, 0.4, 1.1, 0.8, 0.28], [1500, 0.03, 0.1, 1.1, 0.34]], // as woodland.clayPlanes: a small grain under the broad planes, and some over them
+      clayStones: 6,
+      clayPebbles: 14,
+      bedrock: 0.07, // shelves of bare rock in the floor, per square tile
+      drifts: 0.22, // drifts of dust
+      gravel: 2.4, // single specks of gravel
+      gathers: 0.05, // loose gatherings of it
+      rock: 0x968a94, // rock: silver violet
+      crack: 0x282129,
+      shade: [0.34, 1.14, 0.64, 0.48], // a facet's light: least, most, facing neither way, and how much its facing matters
       earth: 0x2c2530, // past the walls: dark rocky earth
       earthStone: 0x463d4a,
       earthTiles: 10,
       earthPx: 960,
       earthStones: 40,
-      blocks: 0.98, // about how far apart the rock's big natural blocks lie
-      relief: 0.215, // how far a block's planes differ, lit side to dark
-      hairline: 0.4, // share of the cracks between blocks that are only hairlines
-      fold: 0.75, // how fast the tops' pattern runs down the sides
+      blocks: 1.12, // about how far apart the rock's blocks lie (much closer in some places than others)
+      heights: [0.9, 1.12], // their heights, as shares of the wall's
+      lean: 0.2, // how steeply their tops can tip (rise over run)
+      plane: 0.045, // square tiles: a top's plane bigger than this breaks into smaller ones
+      spill: [0.03, 0.095], // tiles the rock's foot strays past the wall it stands for
+      seams: 0.45, // share of the cracks that are shallow: there the blocks run together
+      bank: [0.24, 0.085], // the dirt banked against it: tiles wide and high, at most
+      falls: 1.5, // about how far apart falls of loose stones lie along it
       sideTiles: 8,
       sidePxPerTile: 128,
-      outerFace: 0.34,
       capPxPerTile: 96,
       capMaxPx: 6e6,
       web: 0xd8d2db,
       webEvery: 10, // about one cobweb for this many square tiles of rock top...
       webApart: 3.6, // ...never closer than this
       webSize: [0.8, 1.35],
-      contact: { soft: 0.62, softBlur: 0.38, fall: [0, 0], tight: 0.7, tightBlur: 0.11, pxPerTile: 32 },
+      contact: { soft: 0.55, softBlur: 0.4, fall: [0, 0], tight: 0.42, tightBlur: 0.12, pxPerTile: 32 },
     },
     // The Palace's look (src/render/palace.js, src/render/palaceProps.js), your
     // brief and palette. Painted in these sRGB colours; sizes in tiles.

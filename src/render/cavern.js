@@ -1,193 +1,61 @@
 // The Caverns' look, "Spider's Lair" (design doc: Themes): a natural cavern,
-// painted in the dungeon's manner (moonlit.js) but with nothing built in it:
-//   - the floor: the Meadow's packed earth (woodland.clayCanvas), dusky plum;
-//   - rock tops: one mass, broken into big irregular blocks by natural
-//     fractures, each block a few broad planes round a flattened crown;
-//   - rock sides: plain facets, darkening to the foot. The shader folds the
-//     tops' pattern over the edge onto them, so cracks run on down
-//     (textures.js, uFold);
-//   - cobwebs, sparse, across the rock tops, mostly at bends and junctions.
-//     Only decoration: they never reach over the floor;
+// the roughest place in the game. Nothing in it is built:
+//   - the rock is real geometry, not the walls' smooth outline extruded: it's
+//     broken into blocks of uneven size (layRock), each its own faceted boulder
+//     with a crooked foot, a leaning top at its own height, broken shoulders
+//     and gaps cut down between it and the next (rockwork). It only strays a
+//     few hundredths of a tile from the walls the balls really bounce off;
+//   - the floor: the Meadow's packed earth (woodland.clayCanvas) in dusky
+//     plum, with a level's own dust, bedrock and gravel over it (groundCanvas),
+//     dirt banked against the rock and low rubble lying in it (all scenery);
+//   - cobwebs, sparse, across the rock tops, never over the floor;
 //   - past the walls: dark rocky earth.
-// The textures carry their colour (textures.cavern, sRGB); all drawn from
+// The textures carry their colour (textures.cavern, sRGB); all made from
 // fixed seeds, in world space, rows running with z.
 
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
+import { tileAt } from '../level.js';
 import { rng, canvas, toTexture } from './textures.js';
-import { rgb, css, lum, span, poly, boxOf, shard, wrapped, cached, flat, earthCanvas } from './moonlit.js';
+import { rgb, css, lum, span, poly, boxOf, shard, wrapped, cached, flat, earthCanvas, outlineOf, simplify } from './moonlit.js';
 import { clayCanvas } from './woodland.js';
 
 const V = CONFIG.textures.cavern;
-const LIGHT = [-0.5, -0.87]; // toward the light, on the canvas
 
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const ROCK = rgb(V.rock);
 
 export const earthFloorCanvas = () => clayCanvas(V, 967);
 export const beyondCanvas = () => earthCanvas(V);
 
-// --- Fractured rock -----------------------------------------------------------
-
-/**
- * Break a stretch of rock into natural blocks: cells round scattered seeds
- * ([x, y], px), their shared edges knocked crooked. Returns [{ x, y, ring,
- * corners }] and the unique edges between them, each a crooked line.
- */
-function fracture(seeds, reach, R, u) {
-  const edges = new Map();
-  const salt = Math.floor(R() * 1e5);
-  const cells = seeds.map(([x, y], i) => {
-    let ring = [[x - reach, y - reach, -1], [x + reach, y - reach, -1], [x + reach, y + reach, -1], [x - reach, y + reach, -1]]; // (each point with who's across the edge that leaves it)
-    seeds.forEach(([ax, ay], j) => {
-      if (j === i || Math.abs(ax - x) > reach * 2 || Math.abs(ay - y) > reach * 2) return;
-      const [mx, my, nx, ny] = [(x + ax) / 2, (y + ay) / 2, ax - x, ay - y];
-      const at = (p) => (p[0] - mx) * nx + (p[1] - my) * ny;
-      const out = [];
-      for (let k = 0; k < ring.length; k++) {
-        const [p, q] = [ring[k], ring[(k + 1) % ring.length]];
-        const [a, b] = [at(p), at(q)];
-        const cut = () => [p[0] + ((q[0] - p[0]) * a) / (a - b), p[1] + ((q[1] - p[1]) * a) / (a - b)];
-        if (a <= 0) out.push(p);
-        if (a <= 0 && b > 0) out.push([...cut(), j]);
-        if (a > 0 && b <= 0) out.push([...cut(), p[2]]);
-      }
-      ring = out;
-    });
-    const corners = ring.map(([a, b]) => [a, b]);
-    const crooked = [];
-    ring.forEach(([ax, ay, j], k) => {
-      const [bx, by] = ring[(k + 1) % ring.length];
-      crooked.push([ax, ay]);
-      const len = Math.hypot(bx - ax, by - ay);
-      if (j < 0 || len < 0.12 * u) return;
-      // The same bends whichever of the two cells asks.
-      const [lo, hi] = i < j ? [i, j] : [j, i];
-      const Q = rng(lo * 977 + hi * 131 + salt);
-      Q();
-      const n = 1 + Math.floor(len / (0.28 * u));
-      const mid = Array.from({ length: n }, (_, m) => [(m + span(Q, 0.65, 1.35)) / (n + 1), (Q() - 0.5) * 0.17 * u]);
-      const [fx, fy, tx, ty] = i < j ? [ax, ay, bx, by] : [bx, by, ax, ay];
-      const line = mid.filter(([f]) => f > 0.05 && f < 0.95).map(([f, o]) => [fx + (tx - fx) * f - ((ty - fy) / len) * o, fy + (ty - fy) * f + ((tx - fx) / len) * o]);
-      if (i < j) edges.set(`${i},${j}`, { line: [[ax, ay], ...line, [bx, by]], len });
-      crooked.push(...(i < j ? line : line.slice().reverse()));
-    });
-    return { x, y, ring: crooked, corners };
-  });
-  return { cells, edges: [...edges.values()] };
+/** Weathered rock: small uneven cleaved planes over one another, pits and hairlines. (The big shapes are geometry.) */
+function grit(g, W, H, u, R, wrapY = true) {
+  g.fillStyle = css(ROCK);
+  g.fillRect(0, 0, W, H);
+  const tiles = (W * H) / (u * u);
+  const lay = (n, lo, hi, k, a) => {
+    for (let i = 0; i < tiles * n; i++) {
+      const r = span(R, lo, hi) * u;
+      const p = shard(R, R() * W, R() * H, r, r * span(R, 0.35, 0.9), R() * 3, 4 + Math.floor(R() * 3));
+      const t = (R() - 0.5) * 2 * k;
+      const col = css(lum(ROCK, 1 + t), span(R, a * 0.5, a));
+      wrapped(W, H, boxOf(p), (ox, oy) => {
+        poly(g, p, ox, oy);
+        g.fillStyle = col;
+        g.fill();
+      }, wrapY);
+    }
+  };
+  lay(5, 0.16, 0.42, 0.13, 0.6);
+  lay(16, 0.05, 0.15, 0.17, 0.6);
+  lay(30, 0.012, 0.035, 0.32, 0.6);
 }
 
-/** One natural block: planes falling away from an off-centre crown, lit by which way they lean. */
-function block(g, cell, base, R, u, relief) {
-  const { ring, corners } = cell;
-  if (ring.length < 3) return;
-  const tone = 1 + (R() - 0.5) * 0.17;
-  const hue = (R() - 0.5) * 0.05;
-  const col = lum([base[0] * (1 + hue), base[1], base[2] * (1 - hue)], tone);
-  const cx = corners.reduce((a, p) => a + p[0], 0) / corners.length + (R() - 0.5) * 0.28 * u;
-  const cy = corners.reduce((a, p) => a + p[1], 0) / corners.length + (R() - 0.5) * 0.28 * u;
-  g.save();
-  poly(g, ring);
-  g.clip();
-  const b = boxOf(ring);
-  g.fillStyle = css(col);
-  g.fillRect(b.x - 1, b.y - 1, b.w + 2, b.h + 2);
-  // The crown, and a plane from each of its sides to the block's.
-  const crown = corners.map(([x, y]) => {
-    // (Kept small, so a pillar too, smaller than a block, shows planes round it.)
-    const k = span(R, 0.22, 0.72) * Math.min(1, (0.72 * u) / (Math.hypot(x - cx, y - cy) || 1));
-    return [cx + (x - cx) * k + (R() - 0.5) * 0.1 * u, cy + (y - cy) * k + (R() - 0.5) * 0.1 * u];
-  });
-  const n = corners.length;
-  for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n;
-    const [p, q, r, s] = [corners[i], corners[j], crown[j], crown[i]];
-    const dx = (p[0] + q[0]) / 2 - cx;
-    const dy = (p[1] + q[1]) / 2 - cy;
-    const l = Math.hypot(dx, dy) || 1;
-    const lean = (dx / l) * LIGHT[0] + (dy / l) * LIGHT[1];
-    const far = (a, c) => [a[0] + (a[0] - c[0]) * 0.4, a[1] + (a[1] - c[1]) * 0.4]; // (past the crooked edge)
-    poly(g, [s, far(p, s), far(q, r), r]);
-    g.fillStyle = css(lum(col, 1 + relief * (lean * 1.05 + (R() - 0.5) * 0.7)));
-    g.fill();
-  }
-  poly(g, crown);
-  g.fillStyle = css(mix(col, rgb(V.rockLight), base === ROCK ? span(R, 0.15, 0.6) : 0.12));
-  g.fill();
-  // Smaller cleaved planes lying across them.
-  for (let i = 0; i < 5; i++) {
-    const s = span(R, 0.12, 0.34) * u;
-    poly(g, shard(R, b.x + R() * b.w, b.y + R() * b.h, s, s * span(R, 0.3, 0.7), R() * 3, 4 + Math.floor(R() * 2)));
-    g.fillStyle = css(lum(col, R() < 0.5 ? 1 + relief * span(R, 0.3, 0.9) : 1 - relief * span(R, 0.3, 0.9)), span(R, 0.25, 0.55));
-    g.fill();
-  }
-  // Light caught along a ridge or two.
-  for (let i = 0; i < n; i++) {
-    const [p, q] = [crown[i], crown[(i + 1) % n]];
-    if (R() > 0.4 || (p[0] + q[0]) / 2 - cx + ((p[1] + q[1]) / 2 - cy) * 1.7 > 0) continue;
-    const w = span(R, 0.01, 0.026) * u;
-    poly(g, [p, q, [(p[0] + q[0]) / 2 + w * 0.5, (p[1] + q[1]) / 2 + w]]);
-    g.fillStyle = css(lum(col, 1.3), 0.7);
-    g.fill();
-  }
-  g.restore();
-}
-
-/** A crack along a crooked line: tapering, thicker here and there, its lower lip catching light. */
-function crack(g, line, w, R, base, alpha = 0.92) {
-  const n = line.length;
-  const wide = line.map((_, i) => w * span(R, 0.45, 1.25) * (i === 0 || i === n - 1 ? 0.75 : 1));
-  const along = (k) => line.map(([x, y], i) => {
-    const [ax, ay] = line[Math.max(0, i - 1)];
-    const [bx, by] = line[Math.min(n - 1, i + 1)];
-    const l = Math.hypot(bx - ax, by - ay) || 1;
-    return [x - ((by - ay) / l) * wide[i] * k, y + ((bx - ax) / l) * wide[i] * k];
-  });
-  const [a, b] = [along(0.5), along(-0.5)];
-  poly(g, [...a.map(([x, y]) => [x + w * 0.5, y + w * 0.8]), ...b.reverse().map(([x, y]) => [x + w * 0.5, y + w * 0.8])]);
-  g.fillStyle = css(lum(base, 1.28), 0.55);
-  g.fill();
-  poly(g, [...a, ...b]);
-  g.fillStyle = css(rgb(V.rockShadow), alpha);
-  g.fill();
-}
-
-const ROCK = rgb(V.rock);
-
-/** The rock sides: plain facets (their cracks come from the tops), darkening to the foot. A full wall's strip below, a half-wall's above. */
+/** The rock's sides, a tile that repeats (the light and dark of them is in the geometry). */
 export function rockFaceCanvas() {
   const u = V.sidePxPerTile;
-  const W = V.sideTiles * u;
-  const h = Math.round(CONFIG.render.wallHeight * u);
-  const half = Math.round(h * CONFIG.render.halfWallShare);
-  const [c, g] = canvas(W, h + half);
-  const base = rgb(V.rockFace);
-  const strip = (seed, y0, H) => {
-    const [s, sg] = canvas(W, H);
-    const R = rng(seed);
-    sg.fillStyle = css(base);
-    sg.fillRect(0, 0, W, H);
-    for (let i = 0; i < V.sideTiles * 10; i++) {
-      const r = span(R, 0.12, 0.42) * u;
-      const p = shard(R, R() * W, R() * H, r, r * span(R, 0.5, 1), R() * 3, 4 + Math.floor(R() * 2));
-      const col = css(lum(base, R() < 0.5 ? span(R, 1.04, 1.2) : span(R, 0.78, 0.95)), span(R, 0.4, 0.8));
-      wrapped(W, H, boxOf(p), (ox) => {
-        poly(sg, p, ox, 0);
-        sg.fillStyle = col;
-        sg.fill();
-      }, false);
-    }
-    const foot = sg.createLinearGradient(0, 0, 0, H);
-    const dark = rgb(V.rockShadow);
-    foot.addColorStop(0, css(lum(base, 1.6), 0.3));
-    foot.addColorStop(0.12, css(base, 0));
-    foot.addColorStop(0.5, css(dark, 0.3));
-    foot.addColorStop(1, css(dark, 0.9));
-    sg.fillStyle = foot;
-    sg.fillRect(0, 0, W, H);
-    g.drawImage(s, 0, y0);
-  };
-  strip(1013, half, h);
-  strip(1031, 0, half);
+  const [c, g] = canvas(V.sideTiles * u, Math.round(CONFIG.render.wallHeight * u * (1 + CONFIG.render.halfWallShare)));
+  grit(g, c.width, c.height, u, rng(1013));
   return c;
 }
 
@@ -232,143 +100,564 @@ function web(g, x, y, a, r, R, u) {
       g.stroke();
     });
   };
-  draw(rgb(V.rockShadow), 0.5, 0.03 * u, 0.025 * u); // its shadow on the rock
+  draw(rgb(V.crack), 0.5, 0.03 * u, 0.025 * u); // its shadow on the rock
   draw(rgb(V.web), 0.95, 0.026 * u, 0);
 }
 
-// --- A level's own rock -----------------------------------------------------------
+// --- Laying a level's rock ----------------------------------------------------------
 
 const K = 16; // cells per tile on the map the rock is planned on
 const DEEP = 1; // tiles of rock round the rooms, before the earth
+const PAD = 1; // tiles of margin round the level
+const OPEN = -1; // a cell of floor...
+const OUT = -2; // ...or of the earth past the rock
+
+/** A number from 0 to 1 that depends only on a place, so neighbours agree on it. */
+const chance = (x, z, k = 0) => {
+  const v = Math.sin(Math.round(x * 512) * 12.9898 + Math.round(z * 512) * 78.233 + k * 37.719) * 43758.5453;
+  return v - Math.floor(v);
+};
 
 /**
- * A level's own maps: `cap`, its rock tops with their cracks and cobwebs, and
- * the rock's rough outer edge down to the earth. (`solids`, walls together
- * with half-walls, or null: as moonlit.levelCanvases.)
+ * Plan a level's rock: which cells are floor, rock or the earth beyond, and
+ * the blocks the rock is broken into. Returns { lab, w, h, half } in cells
+ * (labels from 1; `half` marks the blocks that are half-walls).
  */
-export function levelCanvases({ width, height }, walls, solids = null) {
-  const pad = 1;
-  const w = width + pad * 2;
-  const h = height + pad * 2;
-  const u = Math.floor(Math.min(V.capPxPerTile, Math.sqrt(V.capMaxPx / (w * h))));
-  const [W, H] = [w * u, h * u];
-  const R = rng(width * 137 + height * 19 + walls.length);
-  for (let i = 0; i < 4; i++) R();
-  const trace = (g, k, polys) => {
+function layRock({ width, height }, walls, solids, R) {
+  const [w, h] = [(width + PAD * 2) * K, (height + PAD * 2) * K];
+  const mask = (polys, grow = 0, rough = false) => {
+    const [, g] = canvas(w, h);
+    g.fillStyle = g.strokeStyle = '#fff';
+    g.lineJoin = 'round';
+    g.lineWidth = grow * 2 * K;
     g.beginPath();
     for (const p of polys) {
-      p.forEach((q, i) => (i ? g.lineTo((q.x + pad) * k, (q.z + pad) * k) : g.moveTo((q.x + pad) * k, (q.z + pad) * k)));
+      p.forEach((q, i) => (i ? g.lineTo((q.x + PAD) * K, (q.z + PAD) * K) : g.moveTo((q.x + PAD) * K, (q.z + PAD) * K)));
       g.closePath();
     }
-  };
-  // How far each spot is into the rock: 0 on the floor, up to DEEP; past that, earth.
-  // The rock's outline is the floor's grown by DEEP, roughened by scattered shards.
-  const [mw, mh] = [w * K, h * K];
-  const [rough, rg] = canvas(mw, mh);
-  rg.fillStyle = rg.strokeStyle = '#fff';
-  rg.lineJoin = 'round';
-  rg.lineWidth = DEEP * 2 * K - 3;
-  trace(rg, K, solids ?? walls);
-  rg.fill('evenodd');
-  rg.stroke();
-  for (const p of solids ?? walls) {
-    for (let i = 0; i < p.length; i++) {
-      const [a, b] = [p[i], p[(i + 1) % p.length]];
-      const l = Math.hypot(b.x - a.x, b.z - a.z);
-      for (let s = R() * 0.5; s < l; s += span(R, 0.5, 1.1)) {
-        // (Out on the rock's far edge; one on the floor's side only covers floor.)
-        const f = s / l;
-        const side = [-(b.z - a.z) / l, (b.x - a.x) / l];
-        const d = DEEP * span(R, 0.8, 0.88);
-        poly(rg, shard(R, (a.x + (b.x - a.x) * f + side[0] * d + pad) * K, (a.z + (b.z - a.z) * f + side[1] * d + pad) * K, span(R, 0.35, 0.7) * K, span(R, 0.12, 0.17) * K, Math.atan2(b.z - a.z, b.x - a.x), 5));
-        rg.fill();
-      }
-    }
-  }
-  const solid = rg.getImageData(0, 0, mw, mh).data;
-  const [floor, fg] = canvas(mw, mh);
-  fg.fillStyle = '#fff';
-  trace(fg, K, walls);
-  fg.fill('evenodd');
-  const open = fg.getImageData(0, 0, mw, mh).data;
-  // Specks of earth shut in by the rock are rock.
-  const out = new Uint8Array(mw * mh);
-  const queue = [0];
-  out[0] = 1;
-  while (queue.length) {
-    const i = queue.pop();
-    const c = i % mw;
-    for (const j of [c ? i - 1 : -1, c < mw - 1 ? i + 1 : -1, i - mw, i + mw]) if (j >= 0 && j < out.length && !out[j] && solid[j * 4 + 3] < 128) { out[j] = 1; queue.push(j); }
-  }
-  const isRock = (x, y) => {
-    const i = Math.floor(y * K) * mw + Math.floor(x * K);
-    return !out[i] && open[i * 4 + 3] < 128;
-  };
-
-  // The blocks: seeds scattered over the rock, never close together.
-  const seeds = [];
-  const all = [];
-  for (let y = 0; y < h; y += 0.22) for (let x = 0; x < w; x += 0.22) all.push([x + R() * 0.22, y + R() * 0.22]);
-  for (let i = all.length - 1; i > 0; i--) {
-    const j = Math.floor(R() * (i + 1));
-    [all[i], all[j]] = [all[j], all[i]];
-  }
-  let rockCells = 0;
-  for (const [x, y] of all) {
-    if (!isRock(x, y)) continue;
-    rockCells++;
-    const gap = V.blocks * span(R, 0.72, 1.3);
-    if (seeds.every(([a, b]) => Math.hypot(a / u - x, b / u - y) > gap)) seeds.push([x * u, y * u]);
-  }
-  const [cap, g] = canvas(W, H);
-  g.fillStyle = css(rgb(V.rock));
-  g.fillRect(0, 0, W, H);
-  const { cells, edges } = fracture(seeds, 1.9 * u, R, u);
-  for (const cell of cells) block(g, cell, ROCK, R, u, V.relief);
-  for (const { line, len } of edges) {
-    if (len < 0.1 * u) continue;
-    const hair = R() < V.hairline;
-    crack(g, line, (hair ? span(R, 0.008, 0.015) : span(R, 0.022, 0.05)) * u, R, ROCK, hair ? 0.6 : 0.92);
-    // Now and then it forks off into a block and dies away.
-    if (R() < 0.3) {
-      const [x, y] = line[Math.floor(line.length / 2)];
-      let a = R() * 6.28;
-      const fork = [[x, y]];
-      for (let k = 0; k < 3; k++) {
-        const [px, py] = fork[k];
-        fork.push([px + Math.cos(a) * span(R, 0.1, 0.22) * u, py + Math.sin(a) * span(R, 0.1, 0.22) * u]);
-        a += (R() - 0.5) * 1.3;
-      }
-      crack(g, fork, 0.014 * u, R, ROCK, 0.65);
-    }
-  }
-  // The edges over the floor: worn light in broken runs where they face the
-  // light, dark where they don't.
-  for (const p of solids ? [...solids, ...walls] : walls) {
-    let run = 0;
-    let on = false;
-    let deep = 0;
-    for (let i = 0; i < p.length; i++) {
-      const [a, b] = [p[i], p[(i + 1) % p.length]];
-      const l = Math.hypot(b.x - a.x, b.z - a.z);
-      const [nx, nz] = [-(b.z - a.z) / l, (b.x - a.x) / l]; // into the rock
-      for (let s = 0; s < l; s += 0.08) {
-        if (run-- <= 0) {
-          on = R() < 0.72;
-          run = 2 + Math.floor(R() * 9);
-          deep = span(R, 0.025, 0.085);
-        }
-        const e = Math.min(l, s + 0.085);
-        const pt = (t, d) => [(a.x + ((b.x - a.x) * t) / l + nx * d + pad) * u, (a.z + ((b.z - a.z) * t) / l + nz * d + pad) * u];
-        const lit = -nx * LIGHT[0] - nz * LIGHT[1];
-        if (on) {
-          poly(g, [pt(s, -0.03), pt(e, -0.03), pt(e, deep * span(R, 0.7, 1.15)), pt(s, deep)]);
-          g.fillStyle = lit > -0.1 ? css(rgb(V.rockLight), 0.55) : css(lum(ROCK, 0.72), 0.5);
+    g.fill('evenodd');
+    if (grow) g.stroke();
+    if (rough) {
+      // Its far edge, knocked about.
+      for (const p of polys) {
+        const o = outlineOf(p);
+        for (let s = R(); s < o.S; s += span(R, 0.4, 1)) {
+          const [x, z] = o.point(s);
+          const [nx, nz] = o.normal(s);
+          const d = grow * span(R, 0.75, 1);
+          poly(g, shard(R, (x + nx * d + PAD) * K, (z + nz * d + PAD) * K, span(R, 0.2, 0.5) * K, span(R, 0.12, 0.3) * K, R() * 3, 5));
           g.fill();
         }
       }
     }
+    const d = g.getImageData(0, 0, w, h).data;
+    return (i) => d[i * 4 + 3] > 127;
+  };
+  const room = mask(walls);
+  const low = solids && mask(solids);
+  const near = mask(solids ?? walls, DEEP - 0.08, true);
+  const lab = new Int32Array(w * h);
+  // The earth is what's reached from outside; pockets shut in by the rock are rock.
+  const queue = [0];
+  lab[0] = OUT;
+  const beside = (i) => [i % w ? i - 1 : -1, (i + 1) % w ? i + 1 : -1, i - w, i + w].filter((j) => j >= 0 && j < lab.length);
+  while (queue.length) for (const j of beside(queue.pop())) if (!lab[j] && !near(j)) { lab[j] = OUT; queue.push(j); }
+  // (With half-walls, `solids` leaves only the open floor; what's in the room besides is them.)
+  const isLow = (i) => solids && room(i) && !low(i);
+  for (let i = 0; i < lab.length; i++) if (room(i) && !isLow(i)) lab[i] = OPEN;
+
+  // Seeds for the blocks: big in places, a crowd of small ones in others.
+  const spots = [];
+  for (let y = 0; y < h; y += 3) for (let x = 0; x < w; x += 3) spots.push([Math.min(w - 1, x + Math.floor(R() * 3)), Math.min(h - 1, y + Math.floor(R() * 3))]);
+  for (let i = spots.length - 1; i > 0; i--) {
+    const j = Math.floor(R() * (i + 1));
+    [spots[i], spots[j]] = [spots[j], spots[i]];
   }
+  const seeds = [];
+  for (const [x, y] of spots) {
+    const i = y * w + x;
+    if (lab[i] < 0) continue;
+    const l = isLow(i);
+    const crowd = 0.5 + 0.5 * Math.sin(x * 0.045 + 1.3) * Math.cos(y * 0.057 + 0.4);
+    const gap = K * V.blocks * span(R, 0.45, 1.35) * (0.7 + 0.55 * crowd);
+    if (seeds.every((s) => s.l !== l || Math.hypot(s.x - x, s.y - y) > gap)) seeds.push({ x, y, l, squash: span(R, 0.75, 1.35), turn: R() * 3.14 });
+  }
+  // Each cell to its nearest seed, each seed reaching further one way than another.
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (lab[i] < 0) continue;
+      const l = isLow(i);
+      let best = Infinity;
+      for (let k = 0; k < seeds.length; k++) {
+        const s = seeds[k];
+        const [dx, dy] = [x - s.x, y - s.y];
+        if (s.l !== l || dx > 56 || dx < -56 || dy > 56 || dy < -56) continue;
+        const [a, b] = [dx * Math.cos(s.turn) + dy * Math.sin(s.turn), dy * Math.cos(s.turn) - dx * Math.sin(s.turn)];
+        const d = (a * s.squash) ** 2 + (b / s.squash) ** 2;
+        if (d < best) { best = d; lab[i] = k + 1; }
+      }
+    }
+  }
+  // Scraps join a neighbour.
+  const seen = new Uint8Array(lab.length);
+  for (let i = 0; i < lab.length; i++) {
+    if (lab[i] <= 0 || seen[i]) continue;
+    const cells = [i];
+    seen[i] = 1;
+    let next = 0;
+    for (let k = 0; k < cells.length; k++) {
+      for (const j of beside(cells[k])) {
+        if (lab[j] === lab[i]) { if (!seen[j]) { seen[j] = 1; cells.push(j); } } else if (lab[j] > 0 && seeds[lab[j] - 1].l === seeds[lab[i] - 1].l) next = lab[j];
+      }
+    }
+    if (cells.length < 0.12 * K * K && next) for (const j of cells) lab[j] = next;
+  }
+  return { lab, w, h, half: seeds.map((s) => s.l) };
+}
+
+/** Each block's outline on the plan: rings of [corner, who's across the edge that leaves it]. */
+function blockRings({ lab, w, h }) {
+  const w1 = w + 1;
+  const next = new Map();
+  const go = (l, from, to, across) => {
+    if (!next.has(l)) next.set(l, new Map());
+    const m = next.get(l);
+    if (m.has(from)) m.get(from).push([to, across]);
+    else m.set(from, [[to, across]]);
+  };
+  for (let r = 0; r < h; r++) {
+    for (let c = 0; c < w; c++) {
+      const i = r * w + c;
+      const l = lab[i];
+      if (l <= 0) continue;
+      const at = r * w1 + c;
+      const n = r ? lab[i - w] : OUT, e = c < w - 1 ? lab[i + 1] : OUT, s = r < h - 1 ? lab[i + w] : OUT, west = c ? lab[i - 1] : OUT;
+      if (n !== l) go(l, at, at + 1, n);
+      if (e !== l) go(l, at + 1, at + 1 + w1, e);
+      if (s !== l) go(l, at + 1 + w1, at + w1, s);
+      if (west !== l) go(l, at + w1, at, west);
+    }
+  }
+  const out = [];
+  for (const [label, m] of next) {
+    for (const start of m.keys()) {
+      const ring = [];
+      let k = start;
+      while (m.get(k)?.length) {
+        const [to, across] = m.get(k).pop();
+        ring.push([k, across]);
+        k = to;
+      }
+      if (ring.length < 8) continue;
+      let area = 0;
+      ring.forEach(([a], i) => {
+        const b = ring[(i + 1) % ring.length][0];
+        area += (a % w1) * Math.floor(b / w1) - (b % w1) * Math.floor(a / w1);
+      });
+      if (area > 12) out.push({ label, ring: ring.map(([a, across]) => ({ x: (a % w1) / K - PAD, z: Math.floor(a / w1) / K - PAD, across })) });
+    }
+  }
+  return out;
+}
+
+const SUN = new THREE.Vector3(-0.46, 0.78, -0.42).normalize();
+
+/**
+ * The rock as geometry: { rock, ground }, each { pos, col } triangles. `rock`
+ * holds the boulders and loose stones, `ground` the dirt banked round their
+ * feet (it wears the floor's own texture).
+ */
+function rockwork(level, walls, solids, plan, R) {
+  const rock = { pos: [], col: [] };
+  const ground = { pos: [], col: [] };
+  const [a, b, n] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  /** One flat facet, lit by which way it faces; `dim(y)` darkens it by height. */
+  const facet = (P, Q, S, tone, dim) => {
+    a.set(Q[0] - P[0], Q[1] - P[1], Q[2] - P[2]);
+    b.set(S[0] - P[0], S[1] - P[1], S[2] - P[2]);
+    n.crossVectors(a, b);
+    if (n.lengthSq() < 1e-9) return;
+    n.normalize();
+    const lit = Math.max(V.shade[0], Math.min(V.shade[1], V.shade[2] + V.shade[3] * n.dot(SUN) + (R() - 0.5) * 0.11)) * tone[3];
+    for (const p of [P, Q, S]) {
+      rock.pos.push(...p);
+      const k = lit * dim(p[1]);
+      for (let i = 0; i < 3; i++) rock.col.push(0.8 * Math.max(0, k * tone[i]) ** 2.2);
+    }
+  };
+  // The true wall edges, by tile, to set the rock's feet on.
+  const lines = solids ? [...solids, ...walls] : walls;
+  const edges = new Map();
+  for (const p of lines) {
+    p.forEach((q, i) => {
+      const r = p[(i + 1) % p.length];
+      for (let z = Math.floor(Math.min(q.z, r.z) - 0.15); z <= Math.floor(Math.max(q.z, r.z) + 0.15); z++) {
+        for (let x = Math.floor(Math.min(q.x, r.x) - 0.15); x <= Math.floor(Math.max(q.x, r.x) + 0.15); x++) {
+          const k = z * 10000 + x;
+          if (!edges.has(k)) edges.set(k, []);
+          edges.get(k).push([q.x, q.z, r.x, r.z]);
+        }
+      }
+    });
+  }
+  const onEdge = (x, z) => {
+    let best = 0.14;
+    let at = null;
+    for (const [ax, az, bx, bz] of edges.get(Math.floor(z) * 10000 + Math.floor(x)) ?? []) {
+      const l = Math.hypot(bx - ax, bz - az);
+      if (l < 1e-6) continue;
+      const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / (l * l)));
+      const [qx, qz] = [ax + (bx - ax) * t, az + (bz - az) * t];
+      const d = Math.hypot(x - qx, z - qz);
+      if (d < best) { best = d; at = [qx, qz, (bz - az) / l, -(bx - ax) / l]; } // (and which way the floor is)
+    }
+    return at;
+  };
+  /** A place on the plan as the rock really has it: feet on the walls' edge, spilling a little past it. */
+  const settle = (x, z, floor) => {
+    const e = floor && onEdge(x, z);
+    if (!e) return [x + (chance(x, z, 1) - 0.5) * 0.07, z + (chance(x, z, 2) - 0.5) * 0.07];
+    const o = V.spill[0] + (V.spill[1] - V.spill[0]) * chance(e[0], e[1], 3) ** 1.3;
+    return [e[0] + e[2] * o, e[1] + e[3] * o];
+  };
+
+  const full = CONFIG.render.wallHeight;
+  const rings = blockRings(plan);
+  const w1 = plan.w + 1;
+  // Corners of the plan that touch floor (every block there must agree).
+  const touches = new Set();
+  for (const { ring } of rings) ring.forEach((p, i) => { if (p.across === OPEN) for (const q of [p, ring[(i + 1) % ring.length]]) touches.add(Math.round((q.z + PAD) * K) * w1 + Math.round((q.x + PAD) * K)); });
+  const onFloor = (p) => touches.has(Math.round((p.z + PAD) * K) * w1 + Math.round((p.x + PAD) * K));
+
+  for (const { label, ring } of rings) {
+    const low = plan.half[label - 1];
+    // Runs of the outline with one neighbour across: straightened into crooked,
+    // angular lines, the same whichever block of the two asks.
+    let from = ring.findIndex((p, i) => p.across !== ring[(i + ring.length - 1) % ring.length].across);
+    if (from < 0) from = 0;
+    const runs = [];
+    for (let i = 0; i < ring.length; i++) {
+      const p = ring[(from + i) % ring.length];
+      const last = runs[runs.length - 1];
+      if (last && last.across === p.across) last.pts.push(p);
+      else runs.push({ across: p.across, pts: [p] });
+    }
+    const verts = []; // [x, z, kind of the edge leaving it]
+    runs.forEach((run, i) => {
+      const end = runs[(i + 1) % runs.length].pts[0];
+      const floor = run.across === OPEN;
+      const kind = floor ? 'floor' : run.across === OUT ? 'out' : plan.half[run.across - 1] !== low ? 'step' : 'crack';
+      let path = [...run.pts, end].map((p) => [p.x, p.z]);
+      const flip = !floor && run.across > 0 && run.across < label;
+      if (flip) path.reverse();
+      if (floor) path = path.map(([x, z]) => onEdge(x, z)?.slice(0, 2) ?? [x, z]);
+      let line = runs.length === 1 ? [...simplify(path.slice(0, (path.length >> 1) + 1), 0.045).slice(0, -1), ...simplify(path.slice(path.length >> 1), 0.045)] : simplify(path, floor ? 0.045 : 0.07);
+      // No long clean stretches.
+      line = line.flatMap((p, k) => {
+        const q = line[k + 1];
+        if (!q) return [p];
+        const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        const m = Math.floor(l / span(() => chance(p[0], q[1], 4), 0.2, 0.42));
+        return [p, ...Array.from({ length: m }, (_, j) => {
+          const f = (j + 0.5 + chance(p[0], q[0], 5 + j) * 0.8) / (m + 0.8);
+          const o = floor ? 0 : (chance(p[1], q[1], 9 + j) - 0.5) * 0.13;
+          return [p[0] + (q[0] - p[0]) * f - ((q[1] - p[1]) / l) * o, p[1] + (q[1] - p[1]) * f + ((q[0] - p[0]) / l) * o];
+        })];
+      });
+      const last = line.length - 1;
+      const placed = line.map(([x, z], k) => (k === 0 || k === last ? settle(x, z, floor || onFloor({ x, z })) : floor ? settle(x, z, true) : [x, z]));
+      if (floor) {
+        // (Its ends are shared corners: the same as the plan's own, snapped.)
+        placed[0] = settle(run.pts[0].x, run.pts[0].z, true);
+        placed[last] = settle(end.x, end.z, true);
+      }
+      if (flip) placed.reverse();
+      placed.pop();
+      // How deep the crack between these two is.
+      const pair = kind === 'crack' ? chance(Math.min(label, run.across), Math.max(label, run.across), 6) : 1;
+      const cut = pair < V.seams ? 0.12 + pair * 0.4 : 1;
+      for (const p of placed) verts.push([p[0], p[1], kind, cut]);
+    });
+    // No thin splinters sticking out over the earth.
+    for (let i = 0; i < verts.length && verts.length > 4; i++) {
+      const [o, p, q] = [verts[(i + verts.length - 1) % verts.length], verts[i], verts[(i + 1) % verts.length]];
+      if (p[2] !== 'out' && o[2] !== 'out') continue;
+      const [ax, az, bx, bz] = [o[0] - p[0], o[1] - p[1], q[0] - p[0], q[1] - p[1]];
+      if ((ax * bx + az * bz) / (Math.hypot(ax, az) * Math.hypot(bx, bz) || 1) > 0.45) {
+        verts.splice(i, 1);
+        i = Math.max(-1, i - 2);
+      }
+    }
+    const foot = verts.filter((p, i) => Math.hypot(p[0] - verts[(i + 1) % verts.length][0], p[1] - verts[(i + 1) % verts.length][1]) > 0.035);
+    if (foot.length < 3) continue;
+    let area = 0;
+    let around = 0;
+    let [cx, cz] = [0, 0];
+    foot.forEach((p, i) => {
+      const q = foot[(i + 1) % foot.length];
+      area += (p[0] * q[1] - q[0] * p[1]) / 2;
+      around += Math.hypot(q[0] - p[0], q[1] - p[1]);
+      cx += p[0] / foot.length;
+      cz += p[1] / foot.length;
+    });
+    if (area < 0.012) continue;
+    const ease = Math.min(1, (area * 2) / around / 0.24); // small blocks have small shoulders
+    const base = full * (low ? CONFIG.render.halfWallShare : 1);
+    const H = base * span(R, V.heights[0], V.heights[1]);
+    const lean = [(R() - 0.5) * V.lean, (R() - 0.5) * V.lean];
+    const topAt = (x, z) => Math.max(base * 0.78, Math.min(base * 1.2, H + (x - cx) * lean[0] + (z - cz) * lean[1]));
+    const hue = (R() - 0.5) * 0.07;
+    const tone = [1 + hue, 1, 1 - hue * 0.6, 1 + (R() - 0.5) * 0.16];
+    const N = foot.length;
+    // A ring drawn in from the foot by its own amount at each corner.
+    const draw = (by) => foot.map((p, i) => {
+      const o = foot[(i + N - 1) % N];
+      const q = foot[(i + 1) % N];
+      const l1 = Math.hypot(p[0] - o[0], p[1] - o[1]) || 1;
+      const l2 = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+      const m = [-(p[1] - o[1]) / l1 - (q[1] - p[1]) / l2, (p[0] - o[0]) / l1 + (q[0] - p[0]) / l2];
+      const l = Math.hypot(...m) || 1;
+      const d = by(p[2], o[2], i) * ease * Math.min(1.35, 2 / l);
+      return [p[0] + (m[0] / l) * d, p[1] + (m[1] / l) * d];
+    });
+    const cut = (i) => Math.min(foot[i][3], foot[(i + N - 1) % N][3]);
+    const open = (k, o) => k !== 'crack' || o !== 'crack';
+    const g = Array.from({ length: N }, () => [R(), R(), R(), R()]);
+    const waist = draw((k, o, i) => (open(k, o) ? 0.015 + 0.055 * g[i][0] : 0));
+    const shoulder = draw((k, o, i) => (open(k, o) ? 0.04 + 0.085 * g[i][1] : (0.012 + 0.045 * g[i][1]) * cut(i)));
+    const rim = draw((k, o, i) => (open(k, o) ? 0.1 + 0.19 * g[i][2] : (0.05 + 0.13 * g[i][2]) * cut(i)));
+    const ys = foot.map((p, i) => {
+      const t = topAt(rim[i][0], rim[i][1]);
+      const free = open(p[2], foot[(i + N - 1) % N][2]);
+      return [
+        free ? 0 : base * 0.3,
+        base * (free ? 0.3 + 0.32 * g[i][3] : 0.52),
+        t - base * (free ? 0.08 + 0.26 * g[i][0] : (0.1 + 0.18 * g[i][0]) * cut(i)),
+        t + (g[i][1] - 0.5) * 0.03,
+      ];
+    });
+    const at = (ringOf, k) => ringOf.map((p, i) => [p[0], ys[i][k], p[1]]);
+    const levels = [at(foot, 0), at(waist, 1), at(shoulder, 2), at(rim, 3)];
+    for (let k = 0; k < 3; k++) {
+      for (let i = 0; i < N; i++) {
+        const j = (i + 1) % N;
+        const crack = foot[i][2] === 'crack';
+        const [l0, l1, u0, u1] = [levels[k][i], levels[k][j], levels[k + 1][i], levels[k + 1][j]];
+        // Down in a gap, or toward the foot, it's dark.
+        const dim = crack ? (y) => 0.22 + 0.78 * Math.max(0, Math.min(1, (y / base - 0.6) / 0.42)) ** 1.2 : (y) => 0.56 + 0.44 * Math.min(1, y / (base * 0.8));
+        if (R() < 0.5) {
+          facet(l1, l0, u0, tone, dim);
+          facet(l1, u0, u1, tone, dim);
+        } else {
+          facet(l1, l0, u1, tone, dim);
+          facet(l0, u0, u1, tone, dim);
+        }
+      }
+    }
+    // The top: not a flat, a few uneven planes.
+    const top = levels[3].slice();
+    const plain = () => 1;
+    const lay = (p, q, r, deep) => {
+      const size = Math.abs((q[0] - p[0]) * (r[2] - p[2]) - (r[0] - p[0]) * (q[2] - p[2])) / 2;
+      if (size > V.plane && deep < 3) {
+        const [f, k] = [span(R, 0.22, 0.45), span(R, 0.22, 0.45)];
+        const m = [0, 1, 2].map((i) => p[i] * f + q[i] * k + r[i] * (1 - f - k));
+        m[1] = Math.min(base * 1.24, m[1] + span(R, -0.022, 0.05) * Math.min(1, size / 0.12));
+        lay(p, q, m, deep + 1);
+        lay(q, r, m, deep + 1);
+        lay(r, p, m, deep + 1);
+      } else facet(p, q, r, tone, plain);
+    };
+    for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(rim.map(([x, z]) => new THREE.Vector2(x, z)), [])) {
+      const [p, q, r] = [top[i], top[j], top[k]];
+      const up = (q[2] - p[2]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[2] - p[2]) > 0;
+      if (up) lay(p, q, r, 0);
+      else lay(p, r, q, 0);
+    }
+  }
+
+  // Dirt banked against the rock, and stones fallen from it, half sunk.
+  const clear = (x, z) => ['floor', 'divot', 'bump'].includes(tileAt(level, Math.floor(x), Math.floor(z)));
+  const soil = (P, Q, S) => {
+    ground.pos.push(...P, ...Q, ...S);
+    a.set(Q[0] - P[0], Q[1] - P[1], Q[2] - P[2]);
+    b.set(S[0] - P[0], S[1] - P[1], S[2] - P[2]);
+    n.crossVectors(a, b).normalize();
+    const k = 0.8 * (0.86 + 0.42 * n.dot(SUN) + (R() - 0.5) * 0.12);
+    for (let i = 0; i < 9; i++) ground.col.push(k);
+  };
+  const stone = (x, z, r) => {
+    const m = 5 + Math.floor(R() * 2);
+    const t0 = R() * 6.28;
+    const tall = r * span(R, 0.45, 0.8);
+    const tone = [1, 1, 1, span(R, 0.8, 1.05)];
+    const lowRing = [];
+    const highRing = [];
+    const tip = [(R() - 0.5) * r * 0.5, (R() - 0.5) * r * 0.5];
+    for (let i = 0; i < m; i++) {
+      const t = t0 + ((i + (R() - 0.5) * 0.5) / m) * 6.283;
+      const d = r * span(R, 0.8, 1.15);
+      lowRing.push([x + Math.cos(t) * d, 0.001, z + Math.sin(t) * d * 0.85]);
+      const e = d * span(R, 0.4, 0.68);
+      highRing.push([x + tip[0] + Math.cos(t) * e, tall * span(R, 0.75, 1.1), z + tip[1] + Math.sin(t) * e * 0.85]);
+    }
+    const dim = (y) => 0.6 + 0.4 * Math.min(1, y / tall);
+    for (let i = 0; i < m; i++) {
+      const j = (i + 1) % m;
+      facet(lowRing[j], lowRing[i], highRing[i], tone, dim);
+      facet(lowRing[j], highRing[i], highRing[j], tone, dim);
+      if (i > 0 && i < m - 1) facet(highRing[0], highRing[j], highRing[i], tone, dim);
+    }
+  };
+  for (const p of solids ?? walls) {
+    const o = outlineOf(p);
+    const out = (s, d) => {
+      const [x, z] = o.point(s);
+      const [nx, nz] = o.normal(s);
+      return [x - nx * d, z - nz * d];
+    };
+    const steps = Math.max(6, Math.round(o.S / 0.2));
+    const [f1, f2] = [Math.max(1, Math.round(o.S / 2.6)), Math.max(2, Math.round(o.S / 1.1))];
+    const [t1, t2] = [R() * 6.28, R() * 6.28];
+    const prof = Array.from({ length: steps }, (_, i) => {
+      const s = ((i + (R() - 0.5) * 0.5) / steps) * o.S;
+      const much = Math.max(0, 0.5 + 0.38 * Math.sin((s / o.S) * 6.283 * f1 + t1) + 0.24 * Math.sin((s / o.S) * 6.283 * f2 + t2) + (R() - 0.5) * 0.3);
+      const wide = V.bank[0] * much * span(R, 0.75, 1.15);
+      const [x1, z1] = out(s, 0.03 + wide * 0.45);
+      const [x2, z2] = out(s, 0.05 + wide);
+      const [x0, z0] = out(s, -0.09);
+      const tall = V.bank[1] * much * span(R, 0.8, 1.2);
+      return { ok: clear(x2, z2) && clear(...out(s, 0.02)), a: [x0, tall, z0], b: [x1, tall * 0.55, z1], c: [x2, 0.002, z2] };
+    });
+    prof.forEach((q, i) => {
+      const r = prof[(i + 1) % steps];
+      if (!q.ok || !r.ok) return;
+      soil(q.a, r.b, r.a);
+      soil(q.a, q.b, r.b);
+      soil(q.b, r.c, r.b);
+      soil(q.b, q.c, r.c);
+    });
+    // Falls of stones, gathered here and there along the foot.
+    for (let s = R() * V.falls; s < o.S; s += V.falls * span(R, 0.45, 1.6)) {
+      const m = 2 + Math.floor(R() * 7);
+      for (let i = 0; i < m; i++) {
+        const r = i ? span(R, 0.016, 0.045) : span(R, 0.045, 0.085);
+        const [x, z] = out(s + (R() - 0.5) * 0.9, span(R, 0.05, 0.12) + R() ** 2 * 0.2);
+        if (clear(x, z)) stone(x, z, r);
+      }
+    }
+  }
+  return { rock, ground };
+}
+
+/** What lies on a level's floor over the packed earth: dust, bedrock showing through, gravel, all thicker by the rock. */
+function groundCanvas(level, walls, u, R) {
+  const { width, height } = level;
+  const [W, H] = [(width + PAD * 2) * u, (height + PAD * 2) * u];
+  const [c, g] = canvas(W, H);
+  const P = (x, z) => [(x + PAD) * u, (z + PAD) * u];
+  const fill = (pts, color, alpha) => {
+    poly(g, pts);
+    g.fillStyle = css(color, alpha);
+    g.fill();
+  };
+  const [dust, clay, dark] = [rgb(V.dust), rgb(V.clay), rgb(V.clayDark)];
+  const pebble = (x, z, r) => {
+    const [px, py] = P(x, z);
+    const s = r * u;
+    const p = shard(R, px, py, s, s * span(R, 0.6, 0.85), R() * 3, 5);
+    fill(p.map(([a, b]) => [a + s * 0.22, b + s * 0.42]), dark, 0.75);
+    const col = lum(mix(ROCK, clay, span(R, 0.1, 0.6)), span(R, 0.75, 1.05));
+    fill(p, col, 1);
+    fill([p[0], p[1], p[2], [px, py]].map(([a, b]) => [a - s * 0.06, b - s * 0.1]), lum(col, 1.22), 0.6);
+  };
+  const area = width * height;
+  // Bedrock: low shelves of the same rock, worn level with the dirt that laps over them.
+  for (let i = 0; i < area * V.bedrock; i++) {
+    const [x, z] = [R() * width, R() * height];
+    const turn = R() * 3;
+    const m = 2 + Math.floor(R() * 4);
+    for (let k = 0; k < m; k++) {
+      const [px, py] = P(x + (R() - 0.5) * 0.9, z + (R() - 0.5) * 0.6);
+      const s = span(R, 0.16, 0.44) * u;
+      const p = shard(R, px, py, s, s * span(R, 0.4, 0.75), turn + (R() - 0.5) * 0.5, 5 + Math.floor(R() * 2));
+      const col = mix(lum(ROCK, span(R, 0.58, 0.72)), clay, 0.62);
+      fill(p.map(([a, b]) => [a + 0.012 * u, b + 0.024 * u]), dark, 0.45);
+      fill(p, col, 0.7);
+      fill([p[0], p[1], p[2], p[3]], lum(col, span(R, 1.05, 1.13)), 0.5);
+      for (let q = 0; q < 6; q++) {
+        const [ax, ay] = p[Math.floor(R() * p.length)];
+        const e = span(R, 0.05, 0.16) * u;
+        fill(shard(R, ax, ay, e, e * 0.6, R() * 3, 6), mix(clay, dust, R() * 0.5), 0.8);
+      }
+    }
+  }
+  // Dust: thin drifts, built of small torn pieces.
+  const drift = (x, z, size, n, alpha) => {
+    const col = mix(clay, dust, span(R, 0.5, 1));
+    for (let k = 0; k < n; k++) {
+      const t = R() * 6.28;
+      const d = R() ** 0.7 * size;
+      const s = span(R, 0.06, 0.24) * u;
+      const [px, py] = P(x + Math.cos(t) * d, z + Math.sin(t) * d * 0.6);
+      fill(shard(R, px, py, s, s * span(R, 0.3, 0.6), (R() - 0.5) * 0.8, 5 + Math.floor(R() * 3)), lum(col, span(R, 0.94, 1.06)), alpha * span(R, 0.5, 1));
+    }
+  };
+  for (let i = 0; i < area * V.drifts; i++) drift(R() * width, R() * height, span(R, 0.35, 1), 14, 0.26);
+  // Along the rock.
+  for (const p of walls) {
+    const o = outlineOf(p);
+    for (let s = R() * 0.3; s < o.S; s += span(R, 0.15, 0.5)) {
+      const [x, z] = o.point(s);
+      const [nx, nz] = o.normal(s);
+      const d = span(R, 0.05, 0.3);
+      drift(x - nx * d, z - nz * d, 0.22, 4, 0.34);
+      const m = Math.floor(R() ** 2 * 6);
+      for (let k = 0; k < m; k++) {
+        const e = 0.1 + R() ** 1.8 * 0.6;
+        const f = (R() - 0.5) * 0.5;
+        pebble(x - nx * e + nz * f, z - nz * e - nx * f, span(R, 0.01, 0.034));
+      }
+    }
+  }
+  // Gravel further out: a scatter, and a few loose gatherings.
+  for (let i = 0; i < area * V.gravel; i++) pebble(R() * width, R() * height, span(R, 0.008, 0.024));
+  for (let i = 0; i < area * V.gathers; i++) {
+    const [x, z] = [R() * width, R() * height];
+    const m = 5 + Math.floor(R() * 10);
+    for (let k = 0; k < m; k++) {
+      const [t, d] = [R() * 6.28, R() ** 0.8 * 0.45];
+      pebble(x + Math.cos(t) * d, z + Math.sin(t) * d * 0.65, k < 2 ? span(R, 0.035, 0.06) : span(R, 0.01, 0.03));
+    }
+  }
+  return c;
+}
+
+/**
+ * A level's own maps: `cap`, its weathered rock from above with the cobwebs on
+ * it, and the earth past it; `moss`, what lies on its floor; and `rock`, its
+ * geometry. (`solids`, walls together with half-walls, or null: as
+ * moonlit.levelCanvases.)
+ */
+export function levelCanvases(level, walls, solids = null) {
+  const { width, height } = level;
+  const [w, h] = [width + PAD * 2, height + PAD * 2];
+  const u = Math.floor(Math.min(V.capPxPerTile, Math.sqrt(V.capMaxPx / (w * h))));
+  const [W, H] = [w * u, h * u];
+  const R = rng(width * 137 + height * 19 + walls.length);
+  for (let i = 0; i < 4; i++) R();
+  const plan = layRock(level, walls, solids, R);
+  const isRock = (x, y) => plan.lab[Math.floor(y * K) * plan.w + Math.floor(x * K)] > 0; // (tiles, margin and all)
+  const [cap, g] = canvas(W, H);
+  const rough = roughOnce();
+  const pattern = (gg, tile, tiles) => {
+    const p = gg.createPattern(tile, 'repeat');
+    p.setTransform(new DOMMatrix().translate(PAD * u, PAD * u).scale((tiles * u) / tile.width));
+    return p;
+  };
+  g.fillStyle = pattern(g, rough, ROUGH);
+  g.fillRect(0, 0, W, H);
 
   // Cobwebs: at the thickest rock first (bends and junctions), then anywhere.
   const depthAt = (x, y) => {
@@ -379,74 +668,67 @@ export function levelCanvases({ width, height }, walls, solids = null) {
     }
     return d;
   };
-  const spots = all.filter(([x, y]) => isRock(x, y)).slice(0, 700).map(([x, y]) => ({ x, y, deep: depthAt(x, y) })).map((s) => ({ ...s, d: s.deep + R() * 0.45 })).sort((a, b) => b.d - a.d);
+  let cells = 0;
+  for (const l of plan.lab) if (l > 0) cells++;
+  const spots = [];
+  while (spots.length < 700) {
+    const [x, y] = [R() * w, R() * h];
+    if (!isRock(x, y)) continue;
+    const deep = depthAt(x, y);
+    spots.push({ x, y, deep, d: deep + R() * 0.45 });
+  }
+  spots.sort((p, q) => q.d - p.d);
   const webs = [];
-  const want = Math.max(3, Math.round((rockCells * 0.22 * 0.22) / V.webEvery));
+  const want = Math.max(3, Math.round(cells / (K * K) / V.webEvery));
   for (const s of spots) {
     if (webs.length >= want) break;
     if (webs.some((o) => Math.hypot(o.x - s.x, o.y - s.y) < V.webApart * span(R, 0.8, 1.5))) continue;
-    // Hung from the rock's edge nearest it, fanning in across the top.
+    // Hung from the rock's edge nearest it (its shoulder, a little in), fanning in across the top.
     let best = null;
     for (let k = 0; k < 24; k++) {
-      const a = (k / 24) * 6.283;
+      const t = (k / 24) * 6.283;
       let d = 0;
-      while (d < 1.5 && isRock(s.x + Math.cos(a) * d, s.y + Math.sin(a) * d)) d += 0.05;
+      while (d < 1.5 && isRock(s.x + Math.cos(t) * d, s.y + Math.sin(t) * d)) d += 0.05;
       const score = d + R() * 0.25;
-      if (!best || score < best.score) best = { a, d, score };
+      if (!best || score < best.score) best = { t, d, score };
     }
-    const from = [s.x + Math.cos(best.a) * best.d, s.y + Math.sin(best.a) * best.d];
+    const d = Math.max(0, best.d - 0.13);
     webs.push({ x: s.x, y: s.y });
-    web(g, from[0] * u, from[1] * u, best.a + Math.PI + (R() - 0.5) * 0.7, Math.min(span(R, ...V.webSize), s.deep * 2.1) * u, R, u);
+    web(g, (s.x + Math.cos(best.t) * d) * u, (s.y + Math.sin(best.t) * d) * u, best.t + Math.PI + (R() - 0.5) * 0.7, Math.min(span(R, ...V.webSize), s.deep * 2.1) * u, R, u);
   }
 
-  // Past the rock: its outer face, folded down off its edge and darkening,
-  // then the earth.
-  const [m, mg] = canvas(mw, mh);
-  const img = mg.createImageData(mw, mh);
-  out.forEach((v, i) => (img.data[i * 4 + 3] = v ? 0 : 255));
+  // The earth past the rock, in its shadow by it.
+  const [m, mg] = canvas(plan.w, plan.h);
+  const img = mg.createImageData(plan.w, plan.h);
+  // (Carried a little way in under the rock, whose feet hide where it stops.)
+  const reach = [-1, 1, -plan.w, plan.w];
+  plan.lab.forEach((l, i) => (img.data[i * 4 + 3] = l === OUT || (l > 0 && reach.some((d) => plan.lab[i + d] === OUT)) ? 255 : 0));
   mg.putImageData(img, 0, 0);
-  const spread = (tiles) => {
-    const [c, cg] = canvas(W, H);
-    cg.filter = `blur(${tiles * u}px)`;
-    cg.drawImage(m, 0, 0, W, H);
-    return cg.getImageData(0, 0, W, H).data;
-  };
-  const edge = spread(0.05);
-  const near = spread(0.32);
   const [under, ug] = canvas(W, H);
-  const earth = beyondOnce();
-  const pattern = ug.createPattern(earth, 'repeat');
-  pattern.setTransform(new DOMMatrix().translate(pad * u, pad * u).scale((V.earthTiles * u) / earth.width));
-  ug.fillStyle = pattern;
+  ug.drawImage(m, 0, 0, W, H);
+  ug.globalCompositeOperation = 'source-in';
+  ug.fillStyle = pattern(ug, beyondOnce(), V.earthTiles);
   ug.fillRect(0, 0, W, H);
-  const e = ug.getImageData(0, 0, W, H).data;
-  const px = g.getImageData(0, 0, W, H);
-  const d = px.data;
-  const face = V.outerFace * u;
-  const [side, dark] = [rgb(V.rockFace), rgb(V.rockShadow)];
-  for (let x = 0; x < W; x++) {
-    let last = -1e4; // the last row of rock above
-    for (let y = 0; y < H; y++) {
-      const i = (y * W + x) * 4;
-      const rock = Math.max(0, Math.min(1, (edge[i + 3] / 255 - 0.5) * 6 + 0.5));
-      if (rock >= 1) { last = y; continue; }
-      const f = (y - last) / face;
-      let c;
-      if (f < 1) {
-        const j = (Math.max(0, Math.round(last - (y - last) * 0.8)) * W + x) * 4; // the top's pattern, folded over
-        const k = f ** 1.2 * 0.85;
-        c = [0, 1, 2].map((n) => ((side[n] * d[j + n]) / ROCK[n]) * (1 - k) + dark[n] * 0.6 * k);
-      } else {
-        const k = 1 - 0.78 * Math.min(1, (near[i + 3] / 255) * 1.5 + Math.max(0, 1 - (f - 1) * 1.1) * 0.5);
-        c = [e[i] * k, e[i + 1] * k, e[i + 2] * k];
-      }
-      for (let n = 0; n < 3; n++) d[i + n] = d[i + n] * rock + c[n] * (1 - rock);
-    }
-  }
-  g.putImageData(px, 0, 0);
-  return { cap, moss: null, pad, pxPerTile: u };
+  // (Worked out on the plan's own small grid: it's all blur.)
+  const [sh, sg] = canvas(plan.w, plan.h);
+  sg.fillStyle = css(lum(rgb(V.earth), 0.3));
+  sg.fillRect(0, 0, plan.w, plan.h);
+  sg.globalCompositeOperation = 'destination-out';
+  sg.filter = `blur(${0.26 * K}px)`;
+  for (let i = 0; i < 2; i++) sg.drawImage(m, -K, -K, plan.w + 2 * K, plan.h + 2 * K); // (over the edges, or they'd darken too)
+  ug.globalCompositeOperation = 'source-atop';
+  ug.drawImage(sh, 0, 0, W, H);
+  g.drawImage(under, 0, 0);
+
+  return { cap, moss: groundCanvas(level, solids ?? walls, u, R), rock: rockwork(level, walls, solids, plan, R), pad: PAD, pxPerTile: u };
 }
 
+const ROUGH = 8; // tiles the rock's weathering covers before it repeats
+const roughOnce = cached(() => {
+  const [c, g] = canvas(ROUGH * 96, ROUGH * 96);
+  grit(g, c.width, c.height, 96, rng(1021));
+  return c;
+});
 const beyondOnce = cached(beyondCanvas);
 export const earthFloorTexture = cached(() => flat(earthFloorCanvas(), V.clayTiles));
 export const beyondTexture = cached(() => flat(beyondOnce(), V.earthTiles));
@@ -458,10 +740,13 @@ export const rockFaceTexture = cached(() => {
   return t;
 });
 
-/** The same as a texture, with where it lies (textures.setLevelMaps). */
+/** The same as textures, with where they lie (textures.setLevelMaps), and the rock's geometry (levelView). */
 export function levelMaps(level, walls, solids) {
-  const { cap, pad } = levelCanvases(level, walls, solids);
-  const t = toTexture(cap, { repeat: false, color: true });
-  t.flipY = false;
-  return { cap: t, moss: null, rect: [-pad, -pad, 1 / (level.width + pad * 2), 1 / (level.height + pad * 2)] };
+  const { cap, moss, rock } = levelCanvases(level, walls, solids);
+  const tex = (c) => {
+    const t = toTexture(c, { repeat: false, color: true });
+    t.flipY = false;
+    return t;
+  };
+  return { cap: tex(cap), moss: tex(moss), rock, rect: [-PAD, -PAD, 1 / (level.width + PAD * 2), 1 / (level.height + PAD * 2)] };
 }

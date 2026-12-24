@@ -43,6 +43,8 @@ const flatMaterial = litByPools(stoneSurface(new THREE.MeshBasicMaterial({ verte
 // through, before the pickup x-ray (renderOrder 10), which needs their depth.
 const wallMaterial = litByPools(stoneSurface(seeThrough(markOccluder(new THREE.MeshBasicMaterial({ vertexColors: true }))), 'wall'));
 const WALL_ORDER = 5;
+// A theme's own rough rock in the walls' place (maps.rock: the Caverns).
+const rockMaterial = litByPools(stoneSurface(seeThrough(markOccluder(new THREE.MeshBasicMaterial({ vertexColors: true }))), 'rock'));
 // Half-walls: the same, but their sides can show another part of the side
 // texture (a theme's halfOffset: the meadow's grass fringe on top).
 const halfWallMaterial = litByPools(stoneSurface(seeThrough(markOccluder(new THREE.MeshBasicMaterial({ vertexColors: true }))), 'half'));
@@ -349,8 +351,8 @@ function addBorderRings(group, level, h, fade, end = null) {
   group.add(mesh);
 }
 
-function addHalfWalls(group, level) {
-  const h = CONFIG.render.wallHeight * CONFIG.render.halfWallShare;
+function addHalfWalls(group, level, bed = 1) {
+  const h = CONFIG.render.wallHeight * CONFIG.render.halfWallShare * bed;
   if (level.geometry) {
     // Rounded: the outline of walls and half-walls together, extruded low,
     // keeping only what's outside the full walls (so its faces don't fight
@@ -552,15 +554,22 @@ export function tickLevelView(dt) {
 
 export function buildLevelView(level) {
   const group = new THREE.Group();
-  const h = CONFIG.render.wallHeight;
   // The level's theme: its surfaces and colours.
   const theme = themeOf(level.theme);
+  const h = CONFIG.render.wallHeight * (theme.bed ?? 1);
   C = theme.colors;
   sidePeriod = theme.surfaces.sidePeriod ?? 0;
   setSurfaceTheme(theme.surfaces);
   // A theme can lay this level's wall tops (and what grows by its walls) to fit its outlines.
   const lines = theme.levelMaps && wallOutlines(level);
-  setLevelMaps(lines ? theme.levelMaps(level, lines.walls, lines.solids) : null);
+  const maps = lines ? theme.levelMaps(level, lines.walls, lines.solids) : null;
+  setLevelMaps(maps);
+  if (maps?.rock) {
+    const { rock, ground } = maps.rock;
+    const rocks = meshFrom(rock.pos, rock.col, rockMaterial);
+    rocks.renderOrder = WALL_ORDER - 0.5; // (before the plain walls: where it hides them they aren't drawn, faded or not)
+    group.add(rocks, meshFrom(ground.pos, ground.col));
+  }
   addBorderRings(group, level, h, theme.borderFade, theme.ringEnd ? new THREE.Color(theme.ringEnd) : null);
 
   // Floor: one merged mesh, checkered by vertex colour. Walls get floor under them
@@ -609,7 +618,7 @@ export function buildLevelView(level) {
   group.add(meshFrom(floorPos, floorCol));
   for (const p of level.portals ?? []) group.add(portalDecal(p));
   addHoles(group, level);
-  addHalfWalls(group, level);
+  addHalfWalls(group, level, theme.bed);
 
   if (level.geometry) {
     const polys = addOutlineWalls(group, level, h);

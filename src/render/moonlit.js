@@ -1396,7 +1396,7 @@ function traceStones(lab, mw, mh, polys) {
 }
 
 /** The fewest points that keep a path within `eps` of itself (Douglas-Peucker). */
-function simplify(pts, eps) {
+export function simplify(pts, eps) {
   if (pts.length < 3) return pts;
   const a = pts[0];
   const b = pts[pts.length - 1];

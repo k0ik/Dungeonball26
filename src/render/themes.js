@@ -115,11 +115,11 @@ export const THEMES = {
       sides: cavern.rockFaceTexture,
       halfOffset: 1 / (1 + CONFIG.render.halfWallShare),
       wrapSides: true,
-      fold: { reach: V.fold, tone: V.rock }, // cracks run over the edge and down the sides
       contact: V.contact,
     },
-    levelMaps: cavern.levelMaps,
-    colors: { floor: 0xe7e7e7, wallTop: 0xe7e7e7, halfWallTop: 0xd2d2d2, wallFront: 0xe7e7e7, wallSide: 0xcfcfcf, wallBack: 0xb8b8b8 },
+    levelMaps: cavern.levelMaps, // (its rock is geometry of its own...)
+    bed: 0.1, // ...so the plain walls are only what's down in its gaps, this share of their height
+    colors: { floor: 0xe7e7e7, wallTop: 0xe7e7e7, halfWallTop: 0x777777, wallFront: 0x3c3c3c, wallSide: 0x3c3c3c, wallBack: 0x3c3c3c },
     background: 0x211c24,
     dimBackground: true,
     ringEnd: tintFor(0x211c24, V.earth, CAVERN_AMBIENT),

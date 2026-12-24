@@ -179,7 +179,9 @@ export function itemMesh(item) {
   }
   // Its shadow on the floor, which stays there as the item bobs (see update).
   if (SHADOWS[kind]) {
-    g.userData.shadow = floorShadow('oval', SHADOWS[kind]);
+    const { hx, hz, y } = SHADOWS[kind];
+    const grow = CONFIG.render.floorShadow.itemGrow;
+    g.userData.shadow = floorShadow('oval', { hx: hx * grow, hz: hz * grow, y });
     g.add(g.userData.shadow);
   }
   return g;

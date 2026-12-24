@@ -876,12 +876,14 @@ export const CONFIG = {
     // are how much each darkens the floor when fully hidden (0 to 1).
     floorShadow: {
       color: 0x080a12,
-      sun: 0.58,
-      sky: 0.4,
-      fall: [1.15, -0.62], // tiles a shadow falls, right and down the screen (so up it, away from the camera), per tile of height: the light on the objects is at the front left (lighting.js)
-      sunSize: 0.2, // the sun's width, the same way: wider is softer
+      sun: 0.72,
+      sky: 0.5,
+      fall: [0, 0], // tiles a shadow falls, right and down the screen, per tile of height: none, straight underneath
+      sunSize: 0.7, // the sun's width, the same way: wider is softer, and spreads further past the thing
       sunRays: 48,
       skyRays: 64,
+      itemSoft: 0.2, // the sun's width for the small floating pickups, a share of that (or theirs would blur away)
+      itemGrow: 1.3, // and their shadows are this much bigger than they are, to show round them
     },
     halfWallShare: 0.5, // a half-wall's height as a share of a wall's: one course of stone
     pitDepth: 1.4, // how far a bottomless pit's walls are drawn down before the black
@@ -1502,8 +1504,8 @@ export const CONFIG = {
       brokenCorners: 0.36, // share of corners with a real piece knocked off
       // The shadow where the floor meets a wall, exaggerated: a wide soft one
       // and a tight, nearly black one hugging the wall's foot. Depths 0 to 1,
-      // blurs in tiles; `fall` slides the soft one away from the light.
-      contact: { soft: 0.72, softBlur: 0.36, fall: [0.1, -0.07], tight: 0.94, tightBlur: 0.1, pxPerTile: 32 },
+      // blurs in tiles; `fall` slides the soft one sideways.
+      contact: { soft: 0.72, softBlur: 0.36, fall: [0, 0], tight: 0.94, tightBlur: 0.1, pxPerTile: 32 },
       floorTiles: 8, // the floor texture covers this many tiles each way
       floorPx: 1024,
       floorBands: [0.58, 1.5], // course heights

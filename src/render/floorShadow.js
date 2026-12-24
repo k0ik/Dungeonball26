@@ -1,6 +1,6 @@
 // The shadows things cast on the floor (balls, enemies, barrels, chests,
 // pickups), worked out rather than painted: for each spot on the floor, how
-// much of a soft sun at the front left the shape hides, and how much of the
+// much of a soft sun overhead the shape hides, and how much of the
 // open sky. So they're soft, darkest where a thing touches the floor, and
 // spread and fade away from it. One small texture per shape, shared.
 
@@ -74,20 +74,21 @@ function cast(kind, shape) {
   const g = canvas.getContext('2d');
   const img = g.createImageData(px, px);
   const hit = HITS[kind];
-  const hidden = (rays, x, z, da, db) => {
+  const hidden = (rays, x, z) => {
     let n = 0;
-    for (const [a, b] of rays) if (hit(shape, x, z, a + da, b + db)) n++;
+    for (const [a, b] of rays) if (hit(shape, x, z, a, b)) n++;
     return n / rays.length;
   };
   const [fa, fb] = floats ? S.fall : [0, 0];
+  const rays = floats ? sun.map(([a, b]) => [(a + fa) * S.itemSoft, (b + fb) * S.itemSoft]) : sun;
   for (let r = 0; r < px; r++) {
     for (let c = 0; c < px; c++) {
       const x = ((c + 0.5) / px * 2 - 1) * half;
       const z = ((r + 0.5) / px * 2 - 1) * half;
-      const dark = S.sun * hidden(sun, x, z, fa, fb) + S.sky * hidden(sky, x, z, 0, 0);
+      const dark = S.sun * hidden(rays, x, z) + S.sky * hidden(sky, x, z);
       // (Faded out before the texture's edge, which the sky's part reaches.)
       const rim = Math.min(1, (1 - Math.max(Math.abs(x), Math.abs(z)) / half) * 5);
-      img.data[(r * px + c) * 4 + 3] = 255 * dark * rim;
+      img.data[(r * px + c) * 4 + 3] = 255 * Math.min(0.85, dark) * rim;
     }
   }
   g.putImageData(img, 0, 0);

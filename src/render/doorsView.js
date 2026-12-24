@@ -1,10 +1,12 @@
 // Doors: a block in the key's colour filling the door tile, a little lower
 // than the walls, with a darker frame and a keyhole on its faces so it
-// doesn't read as a wall. Opening sinks it into the floor.
+// doesn't read as a wall. Opening sinks it into the floor. A theme can bring
+// its own (props.door: the Palace's gates).
 
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { toonMaterial, outlineHullMaterial, markOccluder, seeThrough, strokeParts } from './materials.js';
+import { themeOf } from './themes.js';
 import { disposeTree } from './dispose.js';
 
 const H = CONFIG.render.wallHeight * 0.92;
@@ -49,10 +51,20 @@ export function createDoorsView(scene) {
         disposeTree(v.group);
       }
       views.clear();
+      const own = themeOf(level.theme).props?.door;
       for (const door of doors) {
         const color = CONFIG.colors.keys[door.color];
         // A slab across the tile (level.doorShapes), a hair inside the walls either side.
         const { halfX, halfZ } = level.doorShapes.get(door.row * level.width + door.col);
+        if (own) {
+          const group = own(color, H, Math.min(halfX, halfZ));
+          if (halfZ > halfX) group.rotation.y = Math.PI / 2;
+          group.traverse((o) => (o.renderOrder = 5)); // with the walls (levelView)
+          group.position.set(door.col + 0.5, H / 2, door.row + 0.5);
+          root.add(group);
+          views.set(door, { group, t: -1 });
+          continue;
+        }
         const geo = new THREE.BoxGeometry(halfX * 2 - 0.02, H, halfZ * 2 - 0.02);
         const face = seeThrough(markOccluder(toonMaterial(0xffffff, { map: keyholeTexture(color) })));
         const top = seeThrough(markOccluder(toonMaterial(new THREE.Color(color).multiplyScalar(1.1))));

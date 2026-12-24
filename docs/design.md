@@ -307,7 +307,9 @@ Dropped: Drop Shot and Long Drop (enemies into bottomless pits), and Double Kill
   - **Chest:** the royal chest: purple, a domed lid with gold bands at both ends and a riveted strap over the middle, ending in a lock plate with a black keyhole; gold posts, rail and feet. Open, it shows a wine lining and a dark inside framed by the gold rail.
   - **Light:** candlelight: warm ambient 0.86 (the dungeon's is 0.72 and blue), a golden pool round your ball, a warm vignette.
   - **Gold** runs from deep amber to a bright band over each fitting; the barrels' hoops have flat angled planes too, like beaten metal.
-  - The exit, doors, pits, characters and HUD are the same as everywhere. Doors (A to D) and exits (1 to 3) of its own are sketched, waiting for your pick: [docs/concept/palace-doors.jpg](concept/palace-doors.jpg).
+  - **Doors** (your pick from [docs/concept/palace-doors.jpg](concept/palace-doors.jpg): D's gate with B's lock): a gilded gate, spiked bars between two posts, locked by an enamel crest in the key's colour, on both sides and leaning back to face the high view, with an inlay of the colour along the top rail so a gate seen edge-on shows it too.
+  - **Exit** (to do): the pale limestone surrounds weren't right; four gold and dark ones are sketched, waiting for your pick: [docs/concept/palace-exits.jpg](concept/palace-exits.jpg).
+  - Pits, characters and HUD are the same as everywhere.
 
 ### Biomes as dials (idea, yours; sketched, not built)
 
@@ -619,7 +621,7 @@ One line per open item, grouped; the full entries are below (or in the named sec
 - **Tiles and level features:** portals (built) · outdoor tiles (cobblestone, dirt, grass, mud, water) · `?` progressive reveal
 - **Enemies and tool balls** (Enemy ideas): Spider eggs (new idea) · the rest of the spider family (Black widow, Many-eyed, Purple ambusher, Spiderlings) · Double · Slime · Zombie · Stink · Key ball (tool: rolled into a matching divot to unlock a nearby door)
 - **Artifact ideas** (Artifacts): on hold: Charmer, Quartermaster, Clairvoyance
-- **Themes** (Themes): a new exit, a double door mounted in the wall (in the dungeon, wooden doors with metal fittings and rivets; the Meadow's version to decide, perhaps a burrow in a bank of earth, as in your mockup) · the Meadow's and the Palace's own doors · more themes (stone crypt, ice caves, castle, sewer)
+- **Themes** (Themes): a new exit, a double door mounted in the wall (in the dungeon, wooden doors with metal fittings and rivets; the Meadow's version to decide, perhaps a burrow in a bank of earth, as in your mockup) · the Meadow's own doors · more themes (stone crypt, ice caves, castle, sewer)
 - **Levels and tools:** level editor saving (step 2) · determinism check · community levels via Steam Workshop · remaining tutorial lessons · M8 levels (Two Keys, Gauntlet)
 - **Platform and input:** controller support (your to-do: see Desktop on Steam, Input, and Aiming rework, Controller and keyboard) · desktop on Steam (wrapper, Workshop, leaderboards, achievements) · aiming rework: the new aim UI is built (mouse); controller and keyboard aiming still to come; the preview's remaining gaps (Bug Zapper, Rogue's Dagger, golem splits, ghost fades)
 - **Other:** a dev recap documentary (parked, your idea: a short film of the game's evolution, filmed from old builds, cut to your voice-over, with captions and music)

@@ -1,4 +1,4 @@
-// The Palace's barrels and treasure chest (design doc: Themes, Palace), after
+// The Palace's barrels, treasure chest and gates (design doc: Themes, Palace), after
 // your mockup: purple-stained wood bound in antique gold. They stand in for
 // objectsView's barrelMesh and chestMesh, with the same parts to move and
 // fade, and the same footprints. Parts of one material are merged into one
@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CONFIG } from '../config.js';
-import { toonMaterial, outlineHullMaterial, outlineLineMaterial, strokeParts } from './materials.js';
+import { toonMaterial, outlineHullMaterial, outlineLineMaterial, strokeParts, markOccluder, seeThrough } from './materials.js';
 import { staveTexture, bombPlateTexture, chestTexture } from './textures.js';
 import { hoopGold, plateGold } from './palace.js';
 import { BARREL_HEIGHT, barrelProfile } from './objectsView.js';
@@ -229,4 +229,79 @@ export function royalChest() {
   });
   group.traverse((o) => (o.renderOrder = 6)); // (after the walls: see chestMesh)
   return { group, hinge, hulls, fadeMaterials: [wood, lidWood, gold, rivet, inner, lining, dark, lines], opacity: 1 };
+}
+
+/**
+ * A locked door in the Palace: a gilded gate of spiked bars between two
+ * posts, with an enamel crest in the key's colour for its lock, on both
+ * sides and leaning back to face the game's high view, and an inlay of the
+ * same colour along the top rail (so a gate seen edge-on shows it too).
+ * Its middle is at the origin, `h` its height; it runs along x.
+ */
+export function royalGate(color, h, halfDepth) {
+  const group = new THREE.Group();
+  const gold = toonMaterial(0xffffff, { map: plateGold() });
+  const rim = toonMaterial(P.gold);
+  const enamel = toonMaterial(color);
+  const dark = new THREE.MeshBasicMaterial({ color: P.line });
+  const y0 = -h / 2;
+  const add = (geos, material, parent = group) => {
+    const m = new THREE.Mesh(Array.isArray(geos) ? merged(geos) : geos, material);
+    parent.add(m);
+    return m;
+  };
+  const top = y0 + h * 0.86; // the top rail
+  const depth = halfDepth * 1.1;
+  add([box(0.98, 0.055, depth, 0, y0 + 0.04, 0), box(0.98, 0.055, depth, 0, top, 0)], gold);
+  const bars = [];
+  for (let i = 0; i < 8; i++) {
+    const x = -0.35 + i * 0.1;
+    bars.push(new THREE.CylinderGeometry(0.021, 0.021, h * 0.86, 8).translate(x, y0 + h * 0.43, 0));
+    bars.push(new THREE.ConeGeometry(0.034, 0.1, 8).translate(x, top + 0.075, 0));
+  }
+  add(bars, gold);
+  // Posts, each with a ball on top.
+  add([-1, 1].flatMap((s) => [box(0.075, h, halfDepth * 1.6, s * 0.45, 0, 0), new THREE.SphereGeometry(0.045, 12, 8).translate(s * 0.45, h / 2 + 0.03, 0)]), gold);
+  add(box(0.6, 0.012, depth * 0.45, 0, top + 0.03, 0), enamel).userData.noStroke = true;
+  // The crest: gold, a dark line, then enamel with its keyhole.
+  const s = new THREE.Shape();
+  s.moveTo(-0.19, 0.18);
+  s.lineTo(0.19, 0.18);
+  s.lineTo(0.19, -0.03);
+  s.quadraticCurveTo(0.17, -0.15, 0, -0.22);
+  s.quadraticCurveTo(-0.17, -0.15, -0.19, -0.03);
+  s.closePath();
+  const crest = (k, d) => new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }).scale(k, k, 1);
+  const hole = new THREE.Shape();
+  hole.absarc(0, 0.035, 0.044, -0.9, Math.PI + 0.9, false);
+  hole.lineTo(-0.046, -0.08);
+  hole.lineTo(0.046, -0.08);
+  hole.closePath();
+  for (const side of [0, Math.PI]) {
+    const turn = new THREE.Group();
+    const lock = new THREE.Group();
+    lock.position.set(0, y0 + h * 0.5, depth / 2 + 0.035);
+    lock.rotation.x = -0.32;
+    turn.rotation.y = side;
+    turn.add(lock);
+    group.add(turn);
+    add(crest(1.12, 0.045), rim, lock);
+    add(crest(0.94, 0.05), dark, lock).userData.noStroke = true;
+    add(crest(0.82, 0.058), enamel, lock).userData.noStroke = true;
+    add(new THREE.ShapeGeometry(hole, 12).translate(0, 0, 0.0595), dark, lock);
+  }
+  strokeParts(group);
+  // Like any door: it hides pickups behind it, and turns see-through over your ball and aim.
+  for (const m of [gold, rim, enamel, dark]) seeThrough(markOccluder(m));
+  // Its stroke fades with it, or it would show black through the faded crest.
+  const stroke = seeThrough(outlineHullMaterial.clone());
+  const fade = stroke.onBeforeCompile;
+  stroke.onBeforeCompile = (shader) => {
+    fade(shader);
+    outlineHullMaterial.onBeforeCompile(shader);
+  };
+  stroke.customProgramCacheKey = () => 'gate-stroke';
+  stroke.userData = {}; // (its own: disposed with the gate)
+  group.traverse((o) => { if (o.material === outlineHullMaterial) o.material = stroke; });
+  return group;
 }

@@ -1,4 +1,4 @@
-// Sketches for the Palace's doors and exit (docs/concept/palace-doors.jpg):
+// Sketches for the Palace's doors and exit (docs/concept/palace-doors.jpg, palace-exits.jpg):
 // overlays on a small Palace room, drawn with the game's own materials. Not
 // part of the game. Bundle it as an IIFE and call sketch() in a page.
 import * as THREE from 'three';
@@ -144,7 +144,7 @@ const EXITS = {
   },
 };
 
-window.sketch = () => {
+const studio = () => {
   const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   r.setClearColor(0x201917);
   const shot = (grid, place, w, h, look, dist) => {
@@ -170,6 +170,11 @@ window.sketch = () => {
     c.getContext('2d').drawImage(r.domElement, 0, 0);
     return c;
   };
+  return shot;
+};
+
+window.sketch = () => {
+  const shot = studio();
   const doorGrid = '4#########\n#.......X#\n##.#.#.###\n#........#\n#.S......#\n##########';
   const exitGrid = '4#######\n###X####\n#......#\n#.S....#\n########';
   const [W, HH] = [860, 400];
@@ -213,6 +218,85 @@ window.sketch = () => {
     g.drawImage(c, x, y);
     g.drawImage(c, 135, 60, 300, 300, x + 462, y + 452, 100, 100);
     g.strokeRect(x + 462, y + 452, 100, 100);
+  });
+  return sheet.toDataURL('image/jpeg', 0.92);
+};
+
+// Second round (palace-exits.jpg): gold and dark, no pale stone.
+const S = CONFIG.render.stairs;
+/** The steps again, over the game's own, in a colour of their own, falling into the dark; `nose` edges each. */
+const steps = (g, color, nose, glow = 0) => {
+  for (let i = 0; i < S.steps; i++) {
+    const w = S.opening / S.steps;
+    const y = -(i / S.steps) * S.depth;
+    const z = S.opening / 2 - (i + 0.5) * w;
+    const k = Math.max(0, 1 - (i / S.steps) * 1.25);
+    const lit = new THREE.MeshBasicMaterial({ color: glow ? new THREE.Color(color).lerp(new THREE.Color(glow), i / S.steps) : tone(color, k) });
+    add(g, box(S.opening, 0.004, w, 0, y + 0.004, z), lit);
+    if (nose) add(g, box(S.opening, 0.012, 0.024, 0, y + 0.006, z - w / 2 + 0.012), new THREE.MeshBasicMaterial({ color: tone(nose, glow ? 1 : Math.max(0.04, k)) }));
+  }
+};
+const bed = (g, c = 0x2c1a12) => add(g, ring(0.39, 0.108, 0.04, 0.02), wood(c), true);
+const studs = (g, at, r) => add(g, [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => new THREE.SphereGeometry(r, 12, 8).scale(1, 0.7, 1).translate(x * at, 0.085, z * at)), plain(0xc98f28), true);
+const EXITS2 = {
+  '1  Broad gold frame': () => {
+    const g = new THREE.Group();
+    bed(g);
+    add(g, ring(0.385, 0.085, 0.075, 0.04), gold(), true);
+    add(g, ring(0.42, 0.012, 0.08, 0.042), plain(0x8a4f14));
+    studs(g, 0.43, 0.04);
+    steps(g, 0x7a4a2c, 0);
+    return g;
+  },
+  '2  Walnut curb, twin gold inlay': () => {
+    const g = new THREE.Group();
+    add(g, ring(0.385, 0.11, 0.07, 0.035), wood(0x4a2a1a), true);
+    add(g, ring(0.385, 0.02, 0.08, 0.04), gold());
+    add(g, ring(0.44, 0.02, 0.08, 0.04), gold());
+    steps(g, 0x7a4a2c, 0xdda332);
+    return g;
+  },
+  '3  Aubergine lacquer, gold-edged steps': () => {
+    const g = new THREE.Group();
+    add(g, ring(0.385, 0.11, 0.07, 0.035), plain(0x5f1a6e), true);
+    add(g, ring(0.385, 0.028, 0.085, 0.042), gold());
+    studs(g, 0.445, 0.03);
+    steps(g, 0x6a1f5f, 0xe6b040);
+    return g;
+  },
+  '4  Gold frame, candlelight from below': () => {
+    const g = new THREE.Group();
+    bed(g);
+    add(g, ring(0.385, 0.07, 0.075, 0.04), gold(), true);
+    steps(g, 0x4a2816, 0xffd070, 0xc07a24);
+    return g;
+  },
+};
+window.sketchExits = () => {
+  const shot = studio();
+  const grid = '4#######\n###X####\n#......#\n#.S....#\n########';
+  const sheet = document.createElement('canvas');
+  sheet.width = 1500;
+  sheet.height = 1130;
+  const g = sheet.getContext('2d');
+  g.fillStyle = '#16151a';
+  g.fillRect(0, 0, sheet.width, sheet.height);
+  g.strokeStyle = '#efe6d2';
+  Object.entries(EXITS2).forEach(([name, make], i) => {
+    const x = 15 + (i % 2) * 740;
+    const y = 50 + Math.floor(i / 2) * 545;
+    g.fillStyle = '#efe6d2';
+    g.font = '600 26px system-ui, sans-serif';
+    g.fillText(name, x, y - 13);
+    const c = shot(grid, (scene) => {
+      const e = make();
+      e.userData.stroke = true;
+      e.position.set(3.5, 0, 1.5);
+      scene.add(e);
+    }, 730, 480, [3.5, 0, 1.65], 4.3);
+    g.drawImage(c, x, y);
+    g.drawImage(c, 185, 30, 360, 360, x + 620, y + 370, 100, 100);
+    g.strokeRect(x + 620, y + 370, 100, 100);
   });
   return sheet.toDataURL('image/jpeg', 0.92);
 };

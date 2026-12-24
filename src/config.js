@@ -1489,7 +1489,7 @@ export const CONFIG = {
     // these sRGB colours (the theme tints them near white). Sizes in tiles.
     moonlit: {
       floor: 0x465468, // slate paving
-      mortar: 0x2b3340, // the dark joints
+      mortar: 0x232a35, // the dark joints
       wallTop: 0x9da4af, // the coping on the walls
       capJoint: 0x363c46, // the joints between coping stones
       wallFront: 0x656e7b, // wall faces (the theme shades side and back faces darker)

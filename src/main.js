@@ -20,7 +20,6 @@ import icky from './levels/icky.txt?raw';
 import sleepyTimes from './levels/sleepy-times.txt?raw';
 import spiderDen from './levels/spider-den.txt?raw';
 import theChamp from './levels/the-champ.txt?raw';
-import breakthrough from './levels/breakthrough.txt?raw';
 import microcircuit from './levels/microcircuit.txt?raw';
 import barBrawl from './levels/bar-brawl.txt?raw';
 
@@ -50,7 +49,6 @@ const LEVELS = [
   { id: 'lava-park', name: 'Lava Park', text: lavaPark },
   { id: 'icky', name: 'Icky', text: icky },
   { id: 'sleepy-times', name: 'Sleepy Times', text: sleepyTimes },
-  { id: 'breakthrough', name: 'Breakthrough', text: breakthrough },
   { id: 'microcircuit', name: 'Microcircuit', text: microcircuit },
   { id: 'bar-brawl', name: 'Bar Brawl', text: barBrawl },
 ];

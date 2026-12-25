@@ -15,4 +15,4 @@
 #EO.........OE#
 ###############
 levels: 5
-theme: meadow
+theme: palace

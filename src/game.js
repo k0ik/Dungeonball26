@@ -2907,7 +2907,9 @@ export function createGame(container, levels, startIndex = 0) {
     }
     const frameStart = performance.now();
     // Paused (a card is open): time stands still, but the scene keeps drawing.
-    const realDtRaw = (now - last) / 1000;
+    // (Never backwards: the first frame's own time can be from before `last` was
+    // read, and a slow load made that seconds: walls stayed faded at the start.)
+    const realDtRaw = Math.max(0, now - last) / 1000;
     const realDt = hud.paused ? 0 : Math.min(0.25, realDtRaw);
     last = now;
     fps += (1 / Math.max(realDt, 1e-3) - fps) * 0.05;

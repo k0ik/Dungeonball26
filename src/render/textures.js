@@ -456,8 +456,8 @@ ${
     return (on ? laid : tiled) * 1.25;
   }
   float u = abs(n.x) > abs(n.z) ? p.z : p.x;
-  u = mix(u, vSide.x, vSide.y * uSideWrap);
-  return texture2D(uCourseTex, vec2(u * uSideScale, clamp(p.y / ${CONFIG.render.wallHeight.toFixed(3)}, 0.02, 0.985) * uSideRise${half ? ' + uHalfOffset' : ''})).rgb * 1.25;`
+  u = mix(u, vSide.x, min(vSide.y, 1.0) * uSideWrap);
+  return texture2D(uCourseTex, vec2(u * uSideScale, clamp(${kind === 'rock' ? `(p.y + (vSide.y > 1.5 ? ${(CONFIG.render.wallHeight * (1 - CONFIG.render.halfWallShare)).toFixed(3)} : 0.0))` : 'p.y'} / ${CONFIG.render.wallHeight.toFixed(3)}, 0.02, 0.985) * uSideRise${half ? ' + uHalfOffset' : ''})).rgb * 1.25;`
     : `  vec3 stone = texture2D(uStoneTex, p.xz * uFloorScale).rgb * 1.25;
   vec3 shades = texture2D(uShadeTex, (p.xz - uShadeRect.xy) * uShadeRect.zw).rgb;
   float shade = shades.r;

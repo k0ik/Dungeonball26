@@ -1615,8 +1615,11 @@ export const CONFIG = {
       facetTone: 0.07, // how much neighbouring planes differ at random
       bank: [0.17, 0.06], // the dirt banked against it: tiles wide and high, at most
       falls: 1.5, // about how far apart falls of loose stones lie along it
-      sideTiles: 8,
-      sidePxPerTile: 128,
+      sideTiles: 11, // the faces' strip is this long before it repeats
+      sidePxPerTile: 160,
+      planeTone: 0.27, // how much the fractured planes painted on the faces differ (low: they mustn't look like corners)
+      spalls: 2.2, // flakes gone from the faces' top edges, per tile
+      rockFresh: 0xaca0a6, // freshly broken rock, and pale mineral stains
       capPxPerTile: 96,
       capMaxPx: 6e6,
       web: 0xd8d2db,

@@ -53,26 +53,90 @@ function grit(g, W, H, u, R, wrapY = true) {
   lay(30, 0.012, 0.035, 0.32, 0.6);
 }
 
-/** The rock's sides, a tile that repeats (the light and dark of them is in the geometry). */
+/**
+ * The rock's faces, a strip that repeats, as high as a wall (a half-wall
+ * shows its upper half): bedrock broken along slanting fractures into planes
+ * a little lighter or darker, spalled at the top edge, stained and streaked.
+ * All paint: the face itself stays exactly the wall balls bounce off, so the
+ * planes are kept close in tone, with no lit and shaded sides that would
+ * look like corners.
+ */
 export function rockFaceCanvas() {
   const u = V.sidePxPerTile;
-  const [c, g] = canvas(V.sideTiles * u, Math.round(CONFIG.render.wallHeight * u * (1 + CONFIG.render.halfWallShare)));
+  const W = V.sideTiles * u;
+  const h = Math.round(CONFIG.render.wallHeight * u);
+  const [c, g] = canvas(W, h);
   const R = rng(1013);
-  grit(g, c.width, c.height, u, R);
-  // Fine fractures wandering down it, and damp stains: surface, not shape.
-  for (let i = 0; i < V.sideTiles * 2.2; i++) {
-    let [x, y] = [R() * c.width, R() * c.height * 0.4];
-    const line = [[x, y]];
-    const n = 3 + Math.floor(R() * 4);
-    for (let k = 0; k < n; k++) line.push([(x += (R() - 0.5) * 0.24 * u), (y += span(R, 0.06, 0.18) * u)]);
-    const w = span(R, 0.006, 0.014) * u;
-    for (const ox of [-c.width, 0, c.width]) {
-      for (const [d, color, a] of [[w, lum(ROCK, 1.16), 0.45], [0, rgb(V.crack), 0.6]]) {
-        poly(g, [...line.map(([a1, b1], k) => [a1 + ox + d, b1 + d * 0.4]), ...line.slice().reverse().map(([a1, b1], k) => [a1 + ox + d + w * (k / n), b1 + d * 0.4])]);
-        g.fillStyle = css(color, a);
-        g.fill();
-      }
+  grit(g, W, h, u, R, false);
+  const fill = (pts, color, alpha) => {
+    for (const ox of [-W, 0, W]) {
+      poly(g, pts, ox, 0);
+      g.fillStyle = css(color, alpha);
+      g.fill();
     }
+  };
+  /** A crooked line from (x, y) to (x2, y2). */
+  const crooked = (x, y, x2, y2, bend = 0.07) => {
+    const n = Math.max(2, Math.round(Math.hypot(x2 - x, y2 - y) / (0.11 * u)));
+    return Array.from({ length: n + 1 }, (_, k) => {
+      const f = k / n;
+      const o = k && k < n ? (R() - 0.5) * 2 * bend * u * 0.6 : 0;
+      return [x + (x2 - x) * f + o, y + (y2 - y) * f + (k && k < n ? (R() - 0.5) * 0.05 * u : 0)];
+    });
+  };
+  const crack = (line, w, alpha) => {
+    const n = line.length - 1;
+    const wide = line.map((_, k) => w * u * span(R, 0.6, 1.3) * (1 - 0.65 * (k / n)));
+    fill([...line.map(([x, y], k) => [x + wide[k] * 0.5, y]), ...line.map(([x, y], k) => [x + wide[k] * 0.5 + w * u * 0.7, y + 1]).reverse()], lum(ROCK, 1.2), alpha * 0.5); // a worn lip
+    fill([...line.map(([x, y], k) => [x - wide[k] * 0.5, y]), ...line.map(([x, y], k) => [x + wide[k] * 0.5, y]).reverse()], rgb(V.crack), alpha);
+  };
+  // Fractures down the face, unevenly spaced, leaning either way.
+  const falls = [];
+  for (let x = 0; x < W - 0.25 * u; ) {
+    falls.push(crooked(x, 0, x + (R() - 0.5) * 0.5 * u, h));
+    x += span(R, 0.28, 1.05) * u;
+  }
+  // The planes between them, each cut again across its own way.
+  falls.forEach((a, k) => {
+    const b = falls[(k + 1) % falls.length].map(([x, y]) => [x + (k === falls.length - 1 ? W : 0), y]);
+    const [f, q] = [span(R, 0.2, 0.75), span(R, 0.2, 0.75)];
+    const cut = (l, t) => l.findIndex(([, y]) => y >= t * h);
+    const [ia, ib] = [Math.max(1, cut(a, f)), Math.max(1, cut(b, q))];
+    const across = crooked(...a[ia], ...b[ib], 0.03);
+    const t = () => 1 + (R() - 0.5) * 2 * V.planeTone;
+    const upper = [...a.slice(0, ia + 1), ...across.slice(1, -1), ...b.slice(0, ib + 1).reverse()];
+    const lower = [...across, ...b.slice(ib + 1), ...a.slice(ia + 1).reverse()];
+    fill(upper, lum(ROCK, t() + 0.04), 0.82);
+    fill(lower, lum(ROCK, t() - 0.05), 0.82);
+    if (R() < 0.7) crack(across, 0.013, 0.65);
+  });
+  // Here and there a flake has spalled off at the top edge: a paler, fresher
+  // break, darker along its lower lip.
+  for (let i = 0; i < V.sideTiles * V.spalls; i++) {
+    const x = R() * W;
+    const w = span(R, 0.1, 0.34) * u;
+    const d = span(R, 0.12, 0.42) * h;
+    const k = span(R, 0.25, 0.75);
+    const low = [[x - w, 0], [x - w * span(R, 0.5, 0.8), d * span(R, 0.3, 0.6)], [x - w + 2 * w * k, d], [x + w * span(R, 0.55, 0.85), d * span(R, 0.3, 0.65)], [x + w, 0]];
+    fill(low.map(([a1, b1], n) => [a1, b1 + (n && n < 4 ? 0.022 * u : 0)]), rgb(V.crack), 0.62);
+    fill(low, lum(mix(ROCK, rgb(V.rockFresh), span(R, 0.3, 0.8)), span(R, 1.04, 1.2)), 0.9);
+    fill([low[0], low[1], [x - w * 0.1, d * 0.35], low[4]], lum(ROCK, 1.32), 0.45);
+  }
+  // The fractures themselves, over all of it; some run only part way.
+  falls.forEach((l) => {
+    const whole = R() < 0.5;
+    crack(whole ? l : l.slice(0, Math.max(3, Math.round(l.length * span(R, 0.45, 0.8)))), whole ? span(R, 0.018, 0.034) : 0.016, whole ? 0.88 : 0.72);
+    if (R() < 0.5) {
+      const p = l[1 + Math.floor(R() * (l.length - 2))];
+      crack(crooked(...p, p[0] + (R() < 0.5 ? -1 : 1) * span(R, 0.12, 0.3) * u, p[1] + span(R, 0.05, 0.22) * h), 0.012, 0.62);
+    }
+  });
+  // Damp: streaks and mineral stains let down from above.
+  for (let i = 0; i < V.sideTiles * 3; i++) {
+    const x = R() * W;
+    const w = span(R, 0.03, 0.12) * u;
+    const d = span(R, 0.35, 1) * h;
+    fill([[x - w, 0], [x + w, 0], [x + w * 0.4, d * 0.6], [x + w * 0.1, d], [x - w * 0.5, d * 0.7]], R() < 0.6 ? lum(ROCK, 0.7) : rgb(V.rockFresh), span(R, 0.08, 0.2));
   }
   return c;
 }
@@ -287,7 +351,7 @@ const SUN = new THREE.Vector3(-0.46, 0.78, -0.42).normalize();
  * foot (it wears the floor's own texture).
  */
 function rockwork(level, walls, solids, plan, R) {
-  const rock = { pos: [], col: [] };
+  const rock = { pos: [], col: [], side: [] }; // side: how far round its outline each corner of a playing face is, and 1, or 2 on a half-wall (elsewhere 0, 0)
   const ground = { pos: [], col: [] };
   const [a, b, n] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   const shade = (d) => Math.max(V.shade[0], Math.min(V.shade[1], V.shade[2] + V.shade[3] * d));
@@ -352,6 +416,10 @@ function rockwork(level, walls, solids, plan, R) {
   // whose lower line wavers, with a chip out of it here and there.
   for (const o of lines) {
     const h = o.full ? full : half;
+    // (The strip meets itself at the far side, out of sight.)
+    let start = 0;
+    o.pts.forEach((p, i) => { if (p.z < o.pts[start].z) start = i; });
+    const shift = chance(o.pts[start].x, o.pts[start].z, 8) * V.sideTiles; // (not from R: the blocks' shapes hang on its order)
     const m = o.n;
     const dir = o.pts.map((p, i) => {
       const q = o.pts[(i + 1) % m];
@@ -362,8 +430,10 @@ function rockwork(level, walls, solids, plan, R) {
     const worn = (s) => {
       // (The same whichever segment asks: it depends only on the place.)
       const k = Math.round((s % o.S) * 40);
-      const chip = chance(k, 7, 1) < 0.09 ? 0.14 * chance(k, 9, 2) : 0;
-      return h * (0.9 - 0.07 * chance(k, 3, 3) - chip);
+      const chip = chance(k, 7, 1) < 0.12 ? 0.2 * chance(k, 9, 2) : 0;
+      // (In places hardly worn at all: an even bevel all along looks cast.)
+      const much = Math.max(0, 0.45 + 0.6 * Math.sin(s * 2.3 + f2) * Math.sin(s * 1.1 + f1) + 0.35 * Math.sin(s * 5.7 + f3));
+      return h * (0.985 - 0.13 * much * (0.6 + 0.6 * chance(k, 3, 3)) - chip);
     };
     for (let i = 0; i < m; i++) {
       const [p, q] = [o.pts[i], o.pts[(i + 1) % m]];
@@ -387,12 +457,14 @@ function rockwork(level, walls, solids, plan, R) {
           if (e && (x - e.x) * m[0] + (z - e.z) * m[1] < 0) [x, z] = [e.x, e.z];
         }
         const L = shade((nx * SUN.x + nz * SUN.z) * 0.95);
-        const drift = 1 + 0.045 * Math.sin(s * 1.9 + f1) + 0.04 * Math.sin(s * 4.3 + f2) + 0.03 * Math.sin(s * 9.1 + f3);
+        const drift = 1 + 0.06 * Math.sin(s * 1.9 + f1) + 0.045 * Math.sin(s * 4.3 + f2) + 0.03 * Math.sin(s * 9.1 + f3);
         const rim = V.rim;
         const y = worn(s);
+        const round = shift + ((s - o.at[start] + o.S * 2 - 1e-4) % o.S);
         return {
+          round,
           pts: [[x + nx * 0.004, 0, z + nz * 0.004], [x + nx * 0.004, h * 0.42, z + nz * 0.004], [x + nx * 0.004, y, z + nz * 0.004], [x - nx * rim, h, z - nz * rim]],
-          tone: [L * 0.58 * drift, L * 0.86 * drift, L * drift, shade(nx * SUN.x * 0.6 + nz * SUN.z * 0.6 + SUN.y * 0.7) * drift],
+          tone: [L * 0.58 * drift, L * 0.86 * drift, L * drift, (shade(nx * SUN.x * 0.6 + nz * SUN.z * 0.6 + SUN.y * 0.7) * 0.72 + L * 0.28) * drift * (0.9 + 0.2 * chance(Math.round(s * 9), 5, 4))],
         };
       };
       let was = post(0);
@@ -401,6 +473,7 @@ function rockwork(level, walls, solids, plan, R) {
         for (let y = 0; y < 3; y++) {
           for (const [e, c] of [[now, y], [was, y], [was, y + 1], [now, y], [was, y + 1], [now, y + 1]]) {
             rock.pos.push(...e.pts[c]);
+            rock.side.push(Math.abs(now.round - was.round) < 1 || e === was ? e.round : was.round + l / cuts, o.full ? 1 : 2);
             // (The chamfer is a plane of its own: its lower edge takes its light too.)
             paint(y === 2 ? e.tone[3] : e.tone[c], [1, 1, 1]);
           }
@@ -548,7 +621,14 @@ function rockwork(level, walls, solids, plan, R) {
         const e = onEdge(p[0], p[1], 0.05);
         if (e) inward[i] = e.o.normal(e.s);
         const rim = at(V.rim, base);
-        ring4 = [rim, rim, rim, at(V.rim + (0.05 + 0.1 * g[0]) * ease, base + (topAt(p[0], p[1]) - base) * (0.25 + 0.4 * g[1]) + 0.012 * g[2])];
+        // (Where the rock is a thin neck, less far in: the two sides mustn't cross.)
+        let into = V.rim + (0.05 + 0.1 * g[0]) * ease;
+        for (let go = 0; go < 3 && into > V.rim * 1.5; go++) {
+          const [x, , z] = at(into, 0);
+          if ((onEdge(x, z)?.d ?? into) >= into * 0.8) break;
+          into = Math.max(V.rim * 1.5, into * 0.6);
+        }
+        ring4 = [rim, rim, rim, at(into, base + (topAt(p[0], p[1]) - base) * (0.25 + 0.4 * g[1]) + 0.012 * g[2])];
       } else if (on(i, 'out')) {
         const t = topAt(p[0], p[1]);
         ring4 = [at(0, 0), at((0.015 + 0.055 * g[0]) * ease, base * (0.3 + 0.32 * g[3])), at((0.085 + 0.08 * g[1]) * ease, t - base * (0.08 + 0.26 * g[0])), at((0.17 + 0.14 * g[2]) * ease, t)];
@@ -565,12 +645,14 @@ function rockwork(level, walls, solids, plan, R) {
       }
       // Nothing of the tops may stand out past the rim, over the floor.
       for (const q of new Set(ring4)) {
-        const m = onEdge(q[0], q[2], NEAR, solids ? !low : null);
-        if (!m) continue;
-        const [nx, nz] = m.o.normal(m.s);
-        if ((q[0] - m.x) * nx + (q[2] - m.z) * nz >= V.rim * 0.98) continue;
-        q[0] = m.x + nx * V.rim;
-        q[2] = m.z + nz * V.rim;
+        for (let go = 0; go < 4; go++) { // (in a tight corner, moving in from one edge can meet the next)
+          const m = onEdge(q[0], q[2], NEAR, solids ? !low : null);
+          if (!m) break;
+          const [nx, nz] = m.o.normal(m.s);
+          if ((q[0] - m.x) * nx + (q[2] - m.z) * nz >= V.rim * 0.98) break;
+          q[0] = m.x + nx * V.rim;
+          q[2] = m.z + nz * V.rim;
+        }
       }
       ring4.forEach((q, k) => levels[k].push(q));
     });
@@ -609,6 +691,7 @@ function rockwork(level, walls, solids, plan, R) {
       else lay(p, r, q, 0);
     }
   }
+  while (rock.side.length < (rock.pos.length / 3) * 2) rock.side.push(0);
   rock.bedrock = rock.pos.length; // (what follows is loose stones)
 
   // Dirt banked against the rock, and stones fallen from it, half sunk.
@@ -682,6 +765,7 @@ function rockwork(level, walls, solids, plan, R) {
       }
     }
   }
+  while (rock.side.length < (rock.pos.length / 3) * 2) rock.side.push(0);
   return { rock, ground };
 }
 
@@ -878,7 +962,7 @@ export const rockFaceTexture = cached(() => {
   const t = toTexture(rockFaceCanvas(), { color: true });
   t.wrapT = THREE.ClampToEdgeWrapping;
   t.userData.tiles = V.sideTiles;
-  t.userData.walls = 1 + CONFIG.render.halfWallShare;
+  t.userData.walls = 1;
   return t;
 });
 

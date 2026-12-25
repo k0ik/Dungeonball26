@@ -567,6 +567,7 @@ export function buildLevelView(level) {
   if (maps?.rock) {
     const { rock, ground } = maps.rock;
     const rocks = meshFrom(rock.pos, rock.col, rockMaterial);
+    rocks.geometry.setAttribute('aSide', new THREE.Float32BufferAttribute(rock.side, 2));
     rocks.renderOrder = WALL_ORDER - 0.5; // (before the plain walls: where it hides them they aren't drawn, faded or not)
     group.add(rocks, meshFrom(ground.pos, ground.col));
   }

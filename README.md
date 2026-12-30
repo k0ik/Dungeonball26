@@ -47,6 +47,8 @@ The game is deployed to Cloudflare as a Worker serving static assets
 (`wrangler.jsonc`): Cloudflare runs `npm run build`, then `npx wrangler deploy`,
 which serves `dist/`. Every push to the production branch (set under the
 project's Settings → Build → Branch control) redeploys it.
+Retrying an old build in Cloudflare rebuilds that build's commit, not the latest
+one. If a push starts no build, check the repo connection under Settings → Build.
 
 ### Bug reports
 

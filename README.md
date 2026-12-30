@@ -53,7 +53,10 @@ project's Settings → Build → Branch control) redeploys it.
 The game's **Bug** button (bottom left) posts a report to `/api/bug-report`,
 which the Worker in `worker/index.js` files as a GitHub issue on the repo
 (labelled `bug-report`), with everything as it was before your last shot
-attached so it can be replayed. To switch it on, once:
+attached so it can be replayed. Up to three pictures can go with it: they're
+shrunk in the browser, kept in a Workers KV store (`PICTURES`, made by itself
+on the first deploy) and shown in the issue. The repo is public, so the issues
+and their pictures are too. To switch it on, once:
 
 1. On GitHub: Settings → Developer settings → Personal access tokens →
    Fine-grained tokens → Generate new token. Repository access: only this

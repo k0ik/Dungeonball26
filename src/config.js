@@ -64,6 +64,13 @@ export const CONFIG = {
   // reach it), the report is copied to the clipboard instead, to paste to Claude.
   bugReport: {
     endpoint: '/api/bug-report',
+    // Pictures attached to a report (src/bugPictures.js; the Worker checks the same limits).
+    picture: {
+      max: 3, // per report
+      maxSide: 2000, // pixels on the longer side
+      quality: 0.82, // JPEG
+      maxChars: 1_900_000, // as text in the report (about 1.4 MB of picture)
+    },
   },
 
   aim: {

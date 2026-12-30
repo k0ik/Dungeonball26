@@ -18,6 +18,7 @@
 
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
+import { shrinkPicture } from './bugPictures.js';
 import { parseLevel, tileCenter, tileAt, isHazard } from './level.js';
 import { freeSpawn } from './spawn.js';
 import { createWorld, createBall, stepWorld, isAtRest, speedOf, overlapsSolid, applyBumperKicks, applyRubberRebound, lineClear } from './physics.js';
@@ -751,7 +752,7 @@ export function createGame(container, levels, startIndex = 0) {
     offerReport(JSON.stringify(r));
   }
   // --- Bug reports (your request): a button at the bottom left, always there.
-  // It opens a panel with an optional message; Send posts the report (the
+  // It opens a panel with an optional message and pictures; Send posts the report (the
   // message, everything as it was just before your last shot, its preview and
   // real path, and the board now) to CONFIG.bugReport.endpoint, or, where that
   // fails, copies it to the clipboard to paste to Claude.
@@ -763,46 +764,97 @@ export function createGame(container, levels, startIndex = 0) {
     const panel = document.createElement('div');
     panel.className = 'bug-panel';
     panel.hidden = true;
-    panel.innerHTML = '<p>What went wrong? (optional)</p><textarea maxlength="2000" placeholder="e.g. the preview said I\'d hit the goblin, but I stopped short"></textarea><div class="bug-row"><button class="bug-cancel">Cancel</button><button class="bug-send primary">Send</button></div><p class="bug-status"></p>';
+    panel.innerHTML = '<p>What went wrong? (optional)</p><textarea maxlength="2000" placeholder="e.g. the preview said I\'d hit the goblin, but I stopped short"></textarea><div class="bug-pics"></div><div class="bug-row"><label class="bug-add">Add picture<input type="file" accept="image/*" multiple></label><button class="bug-cancel">Cancel</button><button class="bug-send primary">Send</button></div><p class="bug-status"></p>';
     const text = panel.querySelector('textarea');
     const status = panel.querySelector('.bug-status');
     const send = panel.querySelector('.bug-send');
+    // Pictures: picked, shrunk and shown small, a tap on one takes it off again.
+    const pics = []; // JPEG data URLs
+    const strip = panel.querySelector('.bug-pics');
+    const add = panel.querySelector('.bug-add');
+    const picker = add.querySelector('input');
+    const maxPics = CONFIG.bugReport.picture.max;
+    const showPics = () => {
+      strip.replaceChildren(
+        ...pics.map((src, i) => {
+          const b = document.createElement('button');
+          b.className = 'bug-pic';
+          b.title = 'Remove this picture';
+          b.setAttribute('aria-label', `Remove picture ${i + 1}`);
+          b.style.backgroundImage = `url("${src}")`;
+          b.onclick = () => {
+            if (send.disabled) return; // (on its way)
+            pics.splice(i, 1);
+            status.textContent = '';
+            showPics();
+          };
+          return b;
+        }),
+      );
+      add.hidden = pics.length >= maxPics;
+    };
+    picker.onchange = async () => {
+      const files = [...picker.files];
+      picker.value = ''; // (so the same picture can be picked again)
+      if (!files.length) return;
+      send.disabled = picker.disabled = true;
+      status.textContent = 'Adding…';
+      let failed = 0;
+      const room = maxPics - pics.length;
+      for (const file of files.slice(0, room)) {
+        try {
+          pics.push(await shrinkPicture(file));
+        } catch {
+          failed++;
+        }
+      }
+      status.textContent = failed ? "Couldn't read that picture." : files.length > room ? `Up to ${maxPics} pictures.` : '';
+      send.disabled = picker.disabled = false;
+      showPics();
+    };
     const stop = (e) => e.stopPropagation(); // (taps here aren't aims)
     for (const el of [btn, panel]) for (const ev of ['pointerdown', 'pointerup', 'click']) el.addEventListener(ev, stop);
     btn.onclick = () => {
       panel.hidden = !panel.hidden;
-      status.textContent = '';
-      send.disabled = false;
+      if (!picker.disabled) {
+        status.textContent = '';
+        send.disabled = false;
+      }
       if (!panel.hidden) text.focus();
     };
     panel.querySelector('.bug-cancel').onclick = () => (panel.hidden = true);
     send.onclick = async () => {
-      send.disabled = true;
+      send.disabled = picker.disabled = true;
       const report = bugReport(text.value.trim());
       const json = JSON.stringify(report);
       status.textContent = 'Sending…';
       try {
-        const res = await fetch(CONFIG.bugReport.endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: json });
+        const res = await fetch(CONFIG.bugReport.endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: pics.length ? JSON.stringify({ ...report, pictures: pics }) : json });
         if (!res.ok) throw new Error(`${res.status}`);
         const out = await res.json().catch(() => ({}));
-        status.textContent = out.url ? 'Sent, thank you.' : 'Sent, thank you.';
+        const lost = pics.length - (out.pictures ?? 0);
+        status.textContent = lost > 0 ? "Sent, but the pictures didn't make it. Thank you." : 'Sent, thank you.';
         text.value = '';
-        setTimeout(() => (panel.hidden = true), 1800);
+        pics.length = 0;
+        showPics();
+        setTimeout(() => (panel.hidden = true), lost > 0 ? 4000 : 1800);
       } catch {
-        // Nowhere to send it from here: copy it instead.
+        // Nowhere to send it from here: copy it instead (without the pictures: far too long to paste).
+        const but = pics.length ? ' Send the pictures along with it.' : '';
         try {
           await navigator.clipboard.writeText(json);
-          status.textContent = "Couldn't send it from here, so it's copied: paste it to Claude.";
+          status.textContent = "Couldn't send it from here, so it's copied: paste it to Claude." + but;
         } catch {
           const t = document.createElement('textarea');
           t.className = 'shot-report-text';
           t.value = json;
           document.body.appendChild(t);
           t.select();
-          status.textContent = "Couldn't send or copy it: select the text and copy it.";
+          status.textContent = "Couldn't send or copy it: select the text and copy it." + but;
         }
         send.disabled = false;
       }
+      picker.disabled = false;
     };
     container.append(btn, panel);
   }

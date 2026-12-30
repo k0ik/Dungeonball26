@@ -10,6 +10,9 @@
     "directory": "./dist",
     "binding": "ASSETS"
   },
+  // Pictures sent with bug reports. No id: the first deploy makes the store,
+  // and later ones keep using it.
+  "kv_namespaces": [{ "binding": "PICTURES" }],
   "vars": {
     "GITHUB_REPO": "k0ik/Dungeonball26"
   }

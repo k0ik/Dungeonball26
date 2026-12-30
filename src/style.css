@@ -2348,7 +2348,8 @@ body {
   left: 10px;
   bottom: 44px;
   z-index: 26;
-  width: min(320px, calc(100% - 20px));
+  box-sizing: border-box;
+  width: min(344px, calc(100% - 20px));
   padding: 12px;
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 12px;
@@ -2381,7 +2382,8 @@ body {
   gap: 8px;
   margin-top: 8px;
 }
-.bug-row button {
+.bug-row button,
+.bug-add {
   padding: 6px 14px;
   border: 1px solid #4a4d55;
   border-radius: 6px;
@@ -2393,6 +2395,57 @@ body {
 .bug-row button.primary {
   background: #2f8f55;
   border-color: #4cbf78;
+}
+/* Pictures for the report: the button (a label over the file picker), and the ones added. */
+.bug-add {
+  position: relative;
+  margin-right: auto;
+  overflow: hidden;
+}
+.bug-add[hidden] {
+  visibility: hidden;
+  display: block;
+}
+.bug-add:focus-within {
+  outline: 2px solid #8fb8ff;
+}
+.bug-add input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 0;
+}
+.bug-pics {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+.bug-pics:empty {
+  display: none;
+}
+.bug-pic {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border: 1px solid #4a4d55;
+  border-radius: 6px;
+  background: #1c1d22 center / cover;
+  cursor: pointer;
+}
+.bug-pic::after {
+  content: '×';
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(20, 18, 22, 0.85);
+  color: #fff;
+  font: 700 14px/17px system-ui, sans-serif;
+  text-align: center;
 }
 .bug-panel .bug-status {
   margin: 8px 0 0;

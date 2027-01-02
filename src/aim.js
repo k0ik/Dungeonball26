@@ -231,6 +231,40 @@ export function previewPath(level, hero, dirX, dirZ, speed, others = [], statics
 }
 
 /**
+ * The end of a drag, for a bug report (your request: see what the player was
+ * looking at): from the same frames as heldShot, oldest first, and the
+ * release { now, x, y } on the screen.
+ * `frames` has a row a frame: [ms before release, drag x, drag y, finger x,
+ * finger y (screen pixels), aim in degrees (0 right, 90 down the board),
+ * speed, where its preview ended x, z (tiles)], null where it was cancelling.
+ * `slipPx` and `turnDeg` are how far the drag and the aim moved between the
+ * newest frame at least liftGuardMs old and the last one shown.
+ */
+export function aimTrail(frames, release, { liftGuardMs }) {
+  const r = (v, d = 1) => (v == null ? null : Math.round(v * 10 ** d) / 10 ** d);
+  const deg = (s) => (s && !s.cancel ? (Math.atan2(s.dirZ, s.dirX) * 180) / Math.PI : null);
+  const last = frames[frames.length - 1];
+  if (!last) return null;
+  const then = frames.findLast((f) => release.now - f.t >= liftGuardMs);
+  let turn = then && deg(then.shot) != null && deg(last.shot) != null ? deg(last.shot) - deg(then.shot) : null;
+  if (turn != null) turn = ((((turn + 180) % 360) + 360) % 360) - 180;
+  const line = (l) => l?.points.length && [l.points[0], l.points[l.points.length - 1]].map((p) => [r(p.x, 3), r(p.z, 3)]);
+  return {
+    release: [r(release.x), r(release.y)],
+    slipPx: then ? r(Math.hypot(last.x - then.x, last.y - then.y)) : null,
+    turnDeg: r(turn, 2),
+    // The last line on screen: its points, and where the split's dots ran from and to.
+    shown: last.preview && {
+      end: last.preview.end.kind,
+      points: last.preview.points.map((p) => [r(p.x, 3), r(p.z, 3)]),
+      hero: line(last.preview.split?.hero) ?? null,
+      other: line(last.preview.split?.other) ?? null,
+    },
+    frames: frames.map((f) => [Math.round(release.now - f.t), r(f.x), r(f.y), r(f.fx), r(f.fy), r(deg(f.shot), 2), r(f.shot?.cancel ? null : f.shot?.speed, 2), r(f.preview?.end.x, 2), r(f.preview?.end.z, 2)]),
+  };
+}
+
+/**
  * The lift-off guard's pick (game.js liftGuard): from a drag's frames,
  * oldest first ({ t, x, y, shot, preview }, t in ms and x, y in screen
  * pixels), the frame to fire on release at `now`. That's the newest frame at

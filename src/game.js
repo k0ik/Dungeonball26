@@ -18,7 +18,7 @@
 
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
-import { shrinkPicture } from './bugPictures.js';
+import { fitWithin, shrinkPicture } from './bugPictures.js';
 import { parseLevel, tileCenter, tileAt, isHazard } from './level.js';
 import { freeSpawn } from './spawn.js';
 import { createWorld, createBall, stepWorld, isAtRest, speedOf, overlapsSolid, applyBumperKicks, applyRubberRebound, lineClear } from './physics.js';
@@ -28,7 +28,7 @@ import { setFaceView } from './render/faces.js';
 import { createCombat, createEnemy } from './combat.js';
 import { canSee, lungeClear } from './sight.js';
 import { lungeVelocity, lungeSafe, patrolMove, pickPatrollers, walkDistances, seekerMove } from './turns.js';
-import { shotFromDrag, previewPath, heldShot } from './aim.js';
+import { shotFromDrag, previewPath, heldShot, aimTrail } from './aim.js';
 import { buildLevelView, tickLevelView } from './render/levelView.js';
 import { themeOf } from './render/themes.js';
 import { setSeeThrough, setStrokeView } from './render/materials.js';
@@ -829,7 +829,7 @@ export function createGame(container, levels, startIndex = 0) {
       const json = JSON.stringify(report);
       status.textContent = 'Sending…';
       try {
-        const res = await fetch(CONFIG.bugReport.endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: pics.length ? JSON.stringify({ ...report, pictures: pics }) : json });
+        const res = await fetch(CONFIG.bugReport.endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...report, pictures: pics, aimPicture: state.lastShot && aimShotCanvas.width ? aimShotCanvas.toDataURL('image/jpeg', CONFIG.bugReport.picture.quality) : null }) });
         if (!res.ok) throw new Error(`${res.status}`);
         const out = await res.json().catch(() => ({}));
         const lost = pics.length - (out.pictures ?? 0);
@@ -1045,9 +1045,40 @@ export function createGame(container, levels, startIndex = 0) {
    * the last liftGuardMs, fire what showed liftGuardMs ago. A deliberate
    * flick moves further than that and fires as it stands (aim.js heldShot).
    */
-  function liftGuard(e) {
+  function liftGuard(e, now) {
     if (e.pointerType === 'mouse') return null;
-    return heldShot(aimHistory, performance.now(), CONFIG.aim);
+    return heldShot(aimHistory, now, CONFIG.aim);
+  }
+
+  // The last aiming frame, for a bug report (your request): drawn once more as
+  // the shot is let go (a WebGL canvas keeps nothing to copy later) and kept
+  // small, with a ring where the finger or pointer was. Only a report turns
+  // it into a file.
+  const aimShotCanvas = document.createElement('canvas');
+  function keepAimFrame() {
+    try {
+      bloom.render(viewCam.camera);
+      const src = renderer.domElement;
+      const { w, h } = fitWithin(src.width, src.height, CONFIG.bugReport.aimPictureSide);
+      if (aimShotCanvas.width !== w || aimShotCanvas.height !== h) {
+        aimShotCanvas.width = w;
+        aimShotCanvas.height = h;
+      }
+      const c = aimShotCanvas.getContext('2d');
+      c.drawImage(src, 0, 0, w, h);
+      if (aimLocked) return;
+      const rect = canvas.getBoundingClientRect();
+      const k = w / rect.width;
+      for (const [style, width] of [['#000', 5], ['#4fd8ff', 2.5]]) {
+        c.strokeStyle = style;
+        c.lineWidth = width * k;
+        c.beginPath();
+        c.arc((aimPx.lastX - rect.left) * k, (aimPx.lastY - rect.top) * k, 14 * k, 0, Math.PI * 2);
+        c.stroke();
+      }
+    } catch (err) {
+      console.warn('no picture of the last aiming frame', err); // (never in the way of the shot)
+    }
   }
 
   function endAim(e, fire) {
@@ -1057,6 +1088,8 @@ export function createGame(container, levels, startIndex = 0) {
     }
     if (!state.aiming || (e.pointerId !== state.pointerId && !aimLocked)) return;
     state.aiming = false;
+    const now = performance.now(); // (read before the picture below, which takes a moment: the lift-off guard goes by it)
+    if (fire && state.phase === 'aim' && state.shownShot && !state.shownShot.cancel) keepAimFrame();
     aimView.hide();
     unlockPointer();
     if (!fire || state.phase !== 'aim') return;
@@ -1071,7 +1104,7 @@ export function createGame(container, levels, startIndex = 0) {
     // long bank shot turns into a visible miss.
     let shot = state.shownShot;
     let shownPreview = state.shownPreview;
-    const held = shot && liftGuard(e);
+    const held = shot && liftGuard(e, now);
     if (held) {
       shot = held.shot;
       shownPreview = held.preview;
@@ -1089,6 +1122,7 @@ export function createGame(container, levels, startIndex = 0) {
     state.shotFrom = { x: hero.x, z: hero.z }; // a knockout before your next shot puts you back here
     state.shotCheck = shotReport(shot, shownPreview); // to catch the preview being wrong
     if (held) state.shotCheck.liftGuard = { ms: held.ms, px: held.px }; // (the report says the guard stepped in)
+    state.shotCheck.aim = aimTrail(aimHistory, { now, x: e.clientX, y: e.clientY }, CONFIG.aim); // (and what the drag's last second looked like)
     state.lastShot = state.shotCheck; // (and for a bug report: everything as it was before your last shot)
     hero.vx = shot.dirX * shot.speed;
     hero.vz = shot.dirZ * shot.speed;
@@ -3141,8 +3175,8 @@ export function createGame(container, levels, startIndex = 0) {
           });
       aimView.show(hero, shot, preview, { from: press, to: state.pointer }, dt);
       state.shownPreview = preview; // debugging: the path the preview showed
-      aimHistory.push({ t: performance.now(), x: aimPx.x, y: aimPx.y, shot, preview });
-      while (aimHistory.length > 2 && performance.now() - aimHistory[1].t > CONFIG.aim.liftGuardMs * 3) aimHistory.shift();
+      aimHistory.push({ t: performance.now(), x: aimPx.x, y: aimPx.y, fx: aimPx.lastX, fy: aimPx.lastY, shot, preview });
+      while (aimHistory.length > 2 && performance.now() - aimHistory[1].t > Math.max(CONFIG.aim.liftGuardMs * 3, CONFIG.bugReport.aimMs)) aimHistory.shift();
       // Walls turn see-through along the hero's whole line (on through the
       // split); the camera fits all of it, the other ball's line too.
       seePath = preview ? [...preview.points, ...(preview.split?.hero?.points ?? [])] : null;

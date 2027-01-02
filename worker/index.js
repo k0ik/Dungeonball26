@@ -16,9 +16,9 @@
 // the clipboard instead).
 
 const MAX_BYTES = 120_000; // a report is a few tens of kB; GitHub caps an issue body at 65,536 characters
-const MAX_PICTURES = 3; // (as in CONFIG.bugReport.picture)
+const MAX_PICTURES = 3; // the player's own, besides the game's one of the last aiming frame (as in CONFIG.bugReport.picture)
 const MAX_PICTURE_CHARS = 2_000_000; // each, as base64
-const MAX_REQUEST = MAX_BYTES + MAX_PICTURES * MAX_PICTURE_CHARS;
+const MAX_REQUEST = MAX_BYTES + (MAX_PICTURES + 1) * MAX_PICTURE_CHARS;
 const RECENT = new Map(); // ip -> last report time (a little guard against floods, per isolate)
 
 export default {
@@ -51,11 +51,16 @@ async function fileReport(request, env) {
   }
   if (report?.kind !== 'dungeonball-bug-report') return json({ error: 'not a Dungeonball bug report' }, 400);
   const sent = Array.isArray(report.pictures) ? report.pictures.slice(0, MAX_PICTURES) : [];
-  delete report.pictures; // (they'd swamp the replay data)
+  const aimSent = report.aimPicture;
+  delete report.pictures;
+  delete report.aimPicture; // (they'd swamp the replay data)
   let raw = JSON.stringify(report);
   if (raw.length > MAX_BYTES) return json({ error: 'report too large' }, 413);
   RECENT.set(ip, now);
-  const pictures = await keepPictures(sent, new URL(request.url).origin, env);
+  const origin = new URL(request.url).origin;
+  const [pictures, [aimPicture]] = await Promise.all([keepPictures(sent, origin, env), keepPictures(aimSent ? [aimSent] : [], origin, env)]);
+  const aim = report.lastShot?.aim;
+  const num = (v) => (typeof v === 'number' ? v : '?');
 
   const message = String(report.message ?? '').slice(0, 2000);
   const firstLine = message.split('\n')[0].slice(0, 80);
@@ -68,8 +73,10 @@ async function fileReport(request, env) {
     `- Device: ${report.screen ?? '?'} · ${String(report.agent ?? '?').slice(0, 160)}`,
     `- Artifacts: ${(report.cards ?? []).join(', ') || 'none'}`,
     report.lastShot?.offAt ? `- The last shot left its preview at point ${report.lastShot.offAt}` : null,
+    aim ? `- Letting go: in the last moment the drag moved ${num(aim.slipPx)} px and the aim turned ${num(aim.turnDeg)}°; the lift-off guard ${report.lastShot.liftGuard ? 'stepped in' : "didn't step in"}` : null,
     sent.length > pictures.length ? `- Pictures that couldn't be kept: ${sent.length - pictures.length}` : null,
     ...pictures.map((src, i) => `\n![Picture ${i + 1}](${src})`),
+    aimPicture ? `\nThe last aiming frame before the last shot (taken by the game; the ring is the finger):\n\n![Last aiming frame](${aimPicture})` : null,
   ].filter((line) => line !== null).join('\n');
   const room = 60_000 - summary.length;
   const truncated = raw.length > room;

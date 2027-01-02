@@ -64,6 +64,8 @@ export const CONFIG = {
   // reach it), the report is copied to the clipboard instead, to paste to Claude.
   bugReport: {
     endpoint: '/api/bug-report',
+    aimMs: 1000, // how much of the end of each drag a report keeps (aim.js aimTrail)
+    aimPictureSide: 1000, // pixels, the longer side of its picture of the last aiming frame
     // Pictures attached to a report (src/bugPictures.js; the Worker checks the same limits).
     picture: {
       max: 3, // per report
